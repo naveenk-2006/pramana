@@ -1,0 +1,54 @@
+@import "tailwindcss" source(none);
+@source "./";
+
+@theme {
+  --font-sans: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
+  --color-ink: #20162e;
+  --color-soft: #645a73;
+  --color-line: #ddd6e8;
+  --color-mist: #f5f3f9;
+  --color-plum-100: #ece3f8;
+  --color-plum-200: #cdb6ea;
+  --color-plum-500: #8a4be0;
+  --color-plum-700: #5b1fa6;
+  --color-plum-800: #43127f;
+  --color-plum-900: #2f0b57;
+  --color-plum-950: #20063f;
+  --color-parcel: #ff7a1a;
+  --color-parcel-100: #ffe8d6;
+  --color-go: #0b7a4b;
+  --color-go-100: #dcf3e7;
+  --color-stop: #c22a1c;
+  --color-stop-100: #fbe3e0;
+  --color-wait: #9a5200;
+}
+
+@layer base {
+  html { color-scheme: light; scroll-behavior: smooth; }
+  body { @apply bg-white font-sans text-ink antialiased; }
+  button, summary, label[for] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-parcel); outline-offset: 2px; }
+  ::selection { background: var(--color-parcel); color: var(--color-ink); }
+}
+
+@layer components {
+  .wide { font-stretch: 118%; font-variation-settings: "wdth" 118; }
+  .stamp { border: 3px solid currentColor; border-radius: 7px; padding: 5px 12px; font-weight: 800; white-space: nowrap; }
+  .perforated { background-image: radial-gradient(circle at 0 9px, #fff 5px, transparent 5.5px); background-size: 12px 18px; background-repeat: repeat-y; background-position: -6px 0; }
+  .code { @apply overflow-auto rounded-md bg-mist p-3 font-mono text-[13px]/relaxed whitespace-pre-wrap break-words; }
+  .belt { background: repeating-linear-gradient(90deg, var(--color-parcel) 0 28px, transparent 28px 44px); height: 6px; animation: belt 1s linear infinite; }
+  .dash { stroke-dasharray: 3 9; animation: dash 1.1s linear infinite; }
+  .ring { transform-box: fill-box; transform-origin: center; animation: ring 1.6s ease-out infinite; }
+}
+.deck { scrollbar-color: var(--color-plum-500) transparent; scrollbar-width: thin; }
+.bob { animation: bob 1.6s ease-in-out infinite alternate; }
+.rotor { transform-box: fill-box; transform-origin: center; animation: rotor .16s linear infinite alternate; }
+.eye { transform-box: fill-box; transform-origin: center; animation: eye 3.4s infinite; }
+@keyframes bob { from { transform: translateY(2px); } to { transform: translateY(-4px); } }
+@keyframes rotor { to { transform: scaleX(.55); } }
+@keyframes eye { 0%, 92%, 100% { transform: scaleY(1) translateX(0); } 30%, 45% { transform: translateX(4px); } 60%, 75% { transform: translateX(-4px); } 96% { transform: scaleY(.1); } }
+@keyframes belt { to { background-position-x: 44px; } }
+@keyframes dash { to { stroke-dashoffset: -12; } }
+@keyframes ring { from { transform: scale(1); opacity: .9; } to { transform: scale(2.1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }

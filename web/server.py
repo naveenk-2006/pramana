@@ -15,17 +15,23 @@ from pathlib import Path
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from pramana import impact
 from pramana.agent import Investigation
 from pramana.evidence import mask
 from pramana.llm import LLM
 from pramana.report import save
+from sandbox import breaker
+from web.live import Watch
 
 ROOT = Path(__file__).resolve().parent.parent
+DIST = Path(__file__).parent / "dist"                     # built with Vite from web/app
 RUNS, UPLOADS, SAMPLES = ROOT / "runs", ROOT / "uploads", ROOT / "samples"
-GROUPS = {"practice": ROOT / "incidents", "unseen": ROOT / "incidents_new", "injection": ROOT / "incidents_injection", "uploaded": UPLOADS}
+GROUPS = {"final": ROOT / "incidents_final", "practice": ROOT / "incidents", "unseen": ROOT / "incidents_new", "injection": ROOT / "incidents_injection", "uploaded": UPLOADS}
+BROKEN, ANSWERS = ROOT / "broken", ROOT / "broken_answers"     # answers stay outside the folder the agent gets
+GROUPS["broken"] = BROKEN
 MAX_ZIP, MAX_UNPACKED, MAX_FILES, MAX_LIVE = 60_000_000, 300_000_000, 5000, 2
 
 app = FastAPI(title="Pramana", docs_url=None, redoc_url=None, openapi_url=None)
@@ -68,6 +74,9 @@ def read_signal(folder):
         text = mask(f.read_text(encoding="utf-8", errors="replace"))
         try:
             d = json.loads(text)
+            alerts = d if isinstance(d, list) else d.get("alerts") if isinstance(d, dict) else None
+            if alerts and isinstance(alerts[0], dict):
+                d = {**alerts[0], "message": f"{len(alerts)} alerts. First: {alerts[0].get('message')}" if len(alerts) > 1 else alerts[0].get("message")}
             if isinstance(d, dict):
                 return {k: str(d.get(k) or "")[:400] for k in ("message", "source", "component", "raised_at")}
         except ValueError:
@@ -84,7 +93,7 @@ def status():
 @app.get("/api/incidents")
 def incidents():
     return [{"key": k, "id": d.name, "group": k.split("/")[0], "signal": read_signal(d),
-             "sample": (SAMPLES / d.name / "diagnosis.json").exists() and k.split("/")[0] != "uploaded"} for k, d in folders().items()]
+             "sample": (SAMPLES / d.name / "diagnosis.json").exists() and k.split("/")[0] not in ("uploaded", "broken")} for k, d in folders().items()]
 
 
 @app.post("/api/incidents")
@@ -101,6 +110,50 @@ async def upload(request: Request, x_filename: str = Header("incident.zip")):
     except ValueError as e:
         raise HTTPException(400, str(e))
     return {"key": key}
+
+
+@app.get("/api/breaks")
+def breaks():
+    return breaker.menu()
+
+
+class Break(BaseModel):
+    what: str
+    where: str = ""
+
+
+@app.get("/api/live")
+def live_platform():
+    return watch.look()
+
+
+@app.post("/api/breaks")
+def break_it(body: Break):
+    """Break the running platform. The monitor is not told, it has to notice."""
+    try:
+        watch.break_it(body.what, body.where)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+    return {"ok": True}
+
+
+class Auto(BaseModel):
+    on: bool
+
+
+@app.post("/api/live/auto")
+def auto(body: Auto):
+    watch.set_auto(body.on)
+    return {"ok": True}
+
+
+@app.post("/api/live/reset")
+def reset():
+    """A new and healthy platform. The broken one is not repaired, because nothing here repairs anything."""
+    watch.reset()
+    return {"ok": True}
 
 
 def unpack(data, filename):
@@ -154,9 +207,9 @@ class Stopped(Exception):
 class Live(Investigation):
     """The same investigation. It only passes on every step so that the page can show it."""
 
-    def __init__(self, folder, llm, run):
+    def __init__(self, folder, llm, run, **more):
         self.live = run
-        super().__init__(folder, llm, say=lambda text: None)
+        super().__init__(folder, llm, say=lambda text: None, **more)
 
     def _log(self, kind, **data):
         super()._log(kind, **data)
@@ -170,11 +223,16 @@ live, lock = {}, threading.Lock()
 
 class Start(BaseModel):
     incident: str
+    signal: str = Field("", max_length=20000)          # the problem in your own words, or alert JSON from a webhook
 
 
 @app.post("/api/runs")
 def start(body: Start):
-    folder = folders().get(body.incident)
+    return begin(body.incident, signal=body.signal.strip() or None)
+
+
+def begin(key, parent=None, **more):
+    folder = folders().get(key)
     if not folder:
         raise HTTPException(404, "This incident does not exist.")
     state = model_status()
@@ -187,18 +245,21 @@ def start(body: Start):
         rid, n = base, 2
         while rid in live or (RUNS / rid).exists():
             rid, n = f"{base}-{n}", n + 1
-        live[rid] = {"id": rid, "incident": folder.name, "signal": read_signal(folder), "model": state["model"],
+        signal = {"message": mask(more["signal"])[:300], "source": "engineer"} if more.get("signal") else read_signal(folder)
+        live[rid] = {"id": rid, "incident": folder.name, "key": key, "parent": parent, "question": more.get("question"), "signal": signal, "model": state["model"],
                      "status": "running", "error": None, "events": [], "stop": False, "t0": time.time(), "seconds": 0}
-    threading.Thread(target=work, args=(rid, folder), daemon=True).start()
+    threading.Thread(target=work, args=(rid, folder, more), daemon=True).start()
     return {"id": rid}
 
 
-def work(rid, folder):
+def work(rid, folder, more):
     run, inv = live[rid], None
     try:
-        inv = Live(folder, LLM(), run)
+        inv = Live(folder, LLM(), run, **more)
+        run["graph"] = {"edges": sorted([a, b] for a, b in inv.ws.lineage)[:400], "signal": sorted(impact._start(inv.ws, inv.ws.signal.get("component")))}
         result = inv.run()
         save(result, RUNS / rid)
+        (RUNS / rid / "origin.json").write_text(json.dumps({"incident": run["key"], "parent": run["parent"]}), encoding="utf-8")
         run["status"] = "done"
     except Stopped:
         run["status"] = "stopped"
@@ -220,7 +281,7 @@ def progress(rid: str, after: int = 0):
         raise HTTPException(404, "This run is not active. Finished runs are in the list of past runs.")
     status = run["status"]                               # read first, so that no late step is missed
     return {"id": rid, "incident": run["incident"], "signal": run["signal"], "model": run["model"], "status": status, "error": run["error"],
-            "seconds": round(time.time() - run["t0"], 1) if status == "running" else run["seconds"], "events": run["events"][max(after, 0):]}
+            "question": run["question"], "graph": run.get("graph"), "seconds": round(time.time() - run["t0"], 1) if status == "running" else run["seconds"], "events": run["events"][max(after, 0):]}
 
 
 @app.post("/api/runs/{rid}/stop")
@@ -229,6 +290,9 @@ def stop(rid: str):
         raise HTTPException(404, "This run is not active.")
     live[rid]["stop"] = True
     return {"ok": True}
+
+
+watch = Watch(BROKEN, ANSWERS, lambda key: begin(key))
 
 
 # ---------- finished reports ----------
@@ -262,13 +326,25 @@ def runs():
 def report(kind: str, rid: str):
     d = report_folder(kind, rid)
     trace = d / "trace.jsonl"
-    return {"result": read_json_file(d / "diagnosis.json"), "review": read_json_file(d / "review.json"),
+    group, _, name = (read_json_file(d / "origin.json") or {}).get("incident", "").partition("/")
+    broke = read_json_file(ANSWERS / f"{name}.json") if group == "broken" else None      # shown only next to a finished answer
+    return {"broke": broke, "result": read_json_file(d / "diagnosis.json"), "review": read_json_file(d / "review.json"), "origin": read_json_file(d / "origin.json"),
             "trace": [json.loads(x) for x in trace.read_text(encoding="utf-8").splitlines() if x] if trace.exists() else []}
 
 
+FILES = {"report": ("report.html", "text/html"), "package": ("approval_package.json", "application/json"),
+         "trace": ("trace.jsonl", "application/x-ndjson"), "markdown": ("diagnosis.md", "text/markdown")}
+
+
 @app.get("/api/reports/{kind}/{rid}/download")
-def download(kind: str, rid: str):
-    return FileResponse(report_folder(kind, rid) / "report.html", filename=f"{rid}-report.html", media_type="text/html")
+def download(kind: str, rid: str, file: str = "report"):
+    if file not in FILES:
+        raise HTTPException(404, "This file does not exist.")
+    name, media = FILES[file]
+    path = report_folder(kind, rid) / name
+    if not path.exists():
+        raise HTTPException(404, "This run has no such file.")
+    return FileResponse(path, filename=f"{rid}-{name}", media_type=media)
 
 
 class Review(BaseModel):
@@ -276,22 +352,54 @@ class Review(BaseModel):
     note: str = ""
 
 
+DECISIONS = ("approve", "reject", "request_investigation")
+
+
 @app.post("/api/reports/run/{rid}/review")
 def review(rid: str, body: Review):
-    if body.decision not in ("accepted", "sent_back"):
+    """Stores the decision. Nothing is ever applied, an approval is only a record for the team."""
+    folder = report_folder("run", rid)
+    if body.decision not in DECISIONS:
         raise HTTPException(400, "Unknown decision.")
-    if body.decision == "sent_back" and not body.note.strip():
-        raise HTTPException(400, "Write what is wrong or missing, then send it back.")
-    d = {"decision": body.decision, "note": body.note.strip()[:2000], "at": f"{datetime.now():%Y-%m-%d %H:%M}"}
-    (report_folder("run", rid) / "review.json").write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8")
+    if body.decision != "approve" and not body.note.strip():
+        raise HTTPException(400, "Write a note first: what is wrong, or what should be checked?")
+    note = body.note.strip()[:2000]
+    d = {"decision": body.decision, "note": note, "at": f"{datetime.now():%Y-%m-%d %H:%M}", "applied_by_agent": False}
+    if body.decision == "request_investigation":            # a new run starts with the question of the engineer
+        origin = read_json_file(folder / "origin.json") or {}
+        if origin.get("incident") not in folders():
+            raise HTTPException(409, "The incident folder of this run is gone, so it cannot be investigated again.")
+        old = read_json_file(folder / "diagnosis.json")["answer"]
+        d["next_run"] = begin(origin["incident"], parent=rid, question=note, earlier=json.dumps(
+            {k: old.get(k) for k in ("verdict", "summary", "root_cause", "unproven_lead", "missing_evidence")}, ensure_ascii=False))["id"]
+    (folder / "review.json").write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8")
+    package = read_json_file(folder / "approval_package.json")
+    if package:
+        package["approval"].update(decision=body.decision, note=note, decided_at=d["at"], next_run=d.get("next_run"))
+        (folder / "approval_package.json").write_text(json.dumps(package, indent=2, ensure_ascii=False), encoding="utf-8")
     return d
+
+
+@app.get("/api/evaluation")
+def evaluation():
+    """The final test, counted from the raw result files."""
+    rows = [read_json_file(f) | {"tag": f.parts[-3]} for f in sorted((ROOT / "eval/results").glob("*/*/final-*.json"))]
+    models = []
+    for tag in sorted({r["tag"] for r in rows}, reverse=True):
+        mine = [r for r in rows if r["tag"] == tag]
+        name = next((r["model"] for r in mine if r.get("model")), tag)
+        models.append({"model": name, "methods": [
+            {"method": m, "runs": len(g), "right": sum(r["right"] for r in g), "wrong_high": sum(not r["right"] and r["confidence"] == "HIGH" for r in g)}
+            for m in ("full", "no_predictions", "one_prompt") if (g := [r for r in mine if r["method"] == m])]})
+    first = [r for r in rows if r["method"] == "full"]
+    return {"models": models, "cases": [{"incident": i, "fault": next(r["fault"] for r in first if r["incident"] == i), "runs": [r["right"] for r in first if r["incident"] == i]}
+                                         for i in sorted({r["incident"] for r in first})]}
 
 
 # ---------- pages ----------
 @app.get("/")
 def home():
-    return FileResponse(Path(__file__).parent / "index.html")
+    return FileResponse(DIST / "index.html")
 
 
-app.mount("/assets", StaticFiles(directory=ROOT / "pramana" / "assets"), name="assets")
-app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
+app.mount("/ui", StaticFiles(directory=DIST), name="ui")
