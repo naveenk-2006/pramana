@@ -1,0 +1,16 @@
+name: "auth, permissions or connectivity"
+when: "An identity is no longer accepted, lost a right, or cannot reach a host."
+look_at:
+  - "error type: 401 means identity, 403 means missing right, timeout means network"
+  - "audit events on keys, roles, secrets and firewall rules"
+  - "which service account each failing job uses"
+usual_suspects:
+  - "a key or secret expired, was disabled or rotated"
+  - "a role was removed"
+  - "a firewall or network rule closed a port"
+good_tests:
+  - "jobs with the suspect account, secret or host fail after the event, jobs with others succeed"
+  - "none of them failed before the event"
+usual_fixes:
+  - "issue a new key or enable the right secret version, by the owner of the account"
+  - "give back only the one role or port that was removed"

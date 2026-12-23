@@ -1,0 +1,17 @@
+name: "data pipeline"
+when: "A scheduled job failed, was skipped, never started, or finished without doing its work."
+look_at:
+  - "job runs around the first bad run: state, attempts, duration, rows written"
+  - "the scheduler: did the run start at all, was the pipeline paused or changed"
+  - "the first task that failed, not the tasks skipped after it"
+usual_suspects:
+  - "one upstream task failed and the rest were skipped"
+  - "the schedule or pipeline was paused or changed"
+  - "a job reports success but wrote nothing"
+  - "a rerun or retry wrote data twice"
+good_tests:
+  - "tasks that depend on the suspect fail or stop, tasks that do not depend on it keep running"
+  - "the last good run is just before the suspected event"
+usual_fixes:
+  - "restore the job setting or schedule"
+  - "fix the task, then rerun the missed windows in order"

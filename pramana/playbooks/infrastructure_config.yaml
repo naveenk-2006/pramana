@@ -1,0 +1,16 @@
+name: "infrastructure or configuration"
+when: "A machine size, timeout, limit, path or environment setting no longer fits the work."
+look_at:
+  - "config history of the failing job"
+  - "error text about memory, deadline or limits, compared with the configured value"
+  - "normal duration and size of the job, compared with the limit"
+usual_suspects:
+  - "a timeout is shorter than the normal run time"
+  - "a worker is too small for the data"
+  - "a setting points to the wrong place"
+good_tests:
+  - "normal runs before the change took longer or used more than the new limit"
+  - "jobs whose setting did not change are fine"
+usual_fixes:
+  - "restore the previous value of the one setting"
+  - "rerun the failed windows"

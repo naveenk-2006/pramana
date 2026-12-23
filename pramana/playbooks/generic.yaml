@@ -1,0 +1,16 @@
+name: "other"
+when: "Use this when no other playbook fits, or when you do not know the class yet."
+look_at:
+  - "walk upstream from the signal, one component at a time, until you find the last one that is still healthy"
+  - "list everything that changed shortly before the first bad moment, then check which of it can reach the broken part"
+  - "split the data by source, account, region, job and time, and look for the split where one side is broken and the other is not"
+usual_suspects:
+  - "a change on our side"
+  - "a change outside"
+  - "a slow effect of an older change that needed a trigger"
+good_tests:
+  - "the broken side has the suspected property and the healthy side does not"
+  - "undoing the suspect on the private copy brings the numbers back"
+usual_fixes:
+  - "the smallest change that removes the cause"
+  - "escalate to the owner when the cause is outside our systems"

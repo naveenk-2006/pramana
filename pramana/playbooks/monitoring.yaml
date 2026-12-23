@@ -1,0 +1,17 @@
+name: "monitoring"
+when: "The data is fine and the alert rule, or its environment, is wrong. Also normal seasonal behaviour."
+look_at:
+  - "the same weekday and hour in earlier weeks"
+  - "the alert rule and its history: threshold, time zone, project"
+  - "whether the data is complete and on time without the alert"
+usual_suspects:
+  - "normal weekly or seasonal pattern"
+  - "the threshold, time zone or scope of the rule is wrong"
+  - "a short error that a retry already repaired"
+  - "a test or development system raised it"
+good_tests:
+  - "value is close to the same slot one week earlier"
+  - "last write time is inside the correct limit"
+usual_fixes:
+  - "correct the rule"
+  - "no change to data or pipeline"

@@ -46,6 +46,13 @@ class EvidenceStore:
     def has(self, eid):
         return eid in self.items
 
+    def about_now(self, eid):
+        """The text without old incidents. What happened in September does not prove what broke today."""
+        e = self.items[eid]
+        if "past_incident" in e["request"].lower():
+            return ""
+        return "\n".join(line for line in self.text(eid).splitlines() if "past_incident" not in line.lower())
+
     def text(self, eid):
         # the request counts too: a query like "WHERE hub='HYD'" is part of what was observed
         e = self.items[eid]

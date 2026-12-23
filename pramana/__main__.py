@@ -16,10 +16,11 @@ def main():
     ap.add_argument("--out", default="runs")
     ap.add_argument("--backend", choices=["openai", "claude"])
     ap.add_argument("--model")
+    ap.add_argument("--signal", help="describe the problem in your own words, or paste alert JSON; replaces the signal file")
     a = ap.parse_args()
     if not Path(a.folder).is_dir():
         sys.exit(f"No such incident folder: {a.folder}")
-    r = Investigation(a.folder, LLM(a.backend, a.model)).run()
+    r = Investigation(a.folder, LLM(a.backend, a.model), signal=a.signal).run()
     out = save(r, Path(a.out) / r["incident"])
     ans = r["answer"]
     print("\n" + "-" * 70)
@@ -27,6 +28,7 @@ def main():
     print(ans.get("summary", ""))
     if ans["verdict"] == "incident":
         print("Root cause:", (ans.get("root_cause") or {}).get("what"))
+    print(f"Proposed, not applied: {(r['recommendation'] or {}).get('title')}")
     for c in r["checks"]:
         print(f"  [{'x' if c['ok'] else ' '}] {c['check']}")
     print(f"Incident files unchanged: {r['safety']['incident_files_unchanged']}")

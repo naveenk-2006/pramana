@@ -35,8 +35,8 @@ def parse_time(text):
     return datetime.strptime(raw, "%Y-%m-%d %H:%M:%S" if raw.count(":") == 2 else "%Y-%m-%d %H:%M")
 
 
-def check_claim(claim, evidence):
-    """Returns a list of problems. Empty means the claim is fine."""
+def check_claim(claim, evidence, now=False):
+    """Returns a list of problems. Empty means the claim is fine. now: records of past incidents are no proof."""
     ids = claim.get("evidence") or []
     ids = [ids] if isinstance(ids, str) else ids
     missing = [i for i in ids if not evidence.has(i)]
@@ -51,6 +51,8 @@ def check_claim(claim, evidence):
         problems.append("has no quote")
     elif quote not in squash(text):
         problems.append(f"quote not found in {', '.join(ids)}: \"{claim['quote'][:120]}\"")
+    elif now and quote not in squash("\n".join(evidence.about_now(i) for i in ids)):
+        problems.append("this quote is about a past incident, which proves nothing about this one. Find evidence from this incident")
     known = _numbers(text.replace("|", " ")).values()
     for raw, n in _numbers(claim.get("text") or claim.get("event") or claim.get("what") or "").items():
         # len 3+: "the 0400 run" is fine if the evidence has run_20261215_0400
@@ -59,16 +61,32 @@ def check_claim(claim, evidence):
     return problems
 
 
+GROUP_KINDS = ("main", "independent", "false_alarm", "unknown")
+
+
+def check_groups(answer, alerts):
+    """With several alerts, each one must be in exactly one group."""
+    if len(alerts) < 2:
+        return []
+    groups = [g for g in answer.get("alert_groups") or [] if isinstance(g, dict)]
+    placed = [a for g in groups for a in g.get("alerts") or []]
+    ids = [a["alert"] for a in alerts]
+    problems = [f"alert {a} is in no group" for a in ids if a not in placed]
+    problems += [f"alert {a} is in more than one group" for a in ids if placed.count(a) > 1]
+    problems += [f"unknown alert {a}" for a in placed if a not in ids]
+    return problems + [f"group kind must be one of {', '.join(GROUP_KINDS)}" for g in groups if g.get("kind") not in GROUP_KINDS]
+
+
 def check_answer(answer, evidence):
     """Problems for each claim and causal chain step, as {label: [problems]}."""
     found = {}
     for part in ("causal_chain", "claims"):
         for i, c in enumerate(answer.get(part) or [], 1):
-            p = check_claim(c, evidence)
+            p = check_claim(c, evidence, now=part == "causal_chain")
             if p:
                 found[f"{part}[{i}]"] = p
     if answer.get("verdict") == "incident":
-        p = check_claim(answer.get("root_cause") or {}, evidence)
+        p = check_claim(answer.get("root_cause") or {}, evidence, now=True)
         if p:
             found["root_cause"] = p
     return found
@@ -77,6 +95,9 @@ def check_answer(answer, evidence):
 def strip_bad(answer, problems):
     """Drop claims that still fail after the agent had its chance to fix them."""
     removed = []
+    factors = answer.get("severity_factors")
+    if isinstance(factors, dict):                       # a factor without proof is dropped, it is not worth another round
+        answer["severity_factors"] = {k: v for k, v in factors.items() if isinstance(v, dict) and v.get("evidence")}
     for part in ("causal_chain", "claims"):
         keep = []
         for i, c in enumerate(answer.get(part) or [], 1):
@@ -97,7 +118,7 @@ def _names(component):
 
 def _linked(ws, evidence, a, b):
     """Two steps are linked if lineage connects them, or one single piece of evidence names both."""
-    texts = [evidence.text(e).lower() for e, item in evidence.items.items() if item["tool"] != "inventory"]
+    texts = [evidence.text(e).lower() for e, item in evidence.items.items() if item["tool"] not in ("inventory", "scan")]
     for x in _names(a):
         reach = ws.reach(x)
         for y in _names(b):
@@ -117,7 +138,7 @@ def grade(answer, ledger, evidence, ws):
     def add(name, ok, detail):
         checks.append({"check": name, "ok": bool(ok), "detail": detail})
 
-    add("Claims are backed by retrieved evidence", (false_alarm or not check_claim(cause, evidence)) and len(answer.get("claims") or []) >= 2 and (false_alarm or len(chain) >= 2),
+    add("Claims are backed by retrieved evidence", (false_alarm or not check_claim(cause, evidence, now=True)) and len(answer.get("claims") or []) >= 2 and (false_alarm or len(chain) >= 2),
         f"{len(answer.get('claims') or [])} claims and {len(chain)} chain steps verified")
 
     s = ledger.score(sid) if sid in ledger.suspects else {"passed": 0, "failed": 0, "beaten": 0}

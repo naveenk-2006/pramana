@@ -1,0 +1,15 @@
+name: "schema or data contract"
+when: "A producer changed a column, type, format or meaning and the consumer was not told."
+look_at:
+  - "warnings about unknown or unmapped columns"
+  - "null rate, length and pattern of key columns, before and after"
+  - "join match rate between neighbouring tables"
+usual_suspects:
+  - "a column was renamed, removed or changed type"
+  - "an identifier changed format, so joins stop matching"
+good_tests:
+  - "the format or null rate changes at one point in time and only for the changed producer"
+  - "after converting the new format back, the lost rows match again"
+usual_fixes:
+  - "accept both old and new format in the staging step"
+  - "ask the producer to restore the contract, then reload the affected windows"

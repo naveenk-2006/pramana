@@ -1,0 +1,16 @@
+name: "data quality or source data"
+when: "The pipeline works as written but the incoming data is wrong or unusual."
+look_at:
+  - "one source, region or product against the others"
+  - "units, ranges, duplicates, time zones, nulls in the raw table"
+  - "whether anything changed on our side at that time"
+usual_suspects:
+  - "one source changed unit, currency or clock"
+  - "one source delivered the same data twice"
+  - "a real business change"
+good_tests:
+  - "the ratio or shift is constant for one source and zero for the others"
+  - "the raw table is already wrong, before any of our logic"
+usual_fixes:
+  - "quarantine the bad source windows and ask the owner to send them again"
+  - "add a check at the entry of the pipeline"

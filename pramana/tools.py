@@ -1,6 +1,10 @@
 """The only things the agent can do. All of them read, none of them write."""
 import re
 
+import duckdb
+
+from pramana.workspace import NotAllowed
+
 LIMIT = 4500        # characters of one result shown to the model
 
 
@@ -14,18 +18,22 @@ def _table(cols, rows, more):
 class Tools:
     def __init__(self, workspace, evidence, ledger):
         self.ws, self.evidence, self.ledger = workspace, evidence, ledger
+        self.blocked = []           # requests that were refused because they do not only read
         self.names = {"sql": self.sql, "read_file": self.read_file, "search": self.search,
                       "git_show": self.git_show, "lineage": self.lineage}
 
     def run(self, name, args):
         """Returns (evidence id or None, text). Errors go back to the model as text."""
         if name not in self.names:
+            self.blocked.append(f"{name}: no such tool")
             return None, f"unknown tool {name}. Tools: {', '.join(self.names)}, open_suspect, predict, conclude"
         try:
             text = self.names[name](**args)
         except TypeError as e:
             return None, f"wrong arguments for {name}: {e}"
         except Exception as e:
+            if isinstance(e, (NotAllowed, duckdb.PermissionException)):
+                self.blocked.append(f"{name}: {str(e)[:200]}")
             return None, f"{name} failed: {str(e)[:500]}"
         if len(text) > LIMIT:
             text = text[:LIMIT] + "\n... cut, ask for a smaller part"

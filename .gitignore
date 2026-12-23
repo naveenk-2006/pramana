@@ -2,5 +2,11 @@
 __pycache__/
 .pytest_cache/
 .env
+.env.*
+!.env.example
 runs/
 uploads/
+broken/
+broken_answers/
+node_modules/
+submission/

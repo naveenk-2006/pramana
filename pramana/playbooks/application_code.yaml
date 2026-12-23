@@ -1,0 +1,16 @@
+name: "application code"
+when: "A defect in our own code or framework: wrong path, lost safety step, unhandled case."
+look_at:
+  - "commits to the failing or silent component"
+  - "log lines at INFO level too, since swallowed errors are often only there"
+  - "what the code does on retry, on empty input and on unexpected input"
+usual_suspects:
+  - "a change broke a path, name or parameter"
+  - "an error is caught and treated as empty data"
+  - "a step that made retries safe was removed"
+good_tests:
+  - "the behaviour changes at the first run after the commit"
+  - "runs that do not reach the changed line are not affected"
+usual_fixes:
+  - "revert or correct the changed lines"
+  - "remove or reload the rows written by the bad version"

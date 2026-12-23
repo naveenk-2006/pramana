@@ -1,0 +1,15 @@
+name: "cloud service"
+when: "A managed service is slow, unavailable, out of quota, or set up wrongly."
+look_at:
+  - "service metrics: error rate, latency, quota, in the failing window"
+  - "which jobs use the service and whether all of them fail together"
+  - "audit events on the service: limits, reservations, regions"
+usual_suspects:
+  - "the provider had an outage in one region or service"
+  - "somebody lowered a quota, reservation or limit"
+good_tests:
+  - "all jobs using the service fail in the window and other jobs do not"
+  - "metrics change before the first failure"
+usual_fixes:
+  - "wait for recovery, then rerun, when the provider had the problem"
+  - "restore the previous limit when our setting was changed"

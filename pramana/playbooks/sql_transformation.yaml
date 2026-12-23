@@ -1,0 +1,16 @@
+name: "SQL or transformation"
+when: "A query runs without error but filters, joins or aggregates in the wrong way."
+look_at:
+  - "row counts at each step from raw to final table, to find the step where rows are lost or multiplied"
+  - "recent commits to the SQL of that step"
+  - "rows on both sides of the changed condition: nulls, duplicates, small groups"
+usual_suspects:
+  - "a filter drops nulls or small groups"
+  - "a join lost a key and multiplies rows"
+  - "an aggregate has the wrong grain"
+good_tests:
+  - "rebuild the step with the old logic on the private copy and predict that the count returns to normal"
+  - "input of the step is normal, output is not"
+usual_fixes:
+  - "restore the lost condition in the SQL file"
+  - "rebuild the affected windows of this table and everything after it"

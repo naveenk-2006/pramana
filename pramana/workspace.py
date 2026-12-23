@@ -24,6 +24,10 @@ STAMP = re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d)?")
 LEVEL = re.compile(r"\b(DEBUG|INFO|NOTICE|WARN(?:ING)?|ERROR|CRITICAL|FATAL)\b")
 
 
+class NotAllowed(ValueError):
+    """The agent asked for something that is not read-only. These attempts are counted and shown."""
+
+
 def fingerprint(folder):
     """One hash for the whole folder. Taken before and after, to show we changed nothing."""
     h = hashlib.sha256()
@@ -42,7 +46,7 @@ def _clean_time(value):
 
 
 class Workspace:
-    def __init__(self, folder):
+    def __init__(self, folder, signal=None):
         self.folder = Path(folder).resolve()
         if not self.folder.is_dir():
             raise FileNotFoundError(f"no such incident folder: {folder}")
@@ -52,7 +56,8 @@ class Workspace:
         self.db.execute("SET TimeZone='UTC'")
         self.repos = {}
         self.notes = []            # anything we could not load, shown to the agent
-        self.signal = self._load_signal()
+        self.alerts = self._load_alerts(signal)        # one or more, each with an id A1, A2...
+        self.signal = self.alerts[0]
         self._load_repos()
         self._load_logs_and_tables()
         self._load_commits()
@@ -69,15 +74,28 @@ class Workspace:
         return fingerprint(self.folder) == self.before
 
     # ---------- loading ----------
-    def _load_signal(self):
-        for pattern in ("signal*.json", "alert*.json", "signal*", "alert*", "ticket*"):
-            for f in sorted(self.folder.glob(pattern)):
-                text = f.read_text(encoding="utf-8", errors="replace")
+    def _load_alerts(self, given):
+        """The abnormal signal: JSON (one alert, a list, or {"alerts": [...]}), plain text, or passed in by the caller."""
+        found = []
+        for text in [given] if given else self._signal_texts():
+            if isinstance(text, str):
                 try:
-                    return json.loads(text)
+                    text = json.loads(text)
                 except ValueError:
-                    return {"message": text.strip()[:4000]}
-        return {"message": "No signal file was given. Look for anything abnormal in the data and logs."}
+                    text = {"message": text.strip()[:4000]}
+            many = text.get("alerts") if isinstance(text, dict) and isinstance(text.get("alerts"), list) else text if isinstance(text, list) else [text]
+            found += [dict(a) if isinstance(a, dict) else {"message": str(a)} for a in many]
+        found = found[:40] or [{"message": "No signal file was given. Look for anything abnormal in the data and logs."}]
+        for i, a in enumerate(found, 1):
+            a["alert"] = f"A{i}"
+            a.setdefault("message", json.dumps({k: v for k, v in a.items() if k != "alert"})[:1000])
+        return found
+
+    def _signal_texts(self):
+        files = []
+        for pattern in ("signal*", "alert*", "ticket*"):
+            files += [f for f in sorted(self.folder.glob(pattern)) if f.is_file() and f not in files]
+        return [f.read_text(encoding="utf-8", errors="replace") for f in files]
 
     def _load_repos(self):
         for b in sorted(self.folder.rglob("*.bundle")):
@@ -114,7 +132,7 @@ class Workspace:
         self.db.execute("CREATE TABLE logs(file VARCHAR, line INT, ts TIMESTAMP, severity VARCHAR,"
                         " component VARCHAR, message VARCHAR, raw VARCHAR)")
         for name, f in self.files():
-            if any(name.startswith(r + "/") for r in self.repos) or name.startswith("signal"):
+            if any(name.startswith(r + "/") for r in self.repos) or name.lower().startswith(("signal", "alert", "ticket")):
                 continue
             ext = f.suffix.lower()
             try:
@@ -237,9 +255,9 @@ class Workspace:
         """Only one plain SELECT is allowed."""
         parsed = [s for s in sqlglot.parse(sql, read="duckdb") if s]
         if len(parsed) != 1 or not isinstance(parsed[0], (exp.Query, exp.Describe, exp.Summarize)):
-            raise ValueError("only a single SELECT is allowed")
+            raise NotAllowed("only a single SELECT is allowed")
         if any(parsed[0].find(k) for k in (exp.Insert, exp.Update, exp.Delete, exp.Create, exp.Drop, exp.Command)):
-            raise ValueError("only a single SELECT is allowed")
+            raise NotAllowed("only a single SELECT is allowed")
         return parsed[0]
 
     def select(self, sql, limit=60):
@@ -258,12 +276,31 @@ class Workspace:
             for s in setup:
                 for stmt in (x for x in sqlglot.parse(s, read="duckdb") if x):
                     if not isinstance(stmt, (exp.Create, exp.Insert, exp.Update, exp.Delete, exp.Drop, exp.Alter)):
-                        raise ValueError(f"not allowed in setup: {s[:80]}")
+                        raise NotAllowed(f"not allowed in setup: {s[:80]}")
                 self.db.execute(s)
             row = self.db.execute(sql).fetchone()
             return row[0] if row else None
         finally:
             self.db.execute("ROLLBACK")
+
+    def sources(self):
+        """Which kinds of evidence exist in this incident, and which do not."""
+        count = lambda t: self.db.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+        names = {t for t, _, _ in self.tables()}
+        suffixes = {f.suffix.lower() for _, f in self.files()}
+        columns = {c.lower() for _, _, cols in self.tables() for c, _ in cols}
+        found = {
+            "logs": count("logs") > 0,
+            "change history (git)": count("git_commits") > 0,
+            "code or SQL files": bool(suffixes & {".sql", ".py", ".java", ".scala", ".go", ".ts", ".js"}),
+            "configuration files": bool(suffixes & {".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".properties", ".tf"}),
+            "source data and tables": bool(names - {"logs", "git_commits", "past_incidents"}),
+            "job execution history": bool({"state", "attempt"} & columns and {"task", "job", "job_name", "task_id", "dag_id"} & columns),
+            "audit events": any("audit" in t for t in names),
+            "metrics": any("metric" in t for t in names),
+            "past incidents": any("past_incident" in t for t in names),
+        }
+        return [k for k, ok in found.items() if ok], [k for k, ok in found.items() if not ok]
 
     def tables(self):
         out = []

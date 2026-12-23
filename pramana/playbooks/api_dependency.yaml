@@ -1,0 +1,16 @@
+name: "API, rate limit or dependency"
+when: "An outside API, library or partner limits, changes or breaks our calls."
+look_at:
+  - "status codes and the response text: 429, 410, 5xx, unexpected fields"
+  - "number and size of calls, before and after"
+  - "versions of client libraries and API paths in code and config"
+usual_suspects:
+  - "our own change makes more calls than the limit allows"
+  - "the partner removed a version or an endpoint"
+  - "a library upgrade changed how it must be called"
+good_tests:
+  - "calls per run cross the limit only after the change"
+  - "only jobs that use this API or library fail"
+usual_fixes:
+  - "restore the call pattern or pin the earlier library version"
+  - "move to the supported API version, and ask the partner for time"
