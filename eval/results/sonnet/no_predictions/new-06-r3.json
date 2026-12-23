@@ -1,0 +1,21 @@
+{
+ "incident": "new-06",
+ "fault": "tight_threshold",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit ddb0569 'stricter revenue freshness' changed monitoring/freshness.yaml so mart_revenue max_age_minutes went from 300 to 30. The mart is rebuilt only every 4 hours, so the 30-minute limit cannot be met.",
+ "summary": "mart_revenue is not stale. It is rebuilt every 4 hours, and the last run succeeded at 16:11, so 83 minutes of age is normal. Commit ddb0569 at 14:10 cut the freshness limit from 300 to 30 minutes, which is shorter than the job cadence, so the check will fail for most of every cycle.",
+ "model": "claude-sonnet-5-5",
+ "calls": 5,
+ "input_tokens": 43599,
+ "output_tokens": 6574,
+ "seconds": 53.8,
+ "tool_calls": 11,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

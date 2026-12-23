@@ -1,0 +1,21 @@
+{
+ "incident": "inc-07",
+ "fault": "short_timeout",
+ "split": "dev",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 8f2cafd (Fatima Sheikh) changed timeout_seconds for fct_shipment_events from 900 to 90 in config/jobs.yaml, while successful runs before the commit took at least 140 seconds.",
+ "summary": "Commit 8f2cafd lowered the fct_shipment_events timeout from 900s to 90s at 06:25 on 2026-12-16. Every fct_shipment_events attempt in the 08:00 and 12:00 runs was killed at 90s, so mart_hub_sla was marked upstream_failed and wrote no rows for either run.",
+ "model": "claude-haiku-5-5",
+ "calls": 15,
+ "input_tokens": 326759,
+ "output_tokens": 12572,
+ "seconds": 79.6,
+ "tool_calls": 27,
+ "removed_claims": 1,
+ "files_unchanged": true
+}

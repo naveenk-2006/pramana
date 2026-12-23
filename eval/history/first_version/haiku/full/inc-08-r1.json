@@ -1,0 +1,21 @@
+{
+ "incident": "inc-08",
+ "fault": "null_status_filter",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "commit 0d394e6 replaced the WHERE clause (status IS NULL OR status <> 'TEST') with status <> 'TEST', which drops every raw scan whose status is NULL.",
+ "summary": "Commit 0d394e6 at 2026-12-11 07:10:00 changed the stg_scans filter from (status IS NULL OR status <> 'TEST') to status <> 'TEST', so scans with NULL status are dropped. The 12:00 run on 2026-12-11 staged 149 rows instead of 185, and mart_hub_sla shows 149 scan_events against 181 the day before. All ingest and transform tasks reported success, so no failure alert fired.",
+ "model": "claude-haiku-5-5",
+ "calls": 15,
+ "input_tokens": 192021,
+ "output_tokens": 22910,
+ "seconds": 125.9,
+ "tool_calls": 30,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

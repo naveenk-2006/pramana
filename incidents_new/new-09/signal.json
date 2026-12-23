@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-3226",
+  "raised_at": "2026-12-09 16:48:00",
+  "source": "support-desk",
+  "component": "mart_hub_sla",
+  "message": "Operations dashboard has not moved for more than a day. Last update is before run_20261209_1600."
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "new-02",
+ "fault": "moved_landing_path",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 72abb83 'load_scans: short feed folder' changed the read path from scans/{feed}/{window}.json to scans/{feed[:2]}/{window}.json. The truncated folder names do not exist in the bucket, and the missing-file read is treated as an empty file.",
+ "summary": "Commit 72abb83 changed ingestion/load_scans.py to read from gs://parcel-landing/scans/{feed[:2]}/..., so the path uses a 2-letter folder (bl, de, bo, ma, hy) instead of the full feed name. Those files are not found, and the loader treats a missing file as empty. Since run_20261216_1200 every ingest_scans_* task has written 0 rows and succeeded, so mart_hub_sla has no new scan events and Airflow shows green.",
+ "model": "claude-sonnet-5-5",
+ "calls": 5,
+ "input_tokens": 43313,
+ "output_tokens": 5557,
+ "seconds": 48.2,
+ "tool_calls": 12,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

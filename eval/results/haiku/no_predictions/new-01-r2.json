@@ -1,0 +1,21 @@
+{
+ "incident": "new-01",
+ "fault": "small_worker",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "commit b8d17cd changed fct_revenue worker from e2-standard-4 to e2-small",
+ "summary": "fct_revenue has been killed with exit 137 (container memory limit 2Gi) on every attempt since run_20261215_2000, so mart_revenue has been skipped as upstream_failed for every run since. The failures start after commit b8d17cd ('use cheaper workers where possible') changed fct_revenue's worker from e2-standard-4 to e2-small in config/jobs.yaml and was deployed at 19:14. The runtime worker size is not confirmed in any log.",
+ "model": "claude-haiku-5-5",
+ "calls": 22,
+ "input_tokens": 731473,
+ "output_tokens": 14158,
+ "seconds": 106.0,
+ "tool_calls": 80,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

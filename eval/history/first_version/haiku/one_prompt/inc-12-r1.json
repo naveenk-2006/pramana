@@ -1,0 +1,21 @@
+{
+ "incident": "inc-12",
+ "fault": "quiet_sunday",
+ "split": "dev",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "false_alarm",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "MEDIUM",
+ "root_cause": "Scan volume arriving from the hub scan feeds fell about 65% and stayed low. The row counts at each stage match (ingest_scans 64 rows, stg_scans 64, fct_shipment_events 64, mart_hub_sla 64), so the loss happens upstream of the transforms. The cause inside the landing feed or ingest is not visible in these logs. Commit 7c9e530 (scans timeout 600 to 540, 2026-12-13 07:00) is ruled out as the direct cause: the drop was already present in the 04:00 run, and the ingest runs take about 30 to 70 seconds, far under either timeout.",
+ "summary": "mart_hub_sla shows 64 scan_events for run_20261213_1600 against 188 for run_20261212_1600, a drop of about 66% that is well past the 40% limit. The drop is uniform across all five hubs and has held for four consecutive runs since 2026-12-13 04:00, and every job reports success, so the pipeline is failing silently. The root cause sits in the scan landing feed or the ingest_scans step; the exact trigger is undetermined from these logs, so confidence is MEDIUM.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35322,
+ "output_tokens": 2562,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

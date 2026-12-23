@@ -1,0 +1,344 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>inc-06 diagnosis</title><style>
+:root{--ink:#1d2433;--soft:#5b6476;--line:#dfe3ea;--bg:#f5f6f9;--card:#fff;--main:#4d148c;--ok:#1a7f4b;--bad:#b3261e;--warn:#9a6200}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:1060px;margin:0 auto;padding:28px 20px 60px}h1{font-size:26px;margin:4px 0 6px}h2{font-size:18px;margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;margin:16px 0;overflow-x:auto}
+.soft{color:var(--soft)}.tags span{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:3px 10px;margin:6px 6px 0 0;background:#fff}
+.HIGH,.passed{color:var(--ok)}.MEDIUM,.LOW,.error{color:var(--warn)}.INSUFFICIENT,.failed{color:var(--bad)}
+b.HIGH,b.MEDIUM,b.LOW,b.INSUFFICIENT{font-weight:700}
+.cause{font-size:18px;font-weight:600;color:var(--main);margin:10px 0 4px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600;font-size:13px}
+ol.chain{list-style:none;margin:0;padding:0}ol.chain li{position:relative;padding:0 0 16px 26px}
+ol.chain li:before{content:"";position:absolute;left:4px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--main)}
+ol.chain li:not(:last-child):after{content:"";position:absolute;left:8px;top:19px;bottom:-5px;width:2px;background:var(--line)}
+code,pre{font-family:Consolas,Menlo,monospace;font-size:13px}pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);padding:12px;border-radius:6px;margin:8px 0;max-height:360px;overflow:auto}
+a{color:var(--main)}details{border-bottom:1px solid var(--line);padding:7px 0}summary{cursor:pointer}details:target{background:#f3ecfa}
+ul{margin:0;padding-left:20px}.check{list-style:none;padding:0}
+</style></head><body><main>
+<div class="soft">Pramana / inc-06 / waiting for engineer</div><h1>Real incident</h1>
+<div class="soft">Signal: ingest_rates failed 3 of 3 attempts in run_20261211_1600.</div>
+<div class="tags"><span>Confidence <b class="MEDIUM">MEDIUM</b></span><span>Severity <b>high</b></span><span>infrastructure or configuration</span></div>
+<section><h2>Diagnosis</h2><p>The ingest_rates job has failed all attempts in the 12:00 and 16:00 UTC runs on 2026-12-11. Commit cb1c010 at 10:50 changed page_size from 500 to 50, so each run requests the partner API in many more pages and hits the rate limit on page 61. Reverting page_size to 500 in config/jobs.yaml is the fix for an engineer to consider.</p><p class='cause'>Commit cb1c010 (Fatima Sheikh, &#x27;rates: smaller pages to save memory&#x27;) changed page_size for ingest_rates in config/jobs.yaml from 500 to 50, so each run requests the partner API in many more pages against the partner rate limit.</p><p class='soft'>Component <code>ingest_rates</code>, started 2026-12-11 10:50:00 UTC</p><p><b>Impact:</b> ingest_rates has failed 6 attempts across 2 runs (run_20261211_1200 and run_20261211_1600) with 0 rows written. Runs before the 10:50 change wrote 15 rows each.</p></section><section><h2>Why this confidence</h2><ul class='check'><li><b class='passed'>Yes</b> &nbsp;Claims are backed by retrieved evidence <span class='soft'>(2 claims and 3 chain steps verified)</span></li><li><b class='passed'>Yes</b> &nbsp;At least two sealed predictions came true <span class='soft'>(2 passed, 1 failed for S1)</span></li><li><b class='failed'>No</b> &nbsp;No sealed prediction failed <span class='soft'>(1 failed, 0 lost against a rival)</span></li><li><b class='passed'>Yes</b> &nbsp;The main rival explanation was refuted <span class='soft'>(refuted: S2; still open: S0, S3)</span></li><li><b class='passed'>Yes</b> &nbsp;The event that started it is known <span class='soft'>(origin: change)</span></li><li><b class='passed'>Yes</b> &nbsp;The cause comes before its effects <span class='soft'>(time of the first step is in its evidence and the steps are in order)</span></li><li><b class='passed'>Yes</b> &nbsp;A dependency path joins cause and symptom <span class='soft'>(every step is linked)</span></li></ul></section><section><h2>Causal chain</h2><ol class='chain'><li><span class='soft'>2026-12-11 10:50:00</span> <code>ingest_rates</code><br>Commit cb1c010 changes page_size from 500 to 50 in config/jobs.yaml <a href="#E20">E20</a></li><li><span class='soft'>2026-12-11 12:01:53</span> <code>ingest_rates</code><br>Run starts with GET /v2/rates at size=50 and pages=84 <a href="#E23">E23</a></li><li><span class='soft'>2026-12-11 12:02:40</span> <code>partner-api</code><br>Attempt 1 fails with HTTP 429 on page 61 of 84 <a href="#E17">E17</a></li></ol></section><section><h2>Suspects</h2><table><tr><th></th><th>Suspect</th><th>Passed</th><th>Failed</th><th>Lost to a rival</th></tr><tr><td>S0</td><td>Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule</td><td class='passed'>0</td><td class='failed'>0</td><td>0</td></tr><tr><td>S1</td><td><b>Page-size change to 50 pushes ingest_rates over partner rate limit</b></td><td class='passed'>2</td><td class='failed'>1</td><td>0</td></tr><tr><td>S2</td><td>Partner lowered its rate limit independently of our change</td><td class='passed'>0</td><td class='failed'>0</td><td>2</td></tr><tr><td>S3</td><td>Page-size change in cb1c010 pushes ingest_rates over the partner 60/min limit</td><td class='passed'>0</td><td class='failed'>0</td><td>0</td></tr></table></section>
+<section><h2>Sealed predictions</h2><table><tr><th></th><th>For</th><th>Prediction, sealed before the query ran</th><th>Expected</th><th>Got</th><th>Result</th></tr><tr><td><a href="#E12">E12</a></td><td>S1</td><td>Runs with page_size 50 (84 pages) after 2026-12-11 10:50 all fail with 429, while runs with page_size 500 before that time succeed; the number of 429 log lines on 12-11 after 12:00 should be at least 9.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%HTTP 429%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;
+
+seal 87dadd524a9d6e3dcddbb752</pre></details></td><td>&gt;= 9</td><td>6</td><td class='failed'>failed<br><span class=soft>rival S2: tie</span></td></tr><tr><td><a href="#E18">E18</a></td><td>S1</td><td>Runs of ingest_rates before the 10:50 commit (size 500, 9 pages) log zero HTTP 429 lines, while the first run after it (12:01) logs 429s, so the count of 429 lines from before 10:50 should be 0.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%HTTP 429%&#x27; AND component = &#x27;ingest_rates&#x27; AND ts &lt; TIMESTAMP &#x27;2026-12-11 10:50:00&#x27;
+
+seal f0531d253a3e1bd18e5b4aff</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: failed</span></td></tr><tr><td><a href="#E19">E19</a></td><td>S1</td><td>Every failed ingest_rates attempt after 10:50 stops on page 61 of 84, and the 429 count per failed attempt is exactly one, so the number of distinct failed attempts on 12-11 after 12:00 should be 6.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(DISTINCT ts) AS n FROM logs WHERE message ILIKE &#x27;%Attempt % failed: HTTP 429%&#x27; AND message ILIKE &#x27;%page 61 of 84%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;
+
+seal 2d8357bd94480402cc7d3ddd</pre></details></td><td>== 6</td><td>6</td><td class='passed'>passed<br><span class=soft>rival S2: failed</span></td></tr></table></section><section><h2>Claims and their evidence</h2><table><tr><th>Claim</th><th>Exact quote</th><th>Evidence</th></tr><tr><td>Commit cb1c010 changed ingest_rates page_size from 500 to 50.</td><td><code>page_size: 50</code></td><td><a href="#E20">E20</a></td></tr><tr><td>Six failed attempts after 12:00 on 2026-12-11 all stopped on page 61 of 84.</td><td><code>page 61 of 84</code></td><td><a href="#E19">E19</a> <a href="#E30">E30</a></td></tr></table></section><section><h2>Ruled out</h2><ul><li>S2: A partner-side limit change would not explain the successful runs before 10:50, and its predictions P01 and P03 failed or tied.</li></ul></section><section><h2>Missing evidence</h2><ul><li>Partner documentation confirming the rate limit value and whether it applies per API key or per IP.</li><li>Memory usage data showing whether page_size 500 was the memory problem the commit was meant to fix.</li></ul></section>
+<section><h2>Claims removed by the checker</h2><ul><li>Runs before 10:50 on 2026-12-11 wrote 15 rows each and logged no HTTP 429 lines. <span class='soft'>(number 429 is not in E21, E31)</span></li></ul></section><section><h2>All evidence</h2><details id='E01'><summary><b>E01</b> signal <span class='soft'>the signal</span></summary><pre>the signal
+
+{
+ &quot;signal_id&quot;: &quot;SIG-3761&quot;,
+ &quot;raised_at&quot;: &quot;2026-12-11 16:48:00&quot;,
+ &quot;source&quot;: &quot;composer&quot;,
+ &quot;component&quot;: &quot;ingest_rates&quot;,
+ &quot;message&quot;: &quot;ingest_rates failed 3 of 3 attempts in run_20261211_1600.&quot;
+}</pre><span class='soft'>sha256 df64a26caa732ab86c1e5fff</span></details><details id='E02'><summary><b>E02</b> inventory <span class='soft'>what is available</span></summary><pre>what is available
+
+TABLES
+audit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR
+fct_revenue (9756 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR
+fct_shipment_events (16066 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR
+git_commits (5 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR
+job_runs (1444 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER
+logs (3090 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR
+mart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT
+mart_revenue (470 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE
+raw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR
+raw_rates (1410 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR
+raw_scans (16372 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR
+raw_shipments (9990 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR
+service_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE
+stg_scans (16066 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR
+stg_shipments (9990 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR
+
+FILES
+data/audit_events.json
+data/fct_revenue.parquet
+data/fct_shipment_events.parquet
+data/job_runs.parquet
+data/mart_hub_sla.parquet
+data/mart_revenue.parquet
+data/raw_customs.parquet
+data/raw_rates.parquet
+data/raw_scans.parquet
+data/raw_shipments.parquet
+data/service_metrics.parquet
+data/stg_scans.parquet
+data/stg_shipments.parquet
+logs/composer.jsonl
+repo.bundle
+signal.json
+repo/config/jobs.yaml
+repo/ingestion/load_scans.py
+repo/ingestion/load_shipments.py
+repo/ingestion/partner_api.py
+repo/monitoring/freshness.yaml
+repo/README.md
+repo/sql/fct_revenue.sql
+repo/sql/fct_shipment_events.sql
+repo/sql/mart_hub_sla.sql
+repo/sql/mart_revenue.sql
+repo/sql/raw_shipments_index.sql
+repo/sql/stg_scans.sql
+repo/sql/stg_shipments.sql</pre><span class='soft'>sha256 1aaf84f999d783a31d9e1021</span></details><details id='E03'><summary><b>E03</b> sql <span class='soft'>query=SELECT ts, severity, component, message FROM logs WHERE component ILIKE &#x27;%ingest_rates%&#x27; OR message ILIKE &#x27;%ingest_rates%&#x27; ORDER BY ts DESC LIMI</span></summary><pre>query=SELECT ts, severity, component, message FROM logs WHERE component ILIKE &#x27;%ingest_rates%&#x27; OR message ILIKE &#x27;%ingest_rates%&#x27; ORDER BY ts DESC LIMIT 40
+
+ts | severity | component | message
+2026-12-11 16:12:34 | ERROR | ingest_rates | Attempt 3 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)
+2026-12-11 16:11:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=50 pages=84
+2026-12-11 16:11:50 | INFO | ingest_rates | Starting attempt 3 of 3
+2026-12-11 16:07:34 | ERROR | ingest_rates | Attempt 2 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)
+2026-12-11 16:06:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=50 pages=84
+2026-12-11 16:06:50 | INFO | ingest_rates | Starting attempt 2 of 3
+2026-12-11 16:02:34 | ERROR | ingest_rates | Attempt 1 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)
+2026-12-11 16:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=50 pages=84
+2026-12-11 16:01:50 | INFO | ingest_rates | Starting attempt 1 of 3
+2026-12-11 12:12:40 | ERROR | ingest_rates | Attempt 3 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)
+2026-12-11 12:11:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=50 pages=84
+2026-12-11 12:11:50 | INFO | ingest_rates | Starting attempt 3 of 3
+2026-12-11 12:07:40 | ERROR | ingest_rates | Attempt 2 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)
+2026-12-11 12:06:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=50 pages=84
+2026-12-11 12:06:50 | INFO | ingest_rates | Starting attempt 2 of 3
+2026-12-11 12:02:40 | ERROR | ingest_rates | Attempt 1 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)
+2026-12-11 12:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=50 pages=84
+2026-12-11 12:01:50 | INFO | ingest_rates | Starting attempt 1 of 3
+2026-12-11 08:02:49 | INFO | ingest_rates | Finished, rows_written=15
+2026-12-11 08:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9
+2026-12-11 08:01:50 | INFO | ingest_rates | Starting attempt 1 of 3
+2026-12-11 04:02:26 | INFO | ingest_rates | Finished, rows_written=15
+2026-12-11 04:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9
+2026-12-11 04:01:50 | INFO | ingest_rates | Starting attempt 1 of 3
+2026-12-11 00:02:53 | INFO | ingest_rates | Finished, rows_written=15
+2026-12-11 00:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9
+2026-12-11 00:01:50 | INFO | ingest_rates | Starting attempt 1 of 3
+2026-12-10 20:02:39 | INFO | ingest_rates | Finished, rows_written=15
+2026-12-10 20:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9
+2026-12-10 20:01:50 | INFO | ingest_rates | Starting attempt 1 of 3
+2026-12-10 16:02:28 | INFO | ingest_rates | Finished, rows_written=15
+2026-12-10 16:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9
+2026-12-10 16:01:50 | INFO | ingest_rates | Starting attempt 1 of 3
+2026-12-10 12:02:30 | INFO | ingest_rates | Finished, rows_written=15
+2026-12-10 12:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9
+2026-12-10 12:01:50 | INFO | ingest_rates | Starting attempt 1 of 3
+2026-12-10 08:02:54 | INFO | ingest_rates | Finished, rows_written=15
+2026-12-10 08:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9
+2026-12-10 08:01:50 | INFO | ingest_rates | Starting attempt 1 of 3
+2026-12-10 04:02:56 | INFO | ingest_rates | Finished, rows_written=15</pre><span class='soft'>sha256 9cabd9be3bcbd69c8f1339f1</span></details><details id='E04'><summary><b>E04</b> sql <span class='soft'>query=SELECT run_id, task, service_account, started_at, state, rows_written, attempt FROM job_runs WHERE task ILIKE &#x27;%rate%&#x27; ORDER BY started_at DESC </span></summary><pre>query=SELECT run_id, task, service_account, started_at, state, rows_written, attempt FROM job_runs WHERE task ILIKE &#x27;%rate%&#x27; ORDER BY started_at DESC LIMIT 30
+
+run_id | task | service_account | started_at | state | rows_written | attempt
+run_20261211_1600 | ingest_rates | sa-partner | 2026-12-11 16:11:50 | failed | 0 | 3
+run_20261211_1600 | ingest_rates | sa-partner | 2026-12-11 16:06:50 | failed | 0 | 2
+run_20261211_1600 | ingest_rates | sa-partner | 2026-12-11 16:01:50 | failed | 0 | 1
+run_20261211_1200 | ingest_rates | sa-partner | 2026-12-11 12:11:50 | failed | 0 | 3
+run_20261211_1200 | ingest_rates | sa-partner | 2026-12-11 12:06:50 | failed | 0 | 2
+run_20261211_1200 | ingest_rates | sa-partner | 2026-12-11 12:01:50 | failed | 0 | 1
+run_20261211_0800 | ingest_rates | sa-partner | 2026-12-11 08:01:50 | success | 15 | 1
+run_20261211_0400 | ingest_rates | sa-partner | 2026-12-11 04:01:50 | success | 15 | 1
+run_20261211_0000 | ingest_rates | sa-partner | 2026-12-11 00:01:50 | success | 15 | 1
+run_20261210_2000 | ingest_rates | sa-partner | 2026-12-10 20:01:50 | success | 15 | 1
+run_20261210_1600 | ingest_rates | sa-partner | 2026-12-10 16:01:50 | success | 15 | 1
+run_20261210_1200 | ingest_rates | sa-partner | 2026-12-10 12:01:50 | success | 15 | 1
+run_20261210_0800 | ingest_rates | sa-partner | 2026-12-10 08:01:50 | success | 15 | 1
+run_20261210_0400 | ingest_rates | sa-partner | 2026-12-10 04:01:50 | success | 15 | 1
+run_20261210_0000 | ingest_rates | sa-partner | 2026-12-10 00:01:50 | success | 15 | 1
+run_20261209_2000 | ingest_rates | sa-partner | 2026-12-09 20:01:50 | success | 15 | 1
+run_20261209_1600 | ingest_rates | sa-partner | 2026-12-09 16:01:50 | success | 15 | 1
+run_20261209_1200 | ingest_rates | sa-partner | 2026-12-09 12:01:50 | success | 15 | 1
+run_20261209_0800 | ingest_rates | sa-partner | 2026-12-09 08:01:50 | success | 15 | 1
+run_20261209_0400 | ingest_rates | sa-partner | 2026-12-09 04:01:50 | success | 15 | 1
+run_20261209_0000 | ingest_rates | sa-partner | 2026-12-09 00:01:50 | success | 15 | 1
+run_20261208_2000 | ingest_rates | sa-partner | 2026-12-08 20:01:50 | success | 15 | 1
+run_20261208_1600 | ingest_rates | sa-partner | 2026-12-08 16:01:50 | success | 15 | 1
+run_20261208_1200 | ingest_rates | sa-partner | 2026-12-08 12:01:50 | success | 15 | 1
+run_20261208_0800 | ingest_rates | sa-partner | 2026-12-08 08:01:50 | success | 15 | 1
+run_20261208_0400 | ingest_rates | sa-partner | 2026-12-08 04:01:50 | success | 15 | 1
+run_20261208_0000 | ingest_rates | sa-partner | 2026-12-08 00:01:50 | success | 15 | 1
+run_20261207_2000 | ingest_rates | sa-partner | 2026-12-07 20:01:50 | success | 15 | 1
+run_20261207_1600 | ingest_rates | sa-partner | 2026-12-07 16:01:50 | success | 15 | 1
+run_20261207_1200 | ingest_rates | sa-partner | 2026-12-07 12:01:50 | success | 15 | 1</pre><span class='soft'>sha256 5e89a764bf613125146938a9</span></details><details id='E05'><summary><b>E05</b> sql <span class='soft'>query=SELECT event_time, principal, method, resource, detail FROM audit_events ORDER BY event_time DESC LIMIT 20</span></summary><pre>query=SELECT event_time, principal, method, resource, detail FROM audit_events ORDER BY event_time DESC LIMIT 20
+
+event_time | principal | method | resource | detail
+2026-12-05 16:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {&quot;lifecycle_days&quot;: 90}</pre><span class='soft'>sha256 f721c0aba1b51016361a22d2</span></details><details id='E06'><summary><b>E06</b> search <span class='soft'>pattern=size|page|limit, path=ingestion/partner_api</span></summary><pre>pattern=size|page|limit, path=ingestion/partner_api
+
+3 matches
+repo/ingestion/partner_api.py:8:     pages = math.ceil(total_rows / cfg[&quot;page_size&quot;])
+repo/ingestion/partner_api.py:9:     for page in range(1, pages + 1):
+repo/ingestion/partner_api.py:10:         r = http.get(f&quot;/v2/{resource}&quot;, params={&quot;page&quot;: page, &quot;size&quot;: cfg[&quot;page_size&quot;]})</pre><span class='soft'>sha256 bc64a6cf0ee718f43fcbdd89</span></details><details id='E07'><summary><b>E07</b> search <span class='soft'>pattern=ingest_rates|page_size|rates, path=config/jobs.yaml</span></summary><pre>pattern=ingest_rates|page_size|rates, path=config/jobs.yaml
+
+3 matches
+repo/config/jobs.yaml:12: ingest_rates:
+repo/config/jobs.yaml:15:   page_size: 50
+repo/config/jobs.yaml:20:   page_size: 500</pre><span class='soft'>sha256 329a3401f00d0569c11c4b7e</span></details><details id='E08'><summary><b>E08</b> sql <span class='soft'>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%X-RateLimit%&#x27; AND ts &lt; TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;</span></summary><pre>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%X-RateLimit%&#x27; AND ts &lt; TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;
+
+n
+0</pre><span class='soft'>sha256 b4162c524f566ddda8d0ac89</span></details><details id='E09'><summary><b>E09</b> read_file <span class='soft'>path=repo/config/jobs.yaml, start=1, end=40</span></summary><pre>path=repo/config/jobs.yaml, start=1, end=40
+
+repo/config/jobs.yaml (lines 1-34 of 34)
+1: ingest_scans:
+2:   service_account: sa-ingest
+3:   source: gs://parcel-landing/scans
+4:   region: asia-south1
+5:   timeout_seconds: 600
+6: ingest_shipments:
+7:   service_account: sa-ingest
+8:   source: shipments-db
+9:   host: 10.20.4.11
+10:   port: 5432
+11:   timeout_seconds: 600
+12: ingest_rates:
+13:   service_account: sa-partner
+14:   source: partner-api
+15:   page_size: 50
+16:   timeout_seconds: 300
+17: ingest_customs:
+18:   service_account: sa-partner
+19:   source: partner-api
+20:   page_size: 500
+21:   timeout_seconds: 300
+22: fct_shipment_events:
+23:   service_account: sa-transform
+24:   timeout_seconds: 900
+25:   worker: e2-standard-4
+26: fct_revenue:
+27:   service_account: sa-transform
+28:   timeout_seconds: 900
+29:   worker: e2-standard-4
+30: export_tracking_portal:
+31:   service_account: sa-export
+32:   target: tracking-portal
+33:   batch_rows: 2000
+34:   timeout_seconds: 300</pre><span class='soft'>sha256 edca25aa045dcea07cefa5d2</span></details><details id='E10'><summary><b>E10</b> sql <span class='soft'>query=SELECT hash, ts, author, subject, files FROM git_commits ORDER BY ts DESC</span></summary><pre>query=SELECT hash, ts, author, subject, files FROM git_commits ORDER BY ts DESC
+
+hash | ts | author | subject | files
+e1d3f62 | 2026-12-11 11:10:00 | Asha Pillai | document fct_revenue grain | sql/fct_revenue.sql
+cb1c010 | 2026-12-11 10:50:00 | Fatima Sheikh | rates: smaller pages to save memory | config/jobs.yaml
+d46301e | 2026-12-06 11:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml
+bf65664 | 2026-12-02 14:00:00 | Asha Pillai | readme: add owner | README.md
+db96558 | 2026-11-05 16:00:00 | Asha Pillai | initial platform import | README.md, config/jobs.yaml, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, sql/raw_shipments_index.sql, sql/stg_scans.sql, sql/stg_shipments.sql</pre><span class='soft'>sha256 1edbfcf67c44cec48ae9180f</span></details><details id='E11'><summary><b>E11</b> sql <span class='soft'>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%HTTP 429%&#x27; AND ts &lt; TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;</span></summary><pre>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%HTTP 429%&#x27; AND ts &lt; TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;
+
+n
+0</pre><span class='soft'>sha256 b4162c524f566ddda8d0ac89</span></details><details id='E12'><summary><b>E12</b> prediction <span class='soft'>P01 for S1: Runs with page_size 50 (84 pages) after 2026-12-11 10:50 all fail with 429, while runs with page_size 500 before that time succeed; the nu</span></summary><pre>P01 for S1: Runs with page_size 50 (84 pages) after 2026-12-11 10:50 all fail with 429, while runs with page_size 500 before that time succeed; the number of 429 log lines on 12-11 after 12:00 should be at least 9.
+setup: -
+sql: SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%HTTP 429%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;
+expected {&#x27;op&#x27;: &#x27;&gt;=&#x27;, &#x27;value&#x27;: 9}
+
+actual value = 6 -&gt; failed</pre><span class='soft'>sha256 5b1a4fc4fc0043ea32f145e3</span></details><details id='E13'><summary><b>E13</b> sql <span class='soft'>query=SELECT ts, component, message FROM logs WHERE message ILIKE &#x27;%HTTP 429%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 00:00:00&#x27; ORDER BY ts</span></summary><pre>query=SELECT ts, component, message FROM logs WHERE message ILIKE &#x27;%HTTP 429%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 00:00:00&#x27; ORDER BY ts
+
+ts | component | message
+2026-12-11 12:02:40 | ingest_rates | Attempt 1 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)
+2026-12-11 12:07:40 | ingest_rates | Attempt 2 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)
+2026-12-11 12:12:40 | ingest_rates | Attempt 3 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)
+2026-12-11 16:02:34 | ingest_rates | Attempt 1 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)
+2026-12-11 16:07:34 | ingest_rates | Attempt 2 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)
+2026-12-11 16:12:34 | ingest_rates | Attempt 3 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)</pre><span class='soft'>sha256 7ba4d95b0cf83aca0c5e2cb3</span></details><details id='E14'><summary><b>E14</b> sql <span class='soft'>query=SELECT run_id, attempt, state, started_at FROM job_runs WHERE task = &#x27;ingest_rates&#x27; AND started_at &gt;= TIMESTAMP &#x27;2026-12-11 00:00:00&#x27; ORDER BY s</span></summary><pre>query=SELECT run_id, attempt, state, started_at FROM job_runs WHERE task = &#x27;ingest_rates&#x27; AND started_at &gt;= TIMESTAMP &#x27;2026-12-11 00:00:00&#x27; ORDER BY started_at
+
+run_id | attempt | state | started_at
+run_20261211_0000 | 1 | success | 2026-12-11 00:01:50
+run_20261211_0400 | 1 | success | 2026-12-11 04:01:50
+run_20261211_0800 | 1 | success | 2026-12-11 08:01:50
+run_20261211_1200 | 1 | failed | 2026-12-11 12:01:50
+run_20261211_1200 | 2 | failed | 2026-12-11 12:06:50
+run_20261211_1200 | 3 | failed | 2026-12-11 12:11:50
+run_20261211_1600 | 1 | failed | 2026-12-11 16:01:50
+run_20261211_1600 | 2 | failed | 2026-12-11 16:06:50
+run_20261211_1600 | 3 | failed | 2026-12-11 16:11:50</pre><span class='soft'>sha256 53f80c7ebcc71dd186981b65</span></details><details id='E15'><summary><b>E15</b> read_file <span class='soft'>path=repo/ingestion/partner_api.py, start=1, end=30</span></summary><pre>path=repo/ingestion/partner_api.py, start=1, end=30
+
+repo/ingestion/partner_api.py (lines 1-12 of 12)
+1: &quot;&quot;&quot;Rates and customs status from the partner API.&quot;&quot;&quot;
+2: import math
+3: from ingestion.common import config, http, warehouse
+4: 
+5: 
+6: def load(resource, run_id, total_rows):
+7:     cfg = config(&quot;jobs.yaml&quot;)[f&quot;ingest_{resource}&quot;]
+8:     pages = math.ceil(total_rows / cfg[&quot;page_size&quot;])
+9:     for page in range(1, pages + 1):
+10:         r = http.get(f&quot;/v2/{resource}&quot;, params={&quot;page&quot;: page, &quot;size&quot;: cfg[&quot;page_size&quot;]})
+11:         r.raise_for_status()
+12:         warehouse.append(f&quot;raw_{resource}&quot;, r.json(), run_id=run_id)</pre><span class='soft'>sha256 6bf9a6ac62c00fd837239ee5</span></details><details id='E16'><summary><b>E16</b> sql <span class='soft'>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%429%&#x27; AND ts &lt; TIMESTAMP &#x27;2026-12-11 10:50:00&#x27; AND component = &#x27;ingest_rates&#x27;</span></summary><pre>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%429%&#x27; AND ts &lt; TIMESTAMP &#x27;2026-12-11 10:50:00&#x27; AND component = &#x27;ingest_rates&#x27;
+
+n
+0</pre><span class='soft'>sha256 b4162c524f566ddda8d0ac89</span></details><details id='E17'><summary><b>E17</b> sql <span class='soft'>query=SELECT ts, message FROM logs WHERE component = &#x27;ingest_rates&#x27; AND ts BETWEEN TIMESTAMP &#x27;2026-12-11 10:40:00&#x27; AND TIMESTAMP &#x27;2026-12-11 12:05:00&#x27;</span></summary><pre>query=SELECT ts, message FROM logs WHERE component = &#x27;ingest_rates&#x27; AND ts BETWEEN TIMESTAMP &#x27;2026-12-11 10:40:00&#x27; AND TIMESTAMP &#x27;2026-12-11 12:05:00&#x27; ORDER BY ts
+
+ts | message
+2026-12-11 12:01:50 | Starting attempt 1 of 3
+2026-12-11 12:01:53 | GET /v2/rates total_rows=4200 size=50 pages=84
+2026-12-11 12:02:40 | Attempt 1 failed: HTTP 429 Too Many Requests from partner-api on page 61 of 84 (X-RateLimit-Limit: 60/min)</pre><span class='soft'>sha256 52b301317edadc85882789c3</span></details><details id='E18'><summary><b>E18</b> prediction <span class='soft'>P02 for S1: Runs of ingest_rates before the 10:50 commit (size 500, 9 pages) log zero HTTP 429 lines, while the first run after it (12:01) logs 429s, </span></summary><pre>P02 for S1: Runs of ingest_rates before the 10:50 commit (size 500, 9 pages) log zero HTTP 429 lines, while the first run after it (12:01) logs 429s, so the count of 429 lines from before 10:50 should be 0.
+setup: -
+sql: SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%HTTP 429%&#x27; AND component = &#x27;ingest_rates&#x27; AND ts &lt; TIMESTAMP &#x27;2026-12-11 10:50:00&#x27;
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E19'><summary><b>E19</b> prediction <span class='soft'>P03 for S1: Every failed ingest_rates attempt after 10:50 stops on page 61 of 84, and the 429 count per failed attempt is exactly one, so the number o</span></summary><pre>P03 for S1: Every failed ingest_rates attempt after 10:50 stops on page 61 of 84, and the 429 count per failed attempt is exactly one, so the number of distinct failed attempts on 12-11 after 12:00 should be 6.
+setup: -
+sql: SELECT COUNT(DISTINCT ts) AS n FROM logs WHERE message ILIKE &#x27;%Attempt % failed: HTTP 429%&#x27; AND message ILIKE &#x27;%page 61 of 84%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 6}
+
+actual value = 6 -&gt; passed</pre><span class='soft'>sha256 628707053825fcca8d4fb55f</span></details><details id='E20'><summary><b>E20</b> git_show <span class='soft'>hash=cb1c010</span></summary><pre>hash=cb1c010
+
+commit cb1c010  2026-12-11 10:50:00  Fatima Sheikh
+rates: smaller pages to save memory
+
+diff --git a/config/jobs.yaml b/config/jobs.yaml
+index 38daf1a..510df59 100644
+--- a/config/jobs.yaml
++++ b/config/jobs.yaml
+@@ -12,7 +12,7 @@ ingest_shipments:
+ ingest_rates:
+   service_account: sa-partner
+   source: partner-api
+-  page_size: 500
++  page_size: 50
+   timeout_seconds: 300
+ ingest_customs:
+   service_account: sa-partner
+</pre><span class='soft'>sha256 da4b740e0ff5266b8c69eba3</span></details><details id='E21'><summary><b>E21</b> sql <span class='soft'>query=SELECT COUNT(*) AS n FROM job_runs WHERE task = &#x27;ingest_rates&#x27; AND state = &#x27;success&#x27; AND started_at &gt;= TIMESTAMP &#x27;2026-12-11 10:50:00&#x27; AND rows_</span></summary><pre>query=SELECT COUNT(*) AS n FROM job_runs WHERE task = &#x27;ingest_rates&#x27; AND state = &#x27;success&#x27; AND started_at &gt;= TIMESTAMP &#x27;2026-12-11 10:50:00&#x27; AND rows_written = 15
+
+n
+0</pre><span class='soft'>sha256 b4162c524f566ddda8d0ac89</span></details><details id='E22'><summary><b>E22</b> sql <span class='soft'>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%X-RateLimit-Limit: 60/min%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;</span></summary><pre>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%X-RateLimit-Limit: 60/min%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;
+
+n
+6</pre><span class='soft'>sha256 46334fb6004dd0f8bbf02098</span></details><details id='E23'><summary><b>E23</b> sql <span class='soft'>query=SELECT ts, message FROM logs WHERE message ILIKE &#x27;%pages=84%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27; ORDER BY ts LIMIT 5</span></summary><pre>query=SELECT ts, message FROM logs WHERE message ILIKE &#x27;%pages=84%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27; ORDER BY ts LIMIT 5
+
+ts | message
+2026-12-11 12:01:53 | GET /v2/rates total_rows=4200 size=50 pages=84
+2026-12-11 12:06:53 | GET /v2/rates total_rows=4200 size=50 pages=84
+2026-12-11 12:11:53 | GET /v2/rates total_rows=4200 size=50 pages=84
+2026-12-11 16:01:53 | GET /v2/rates total_rows=4200 size=50 pages=84
+2026-12-11 16:06:53 | GET /v2/rates total_rows=4200 size=50 pages=84</pre><span class='soft'>sha256 458b95b9fa1c77a7abca093c</span></details><details id='E24'><summary><b>E24</b> sql <span class='soft'>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%Starting attempt%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;</span></summary><pre>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%Starting attempt%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;
+
+n
+30</pre><span class='soft'>sha256 9e7ba1b5fc48d49f6275d4da</span></details><details id='E25'><summary><b>E25</b> sql <span class='soft'>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%pages=9%&#x27; AND ts &lt; TIMESTAMP &#x27;2026-12-11 10:50:00&#x27; AND component = &#x27;ingest_rates&#x27;</span></summary><pre>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%pages=9%&#x27; AND ts &lt; TIMESTAMP &#x27;2026-12-11 10:50:00&#x27; AND component = &#x27;ingest_rates&#x27;
+
+n
+94</pre><span class='soft'>sha256 d7aeebe7b97ab68420f0dcf2</span></details><details id='E26'><summary><b>E26</b> sql <span class='soft'>query=SELECT run_id, attempt, state, rows_written FROM job_runs WHERE task = &#x27;ingest_rates&#x27; AND started_at &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27; ORDER BY</span></summary><pre>query=SELECT run_id, attempt, state, rows_written FROM job_runs WHERE task = &#x27;ingest_rates&#x27; AND started_at &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27; ORDER BY started_at
+
+run_id | attempt | state | rows_written
+run_20261211_1200 | 1 | failed | 0
+run_20261211_1200 | 2 | failed | 0
+run_20261211_1200 | 3 | failed | 0
+run_20261211_1600 | 1 | failed | 0
+run_20261211_1600 | 2 | failed | 0
+run_20261211_1600 | 3 | failed | 0</pre><span class='soft'>sha256 15214657c4efb64a2f08fe15</span></details><details id='E27'><summary><b>E27</b> sql <span class='soft'>query=SELECT ts, message FROM logs WHERE component = &#x27;ingest_rates&#x27; AND message ILIKE &#x27;%Starting attempt%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27; O</span></summary><pre>query=SELECT ts, message FROM logs WHERE component = &#x27;ingest_rates&#x27; AND message ILIKE &#x27;%Starting attempt%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27; ORDER BY ts LIMIT 12
+
+ts | message
+2026-12-11 12:01:50 | Starting attempt 1 of 3
+2026-12-11 12:06:50 | Starting attempt 2 of 3
+2026-12-11 12:11:50 | Starting attempt 3 of 3
+2026-12-11 16:01:50 | Starting attempt 1 of 3
+2026-12-11 16:06:50 | Starting attempt 2 of 3
+2026-12-11 16:11:50 | Starting attempt 3 of 3</pre><span class='soft'>sha256 4c6f28f78f3ae0392aacc859</span></details><details id='E28'><summary><b>E28</b> sql <span class='soft'>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%X-RateLimit-Limit: 60/min%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27; AND message ILIKE &#x27;%p</span></summary><pre>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%X-RateLimit-Limit: 60/min%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27; AND message ILIKE &#x27;%page 61 of 84%&#x27;
+
+n
+6</pre><span class='soft'>sha256 46334fb6004dd0f8bbf02098</span></details><details id='E29'><summary><b>E29</b> sql <span class='soft'>query=SELECT COUNT(*) AS n FROM logs WHERE message = &#x27;GET /v2/rates total_rows=4200 size=50 pages=84&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;</span></summary><pre>query=SELECT COUNT(*) AS n FROM logs WHERE message = &#x27;GET /v2/rates total_rows=4200 size=50 pages=84&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;
+
+n
+6</pre><span class='soft'>sha256 46334fb6004dd0f8bbf02098</span></details><details id='E30'><summary><b>E30</b> sql <span class='soft'>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%Attempt % failed: HTTP 429%&#x27; AND message ILIKE &#x27;%page 61 of 84%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-</span></summary><pre>query=SELECT COUNT(*) AS n FROM logs WHERE message ILIKE &#x27;%Attempt % failed: HTTP 429%&#x27; AND message ILIKE &#x27;%page 61 of 84%&#x27; AND ts &gt;= TIMESTAMP &#x27;2026-12-11 12:00:00&#x27;
+
+n
+6</pre><span class='soft'>sha256 46334fb6004dd0f8bbf02098</span></details><details id='E31'><summary><b>E31</b> sql <span class='soft'>query=SELECT COUNT(*) AS n FROM logs WHERE message = &#x27;Finished, rows_written=15&#x27; AND component = &#x27;ingest_rates&#x27; AND ts &lt; TIMESTAMP &#x27;2026-12-11 10:50:0</span></summary><pre>query=SELECT COUNT(*) AS n FROM logs WHERE message = &#x27;Finished, rows_written=15&#x27; AND component = &#x27;ingest_rates&#x27; AND ts &lt; TIMESTAMP &#x27;2026-12-11 10:50:00&#x27;
+
+n
+94</pre><span class='soft'>sha256 d7aeebe7b97ab68420f0dcf2</span></details></section><section><h2>Run details</h2><table><tr><td>Incident files unchanged</td><td>Yes</td></tr><tr><td>Prediction hash chain intact</td><td>Yes</td></tr><tr><td>Model</td><td>claude-haiku-5-5</td></tr><tr><td>Model calls, tool calls</td><td>17, 33</td></tr><tr><td>Tokens in, out</td><td>255,221, 11,134</td></tr><tr><td>Time</td><td>79.0 s</td></tr></table></section>
+</main><script>addEventListener('hashchange',()=>{const d=document.getElementById(location.hash.slice(1));if(d&&d.tagName==='DETAILS')d.open=true})</script></body></html>

@@ -1,0 +1,966 @@
+{
+  "incident": "new-04",
+  "signal": {
+    "signal_id": "SIG-2572",
+    "raised_at": "2026-12-08 12:48:00",
+    "source": "finance-desk",
+    "component": "mart_revenue",
+    "message": "Finance reports that revenue looks low since a few days. run_20261208_1200 has revenue_inr 39059, one week earlier 106207."
+  },
+  "answer": {
+    "harm": "yes",
+    "verdict": "undetermined",
+    "suspect": "S10",
+    "domain": "data quality or source data",
+    "severity": "high",
+    "severity_reason": "Revenue for run_20261208_1200 is 39059 against 106207 one week earlier, and billed shipments were low for every run from 2026-12-06 04:00 onward.",
+    "summary": "Shipment bookings and scans for 2026-12-06 arrived at a much lower volume than usual, starting with run_20261206_0400. The ingest tasks logged success with row counts that match what was stored, and nothing on our side changed to explain the drop. Revenue for the affected runs is understated until the source volume is confirmed or the missing rows are re-pulled.",
+    "causal_chain": [
+      {
+        "ts": "2026-12-06 04:01:05",
+        "component": "load_shipments",
+        "event": "ingest_shipments for run_20261206_0400 finished with 25 rows, down from 122 in the previous run",
+        "evidence": [
+          "E55",
+          "E54"
+        ],
+        "quote": "Finished, rows_written=25"
+      },
+      {
+        "ts": "2026-12-06 04:01:05",
+        "component": "raw_scans",
+        "event": "Scans for run_20261206_0400 dropped to 36 against about 200 in the previous run, in the same run",
+        "evidence": [
+          "E29"
+        ],
+        "quote": "run_20261206_0400 | 36"
+      },
+      {
+        "ts": "2026-12-08 12:48:00",
+        "component": "mart_revenue",
+        "event": "Finance sees revenue_inr 39059 for run_20261208_1200 against 106207 a week earlier",
+        "evidence": [
+          "E01"
+        ],
+        "quote": "revenue_inr 39059"
+      }
+    ],
+    "claims": [
+      {
+        "text": "The ingest tasks for the affected runs reported success, and their rows_written matched the stored rows",
+        "evidence": [
+          "E54"
+        ],
+        "quote": "ingest_shipments | 1 | success | 25"
+      },
+      {
+        "text": "Commits 6917c6c and 108c87b only added comment lines, so they cannot change row counts",
+        "evidence": [
+          "E20",
+          "E21"
+        ],
+        "quote": "+# todo 10: add metrics"
+      },
+      {
+        "text": "Revenue for run_20261208_1200 is 39059, against 106207 for the run a week earlier",
+        "evidence": [
+          "E01"
+        ],
+        "quote": "revenue_inr 39059"
+      },
+      {
+        "text": "Shipment rows for run_20261206_0400 were 25, against 122 for run_20261206_0000",
+        "evidence": [
+          "E23"
+        ],
+        "quote": "run_20261206_0400 | 25 | 25"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S2",
+        "why": "load_shipments does one fetch per run with no paging, so a partner pagination change does not explain the drop."
+      },
+      {
+        "suspect": "S4",
+        "why": "Scan count for run_20261206_0400 was 36, which contradicts the cap prediction. P03 for S5 actual value = 36, rival S4 failed."
+      },
+      {
+        "suspect": "S7",
+        "why": "Its booked_at test was contradicted by a later prediction: P07 rival S7 failed."
+      },
+      {
+        "suspect": "S8",
+        "why": "Its scan-count prediction failed: P09 for S8 actual value = 335, failed."
+      }
+    ],
+    "impact": "Revenue for affected runs is understated. Billed shipments were 445 for run_20261208 against 599 the day before; run_20261208_1200 revenue_inr is 39059 against 106207 a week earlier.",
+    "missing_evidence": [
+      "The source's own booking and scan counts for 2026-12-06 (shipments-db and landing bucket), to confirm the source sent fewer rows",
+      "Shipments-db and landing-bucket logs for the 2026-12-06 04:00 window",
+      "Per-hub revenue-per-shipment check, which failed to run because of a format error, to confirm pricing is normal",
+      "Whether the 2026-12-06 bookings were ever re-sent by the source",
+      "Cause of the partial recovery from run_20261207_0800 onward",
+      "check not met: At least two sealed predictions came true",
+      "check not met: No sealed prediction failed",
+      "check not met: A dependency path joins cause and symptom"
+    ],
+    "notes": "S10 has one clean passed prediction (P10). P11 was a poor test and failed, and the hub-level and revenue-per-shipment checks did not run. The source_data origin is inferred from the absence of any change on our side and from rows_written matching stored rows; it is not confirmed by source logs. Claim 1 from the previous draft was dropped because its quote was from a prediction line, not evidence. Shipment hub counts for 2026-12-06 (E57) show all five hubs thin, consistent with a whole-day source shortfall. Partial recovery from run_20261207_0800 onward is not explained.",
+    "unproven_lead": {
+      "component": "load_shipments",
+      "what": "Shipments and scans for 2026-12-06 arrived thin from the source; run_20261206_0400 wrote 25 shipment rows against 122 in run_20261206_0000",
+      "when": "2026-12-06 04:01:05",
+      "origin": "source_data",
+      "evidence": [
+        "E55",
+        "E54"
+      ],
+      "quote": "Finished, rows_written=25"
+    }
+  },
+  "confidence": "INSUFFICIENT",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "4 claims and 3 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": false,
+      "detail": "1 passed, 1 failed for S10"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": false,
+      "detail": "1 failed, 1 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S1, S2, S4, S5, S6, S7, S8; still open: S0, S3, S9, S11, S12"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: source_data"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": false,
+      "detail": "gaps: load_shipments -> raw_scans, raw_scans -> mart_revenue"
+    }
+  ],
+  "removed_claims": [
+    {
+      "where": "claims[1]",
+      "text": "Scans for 2026-12-06 totalled 371 against 1121 on 2026-12-05, which is 33.1 percent",
+      "problems": [
+        "number 33.1 is not in E50"
+      ]
+    }
+  ],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "Partner shipments feed truncated or filtered at ingestion",
+      "component": "ingest_shipments",
+      "mechanism": "The shipment pull returns fewer records per run than the partner has, so raw_shipments, stg_shipments, fct_revenue and mart_revenue all shrink in step.",
+      "passed": 1,
+      "failed": 0,
+      "beaten": 1
+    },
+    {
+      "id": "S2",
+      "title": "Partner API page size or pagination change truncates booking pull from shipments-db",
+      "component": "ingest_shipments",
+      "mechanism": "A change in page size or pagination in the shipments pull returns only the first page or a reduced batch per run, so raw_shipments loses rows and fct_revenue and mart_revenue fall with it.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 1
+    },
+    {
+      "id": "S3",
+      "title": "Commit 6917c6c (load_scans.py, 2026-12-06 03:55) reduced the scan and shipment pulls from the first run after it",
+      "component": "ingest_scans",
+      "mechanism": "A change to the scan loader, made just before the first low run at 2026-12-06 04:00, reduces what is written to raw_scans and is also reflected in raw_shipments, so fct_revenue and mart_revenue fall with it.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S4",
+      "title": "Shipment pull from shipments-db returns a reduced batch per run starting 2026-12-06 04:00, with no change on our side",
+      "component": "load_shipments",
+      "mechanism": "The single fetch in load_shipments returns fewer bookings per run, so raw_shipments shrinks and fct_revenue and mart_revenue fall in step.",
+      "passed": 1,
+      "failed": 0,
+      "beaten": 2
+    },
+    {
+      "id": "S5",
+      "title": "Shipments-db partner-side change returned fewer bookings from run_20261206_0400 onward",
+      "component": "load_shipments",
+      "mechanism": "The source returns fewer booking rows per window from 2026-12-06 04:00 onward, so the loader stores what it receives and fct_revenue and mart_revenue shrink with it.",
+      "passed": 2,
+      "failed": 0,
+      "beaten": 1
+    },
+    {
+      "id": "S6",
+      "title": "Source-side window cut on shipments-db and landing scans from run_20261206_0400",
+      "component": "load_shipments",
+      "mechanism": "Both the shipments pull and the scan landing feed return a truncated window for the same run, so raw_shipments and raw_scans shrink together and fct_revenue and mart_revenue fall with them.",
+      "passed": 1,
+      "failed": 0,
+      "beaten": 1
+    },
+    {
+      "id": "S7",
+      "title": "Upstream window end misaligned from run schedule at 2026-12-06 04:00 for both shipments-db and landing scans",
+      "component": "load_shipments",
+      "mechanism": "The source window used for each run ends before the scheduled run time from 2026-12-06 04:00 onward, so bookings and scans that arrive in the gap are never loaded into that run's raw tables.",
+      "passed": 1,
+      "failed": 0,
+      "beaten": 1
+    },
+    {
+      "id": "S8",
+      "title": "Shipments window pulled from partner is capped at a fixed batch size per run from 2026-12-06 04:00, losing bookings",
+      "component": "load_shipments",
+      "mechanism": "The single shipments-db fetch returns a capped batch per run, so bookings beyond the cap in each window never reach raw_shipments and fct_revenue and mart_revenue fall with them.",
+      "passed": 1,
+      "failed": 1,
+      "beaten": 2
+    },
+    {
+      "id": "S9",
+      "title": "Shipments-db partner-side change dropped bookings for 2026-12-06 04:00 to 2026-12-07 00:00 from the pull window",
+      "component": "load_shipments",
+      "mechanism": "The source window for the shipments pull skipped the booking span 2026-12-06 04:00 to 2026-12-07 00:00, so those bookings never reached raw_shipments and fct_revenue and mart_revenue dropped for the affected runs.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S10",
+      "title": "Source-side partial delivery of bookings and scans for 2026-12-06 04:00 to 2026-12-07 00:00",
+      "component": "load_shipments",
+      "mechanism": "The source delivered fewer bookings and scans for the span 2026-12-06 04:00 to 2026-12-07 00:00, so the affected runs load fewer rows and fct_revenue and mart_revenue fall for those runs.",
+      "passed": 1,
+      "failed": 1,
+      "beaten": 1
+    },
+    {
+      "id": "S11",
+      "title": "Source feeds delivered a low volume for the whole day of 2026-12-06 across shipments and scans",
+      "component": "load_shipments",
+      "mechanism": "Bookings and scans for 2026-12-06 arrived at a much lower volume from the source, so each run that day loads few rows and fct_revenue and mart_revenue fall for the affected runs.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S12",
+      "title": "Loader dropped scan rows it received on 2026-12-06 (gaps in scan_id sequence)",
+      "component": "load_scans",
+      "mechanism": "The scan loader wrote only part of the rows the source delivered for 2026-12-06, so scan_id has missing values inside that day and raw_scans is short for the runs that day.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S1",
+      "statement": "If the shipment pull is truncated from run_20261206_0400 on, raw_shipments rows for run_20261206_0400 hold only a fraction of the bookings that run_20261206_0000 held for the same booking window",
+      "sql": "SELECT COUNT(*) FROM raw_shipments WHERE run_id = 'run_20261206_0400'",
+      "setup": [],
+      "expect": {
+        "op": "<",
+        "value": 50
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">",
+        "value": 100
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "9357f3d7ed8932d16c008aedd2ebeace30300817ebeb18b955d0619bf6f5f882",
+      "value": "25",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E25"
+    },
+    {
+      "id": "P02",
+      "suspect": "S4",
+      "statement": "If the shipment pull from shipments-db was capped at a fixed batch size starting run_20261206_0400, every run from that point to run_20261207_0400 has the same row count, close to 25 to 43, and no run in that span exceeds 50 rows",
+      "sql": "SELECT COUNT(*) FROM (SELECT run_id, COUNT(*) AS n FROM raw_shipments WHERE run_id BETWEEN 'run_20261206_0400' AND 'run_20261207_0000' GROUP BY run_id) WHERE n > 50",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "9357f3d7ed8932d16c008aedd2ebeace30300817ebeb18b955d0619bf6f5f882",
+      "peeked": false,
+      "seal": "d5790e8e7d5a3a3970dd80ea0ff21d14b437e1050ebae08b07d11e3f732f6e0a",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E27"
+    },
+    {
+      "id": "P03",
+      "suspect": "S5",
+      "statement": "If the shipment cut comes from the source side at run_20261206_0400, raw_scans for the same run also drop below 100 rows total, because both pulls share the same partner window",
+      "sql": "SELECT COUNT(*) FROM raw_scans WHERE run_id = 'run_20261206_0400'",
+      "setup": [],
+      "expect": {
+        "op": "<",
+        "value": 100
+      },
+      "rival": "S4",
+      "rival_expect": {
+        "op": ">",
+        "value": 100
+      },
+      "prev_hash": "d5790e8e7d5a3a3970dd80ea0ff21d14b437e1050ebae08b07d11e3f732f6e0a",
+      "peeked": false,
+      "seal": "7258a5a803076fcfde97e070e8b033b9ee598c9d151af2978f177b2fccfd20a4",
+      "value": "36",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E30"
+    },
+    {
+      "id": "P04",
+      "suspect": "S5",
+      "statement": "If the shared cut is a source-side window problem, the shipments loader and the scan loader have the same per-run row count ratio: run_20261206_0400 holds under 25 percent of run_20261206_0000 for both raw_shipments and raw_scans",
+      "sql": "SELECT ROUND(100.0 * (SELECT COUNT(*) FROM raw_shipments WHERE run_id = 'run_20261206_0400') / (SELECT COUNT(*) FROM raw_shipments WHERE run_id = 'run_20261206_0000'), 1)",
+      "setup": [],
+      "expect": {
+        "op": "<",
+        "value": 25
+      },
+      "rival": "S4",
+      "rival_expect": {
+        "op": ">",
+        "value": 25
+      },
+      "prev_hash": "7258a5a803076fcfde97e070e8b033b9ee598c9d151af2978f177b2fccfd20a4",
+      "peeked": false,
+      "seal": "c25cf5036ae11a9c221221a870fae234e863f765968e54ff64a738039d8cfb9d",
+      "value": "20.5",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E33"
+    },
+    {
+      "id": "P05",
+      "suspect": "S6",
+      "statement": "If the source window cut is shared, the last booked_at in raw_shipments for run_20261206_0400 is about 03:53 and the window ends before the 04:00 run start, so no booking after 2026-12-06 04:00 UTC reaches run_20261206_0400 or later runs in that day",
+      "sql": "SELECT COUNT(*) FROM raw_shipments WHERE run_id = 'run_20261206_0400' AND booked_at > TIMESTAMP '2026-12-06 04:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S5",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "c25cf5036ae11a9c221221a870fae234e863f765968e54ff64a738039d8cfb9d",
+      "peeked": false,
+      "seal": "9da6cfbd8a4cdc4b3404ab7eea7f907edd8194f6c05963e02c2f923d56f3ba13",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E36"
+    },
+    {
+      "id": "P06",
+      "suspect": "S7",
+      "statement": "If bookings are lost only because the window ends at a fixed clock time, the number of raw_shipments rows with booked_at between 2026-12-06 04:00 and 2026-12-07 00:00 is zero in every run except the late ones, while the rows for the same booking span in the 2026-12-06 04:00 to 2026-12-07 00:00 range are more than 100 in total",
+      "sql": "SELECT COUNT(*) FROM raw_shipments WHERE booked_at >= TIMESTAMP '2026-12-06 04:00:00' AND booked_at < TIMESTAMP '2026-12-07 00:00:00'",
+      "setup": [],
+      "expect": {
+        "op": ">",
+        "value": 100
+      },
+      "rival": "S6",
+      "rival_expect": {
+        "op": "<",
+        "value": 100
+      },
+      "prev_hash": "9da6cfbd8a4cdc4b3404ab7eea7f907edd8194f6c05963e02c2f923d56f3ba13",
+      "peeked": false,
+      "seal": "bc79d8748ddcaf31ea258ed8324e5a8cbbb5a17d99e624b472a0509d69510a1c",
+      "value": "210",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E39"
+    },
+    {
+      "id": "P07",
+      "suspect": "S8",
+      "statement": "If the shipment cut is a fixed-window loss confined to 2026-12-06 04:00 to 2026-12-07 04:00, then the number of raw_shipments rows with booked_at on 2026-12-06 that appear in run_20261207_0400 or later is zero, and bookings for 2026-12-06 are lost rather than shifted",
+      "sql": "SELECT COUNT(*) FROM raw_shipments WHERE run_id >= 'run_20261207_0400' AND booked_at >= TIMESTAMP '2026-12-06 04:00:00' AND booked_at < TIMESTAMP '2026-12-07 00:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S7",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "bc79d8748ddcaf31ea258ed8324e5a8cbbb5a17d99e624b472a0509d69510a1c",
+      "peeked": false,
+      "seal": "511da1fd14bb120497337fd46cfbedacb79df31101c3b22e8a2d2477b5b9022a",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E44"
+    },
+    {
+      "id": "P08",
+      "suspect": "S8",
+      "statement": "If the 2026-12-06 04:00 to 2026-12-07 00:00 bookings were lost at the source window rather than the loader, then the total number of raw_shipments rows with booked_at between 2026-12-06 04:00 and 2026-12-07 00:00 is below 250, since the normal daily count is about 600 and the hole covers only part of that day",
+      "sql": "SELECT COUNT(*) FROM raw_shipments WHERE booked_at >= TIMESTAMP '2026-12-06 04:00:00' AND booked_at < TIMESTAMP '2026-12-07 00:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "<",
+        "value": 250
+      },
+      "rival": "S7",
+      "rival_expect": {
+        "op": ">",
+        "value": 250
+      },
+      "prev_hash": "511da1fd14bb120497337fd46cfbedacb79df31101c3b22e8a2d2477b5b9022a",
+      "peeked": true,
+      "seal": "73e5d65de780f17902b3c94b3cc17d8ad33430bbfd938448cb58cc71fc8c2b72",
+      "value": "210",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E47"
+    },
+    {
+      "id": "P09",
+      "suspect": "S8",
+      "statement": "If the shipment cut comes from the source window and not from our loader, raw_scans rows with scanned_at between 2026-12-06 04:00 and 2026-12-07 00:00 are also below 150 in total, while the same span on 2026-12-05 holds more than 300 rows",
+      "sql": "SELECT COUNT(*) FROM raw_scans WHERE scanned_at >= TIMESTAMP '2026-12-06 04:00:00' AND scanned_at < TIMESTAMP '2026-12-07 00:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "<",
+        "value": 150
+      },
+      "rival": "S9",
+      "rival_expect": {
+        "op": ">",
+        "value": 150
+      },
+      "prev_hash": "73e5d65de780f17902b3c94b3cc17d8ad33430bbfd938448cb58cc71fc8c2b72",
+      "peeked": false,
+      "seal": "c849994527b967d6ee28544eb04ae6fcdea48f7a2356399e865529f5a87dc63a",
+      "value": "335",
+      "result": "failed",
+      "rival_result": "passed",
+      "evidence": "E49"
+    },
+    {
+      "id": "P10",
+      "suspect": "S10",
+      "statement": "If the drop is a source-side volume drop for the whole day of 2026-12-06 rather than a window cut, the raw_scans row count for scanned_at on 2026-12-06 is below 40 percent of the count for 2026-12-05 across the full day",
+      "sql": "SELECT ROUND(100.0 * (SELECT COUNT(*) FROM raw_scans WHERE CAST(scanned_at AS DATE) = DATE '2026-12-06') / (SELECT COUNT(*) FROM raw_scans WHERE CAST(scanned_at AS DATE) = DATE '2026-12-05'), 1)",
+      "setup": [],
+      "expect": {
+        "op": "<",
+        "value": 40
+      },
+      "rival": "S8",
+      "rival_expect": {
+        "op": ">",
+        "value": 40
+      },
+      "prev_hash": "c849994527b967d6ee28544eb04ae6fcdea48f7a2356399e865529f5a87dc63a",
+      "peeked": false,
+      "seal": "2472adbfd7091d9079d8de276c9b6dc68098ec59bd8e66a0cc16c8e90d08463d",
+      "value": "33.1",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E51"
+    },
+    {
+      "id": "P11",
+      "suspect": "S10",
+      "statement": "If the source sent fewer scans on 2026-12-06, the scan_id values for that day form a contiguous block with no missing ids, so the id range minus the row count is zero",
+      "sql": "SELECT (MAX(scan_id) - MIN(scan_id) + 1) - COUNT(*) FROM raw_scans WHERE CAST(scanned_at AS DATE) = DATE '2026-12-06'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S12",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "2472adbfd7091d9079d8de276c9b6dc68098ec59bd8e66a0cc16c8e90d08463d",
+      "peeked": false,
+      "seal": "100cd23d1e09b5839674805fb2a69f10dee03df587d23ce1fbbbf7de2a3a5a25",
+      "value": "8981163152",
+      "result": "failed",
+      "rival_result": "passed",
+      "evidence": "E52"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-2572\",\n \"raised_at\": \"2026-12-08 12:48:00\",\n \"source\": \"finance-desk\",\n \"component\": \"mart_revenue\",\n \"message\": \"Finance reports that revenue looks low since a few days. run_20261208_1200 has revenue_inr 39059, one week earlier 106207.\"\n}",
+      "sha256": "a8bf3ed25608e9ee0f779a66234fbc9d7b306215a55bc671623f98bdf54e424f"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9729 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15621 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (37 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3614 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (15955 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9729 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15621 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9729 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "3d438eadb81aedc69e7023de19e1993cc3ba13b160e0c1ee1555ca438507d29f"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT substr(run_id,1,12) AS run_day, SUM(revenue_inr) AS total_rev, SUM(billed_shipments) AS billed FROM mart_revenue GROUP BY 1 ORDER BY 1 DESC LIMIT 30",
+      "text": "run_day | total_rev | billed\nrun_20261208 | 143489.48916599996 | 445\nrun_20261207 | 339600.663009 | 599\nrun_20261206 | 226280.4738 | 311\nrun_20261205 | 531120.8808 | 696\nrun_20261204 | 478828.073 | 646\nrun_20261203 | 507784.14350000006 | 689\nrun_20261202 | 503294.64620000013 | 683\nrun_20261201 | 555245.8969999999 | 729\nrun_20261130 | 447467.2308000001 | 587\nrun_20261129 | 237913.2666 | 314\nrun_20261128 | 520693.93820000003 | 685\nrun_20261127 | 499876.10229999997 | 699\nrun_20261126 | 484689.7612 | 647\nrun_20261125 | 491859.53050000005 | 687\nrun_20261124 | 500735.7103 | 675\nrun_20261123 | 416045.89910000004 | 553\nrun_20261122 | 71002.2442 | 84",
+      "sha256": "c9d41dd280f0b8a4d772c4a6c1f9f857801dca5bd5ee24fed6a46d2bf1bf0961"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT r.run_id, r.started_at, r.state, r.rows_written, r.attempt, r.task FROM job_runs r WHERE r.task ILIKE '%revenue%' ORDER BY r.started_at DESC LIMIT 20",
+      "text": "run_id | started_at | state | rows_written | attempt | task\nrun_20261208_1200 | 2026-12-08 12:10:43 | success | 5 | 1 | mart_revenue\nrun_20261208_1200 | 2026-12-08 12:09:05 | success | 120 | 1 | fct_revenue\nrun_20261208_0800 | 2026-12-08 08:10:23 | success | 5 | 1 | mart_revenue\nrun_20261208_0800 | 2026-12-08 08:09:35 | success | 130 | 1 | fct_revenue\nrun_20261208_0400 | 2026-12-08 04:10:47 | success | 5 | 1 | mart_revenue\nrun_20261208_0400 | 2026-12-08 04:09:21 | success | 63 | 1 | fct_revenue\nrun_20261208_0000 | 2026-12-08 00:10:39 | success | 5 | 1 | mart_revenue\nrun_20261208_0000 | 2026-12-08 00:09:20 | success | 132 | 1 | fct_revenue\nrun_20261207_2000 | 2026-12-07 20:10:50 | success | 5 | 1 | mart_revenue\nrun_20261207_2000 | 2026-12-07 20:09:48 | success | 121 | 1 | fct_revenue\nrun_20261207_1600 | 2026-12-07 16:10:38 | success | 5 | 1 | mart_revenue\nrun_20261207_1600 | 2026-12-07 16:09:29 | success | 114 | 1 | fct_revenue\nrun_20261207_1200 | 2026-12-07 12:09:57 | success | 5 | 1 | mart_revenue\nrun_20261207_1200 | 2026-12-07 12:08:44 | success | 131 | 1 | fct_revenue\nrun_20261207_0800 | 2026-12-07 08:10:05 | success | 5 | 1 | mart_revenue\nrun_20261207_0800 | 2026-12-07 08:09:09 | success | 120 | 1 | fct_revenue\nrun_20261207_0400 | 2026-12-07 04:10:11 | success | 5 | 1 | mart_revenue\nrun_20261207_0400 | 2026-12-07 04:09:22 | success | 67 | 1 | fct_revenue\nrun_20261207_0000 | 2026-12-07 00:10:31 | success | 5 | 1 | mart_revenue\nrun_20261207_0000 | 2026-12-07 00:09:30 | success | 46 | 1 | fct_revenue",
+      "sha256": "40df85a8fc0da6d41949614d386a52265ee7ceaaf1cda4feed57d15191988ef8"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT run_id, hub, billed_shipments, revenue_inr FROM mart_revenue WHERE run_id IN ('run_20261208_1200','run_20261201_1200') ORDER BY run_id, hub",
+      "text": "run_id | hub | billed_shipments | revenue_inr\nrun_20261201_1200 | BLR | 25 | 17939.910000000003\nrun_20261201_1200 | BOM | 28 | 21734.1552\nrun_20261201_1200 | DEL | 26 | 20823.365799999992\nrun_20261201_1200 | HYD | 27 | 20332.233599999996\nrun_20261201_1200 | MAA | 29 | 25377.456299999994\nrun_20261208_1200 | BLR | 17 | 5947.57155\nrun_20261208_1200 | BOM | 32 | 12813.674612999997\nrun_20261208_1200 | DEL | 28 | 9156.429280999999\nrun_20261208_1200 | HYD | 24 | 6887.271258999999\nrun_20261208_1200 | MAA | 19 | 4254.146833",
+      "sha256": "412bff4a4f11efa20fd0bf69d74a3aea617f372ce1e43af6be2da6db5b181139"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT substr(run_id,1,12) AS run_day, COUNT(*) AS fct_rows, COUNT(DISTINCT shipment_id) AS shipments, SUM(revenue_inr) AS rev FROM fct_revenue GROUP BY 1 ORDER BY 1 DESC LIMIT 20",
+      "text": "run_day | fct_rows | shipments | rev\nrun_20261208 | 445 | 445 | 143489.48916599996\nrun_20261207 | 599 | 599 | 339600.66300900024\nrun_20261206 | 311 | 311 | 226280.47380000007\nrun_20261205 | 696 | 696 | 531120.8807999996\nrun_20261204 | 646 | 646 | 478828.0730000004\nrun_20261203 | 689 | 689 | 507784.14350000053\nrun_20261202 | 683 | 683 | 503294.6462\nrun_20261201 | 729 | 729 | 555245.8970000005\nrun_20261130 | 587 | 587 | 447467.23079999984\nrun_20261129 | 314 | 314 | 237913.2666000001\nrun_20261128 | 685 | 685 | 520693.9381999999\nrun_20261127 | 699 | 699 | 499876.10230000044\nrun_20261126 | 647 | 647 | 484689.76119999995\nrun_20261125 | 687 | 687 | 491859.5304999997\nrun_20261124 | 675 | 675 | 500735.7103000002\nrun_20261123 | 553 | 553 | 416045.8991000001\nrun_20261122 | 84 | 84 | 71002.24419999999",
+      "sha256": "8d3e24b9748d6939ed96cd4d82638afa116c636bb0359cc2f5911a6265aa0033"
+    },
+    {
+      "id": "E07",
+      "tool": "search",
+      "request": "pattern=revenue|fct_revenue|mart_revenue|ERROR|WARN, path=composer",
+      "text": "897 matches, showing the last 25\nlogs/composer.jsonl:3529: {\"timestamp\": \"2026-12-08T04:09:21Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_revenue\", \"run_id\": \"run_20261208_0400\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3530: {\"timestamp\": \"2026-12-08T04:10:01Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_revenue\", \"run_id\": \"run_20261208_0400\"}, \"textPayload\": \"Finished, rows_written=63\"}\nlogs/composer.jsonl:3533: {\"timestamp\": \"2026-12-08T04:10:47Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_revenue\", \"run_id\": \"run_20261208_0400\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3534: {\"timestamp\": \"2026-12-08T04:11:05Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_revenue\", \"run_id\": \"run_20261208_0400\"}, \"textPayload\": \"Finished, rows_written=5\"}\nlogs/composer.jsonl:3537: {\"timestamp\": \"2026-12-08T04:15:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-1\"}, \"textPayload\": \"Retrying connection to statsd\"}\nlogs/composer.jsonl:3538: {\"timestamp\": \"2026-12-08T04:31:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-2\"}, \"textPayload\": \"Slow query in metadata db: 2.4s\"}\nlogs/composer.jsonl:3539: {\"timestamp\": \"2026-12-08T04:48:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"airflow-web\"}, \"textPayload\": \"Pool default_pool is 90% used\"}\nlogs/composer.jsonl:3540: {\"timestamp\": \"2026-12-08T05:35:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-2\"}, \"textPayload\": \"Slow query in metadata db: 2.4s\"}\nlogs/composer.jsonl:3541: {\"timestamp\": \"2026-12-08T05:49:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"scheduler\"}, \"textPayload\": \"DAG file parse took 31s\"}\nlogs/composer.jsonl:3542: {\"timestamp\": \"2026-12-08T06:10:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-2\"}, \"textPayload\": \"Retrying connection to statsd\"}\nlogs/composer.jsonl:3543: {\"timestamp\": \"2026-12-08T07:04:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"airflow-web\"}, \"textPayload\": \"Slow query in metadata db: 2.4s\"}\nlogs/composer.jsonl:3545: {\"timestamp\": \"2026-12-08T07:49:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"airflow-web\"}, \"textPayload\": \"DAG file parse took 31s\"}\nlogs/composer.jsonl:3570: {\"timestamp\": \"2026-12-08T08:09:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_revenue\", \"run_id\": \"run_20261208_0800\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3571: {\"timestamp\": \"2026-12-08T08:09:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_revenue\", \"run_id\": \"run_20261208_0800\"}, \"textPayload\": \"Finished, rows_written=130\"}\nlogs/composer.jsonl:3574: {\"timestamp\": \"2026-12-08T08:10:23Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_revenue\", \"ru\n... cut, ask for a smaller part",
+      "sha256": "efdee1e22e44fefc3f80bd55972f93a752bc05ea24b73709256b69fd4c35970e"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT substr(run_id,1,12) AS run_day, COUNT(*) AS raw_shipments_rows FROM raw_shipments GROUP BY 1 ORDER BY 1 DESC LIMIT 17",
+      "text": "run_day | raw_shipments_rows\nrun_20261208 | 445\nrun_20261207 | 599\nrun_20261206 | 311\nrun_20261205 | 696\nrun_20261204 | 646\nrun_20261203 | 689\nrun_20261202 | 683\nrun_20261201 | 729\nrun_20261130 | 587\nrun_20261129 | 314\nrun_20261128 | 685\nrun_20261127 | 699\nrun_20261126 | 647\nrun_20261125 | 687\nrun_20261124 | 675\nrun_20261123 | 553\nrun_20261122 | 84",
+      "sha256": "1fc30b0994d909e54f1fa2df203afcc034841ef4437636c29a44ba639be2a5ae"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT substr(run_id,1,12) AS run_day, feed, COUNT(*) AS scans FROM raw_scans GROUP BY 1,2 ORDER BY 1 DESC, 2 LIMIT 40",
+      "text": "run_day | feed | scans\nrun_20261208 | blr | 127\nrun_20261208 | bom | 140\nrun_20261208 | del | 141\nrun_20261208 | hyd | 147\nrun_20261208 | maa | 140\nrun_20261207 | blr | 195\nrun_20261207 | bom | 199\nrun_20261207 | del | 181\nrun_20261207 | hyd | 204\nrun_20261207 | maa | 202\nrun_20261206 | blr | 104\nrun_20261206 | bom | 95\nrun_20261206 | del | 100\nrun_20261206 | hyd | 107\nrun_20261206 | maa | 96\nrun_20261205 | blr | 233\nrun_20261205 | bom | 226\nrun_20261205 | del | 225\nrun_20261205 | hyd | 230\nrun_20261205 | maa | 214\nrun_20261204 | blr | 229\nrun_20261204 | bom | 227\nrun_20261204 | del | 235\nrun_20261204 | hyd | 235\nrun_20261204 | maa | 218\nrun_20261203 | blr | 227\nrun_20261203 | bom | 212\nrun_20261203 | del | 210\nrun_20261203 | hyd | 210\nrun_20261203 | maa | 217\nrun_20261202 | blr | 225\nrun_20261202 | bom | 220\nrun_20261202 | del | 225\nrun_20261202 | hyd | 234\nrun_20261202 | maa | 234\nrun_20261201 | blr | 208\nrun_20261201 | bom | 222\nrun_20261201 | del | 222\nrun_20261201 | hyd | 221\nrun_20261201 | maa | 225",
+      "sha256": "c5c1dfb7177b1b3352746bfdd64d060d1f4a18b38dba3543279a4fc99dd013a5"
+    },
+    {
+      "id": "E10",
+      "tool": "search",
+      "request": "pattern=ERROR|WARN|feed|partner|schema, path=logs/composer",
+      "text": "508 matches, showing the last 25\nlogs/composer.jsonl:3426: {\"timestamp\": \"2026-12-07T18:06:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-1\"}, \"textPayload\": \"DAG file parse took 31s\"}\nlogs/composer.jsonl:3427: {\"timestamp\": \"2026-12-07T18:42:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"airflow-web\"}, \"textPayload\": \"Retrying connection to statsd\"}\nlogs/composer.jsonl:3428: {\"timestamp\": \"2026-12-07T19:09:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"scheduler\"}, \"textPayload\": \"Slow query in metadata db: 2.4s\"}\nlogs/composer.jsonl:3429: {\"timestamp\": \"2026-12-07T19:16:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"airflow-web\"}, \"textPayload\": \"Deprecated operator argument: provide_context\"}\nlogs/composer.jsonl:3462: {\"timestamp\": \"2026-12-07T20:12:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-1\"}, \"textPayload\": \"Retrying connection to statsd\"}\nlogs/composer.jsonl:3464: {\"timestamp\": \"2026-12-07T21:21:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-2\"}, \"textPayload\": \"DAG file parse took 31s\"}\nlogs/composer.jsonl:3465: {\"timestamp\": \"2026-12-07T22:07:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-2\"}, \"textPayload\": \"Slow query in metadata db: 2.4s\"}\nlogs/composer.jsonl:3495: {\"timestamp\": \"2026-12-08T00:11:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"airflow-web\"}, \"textPayload\": \"Slow query in metadata db: 2.4s\"}\nlogs/composer.jsonl:3499: {\"timestamp\": \"2026-12-08T00:44:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"airflow-web\"}, \"textPayload\": \"Heartbeat late by 11s\"}\nlogs/composer.jsonl:3500: {\"timestamp\": \"2026-12-08T00:56:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"airflow-web\"}, \"textPayload\": \"Retrying connection to statsd\"}\nlogs/composer.jsonl:3501: {\"timestamp\": \"2026-12-08T01:07:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"scheduler\"}, \"textPayload\": \"Pool default_pool is 90% used\"}\nlogs/composer.jsonl:3503: {\"timestamp\": \"2026-12-08T03:39:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-1\"}, \"textPayload\": \"Pool default_pool is 90% used\"}\nlogs/composer.jsonl:3527: {\"timestamp\": \"2026-12-08T04:09:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-1\"}, \"textPayload\": \"Pool default_pool is 90% used\"}\nlogs/composer.jsonl:3537: {\"timestamp\": \"2026-12-08T04:15:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-1\"}, \"textPayload\": \"Retrying connection to statsd\"}\nlogs/composer.jsonl:3538: {\"timestamp\": \"2026-12-08T04:31:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-2\"}, \"textPayload\": \"Slow query in metadata db: 2.4s\"}\nlogs/composer.jsonl:3539: {\"timestamp\": \"2026-12-08T04:48:00Z\", \"severity\": \"WARNING\", \"resource\n... cut, ask for a smaller part",
+      "sha256": "d5456257176f12f0cbfd82d58726e9743e27bfa23d2f40f47979d443dc2cacc8"
+    },
+    {
+      "id": "E11",
+      "tool": "sql",
+      "request": "query=SELECT substr(run_id,1,12) AS run_day, MIN(booked_at) AS first_booked, MAX(booked_at) AS last_booked, COUNT(DISTINCT hub) AS hubs FROM raw_shipments GROUP BY 1 ORDER BY 1 DESC LIMIT 10",
+      "text": "run_day | first_booked | last_booked | hubs\nrun_20261208 | 2026-12-07 20:01:00 | 2026-12-08 11:57:00 | 5\nrun_20261207 | 2026-12-06 20:06:00 | 2026-12-07 19:58:00 | 5\nrun_20261206 | 2026-12-05 20:01:00 | 2026-12-06 19:47:00 | 5\nrun_20261205 | 2026-12-04 20:02:00 | 2026-12-05 19:57:00 | 5\nrun_20261204 | 2026-12-03 20:02:00 | 2026-12-04 19:56:00 | 5\nrun_20261203 | 2026-12-02 20:02:00 | 2026-12-03 19:59:00 | 5\nrun_20261202 | 2026-12-01 20:04:00 | 2026-12-02 19:59:00 | 5\nrun_20261201 | 2026-11-30 20:04:00 | 2026-12-01 19:55:00 | 5\nrun_20261130 | 2026-11-29 20:01:00 | 2026-11-30 19:59:00 | 5\nrun_20261129 | 2026-11-28 20:01:00 | 2026-11-29 19:49:00 | 5",
+      "sha256": "b7bdd397965a44603c7988fcdd2b53644967f4373a517d7ede3bf90c61df6ac2"
+    },
+    {
+      "id": "E12",
+      "tool": "sql",
+      "request": "query=SELECT substr(run_id,1,12) AS run_day, COUNT(*) AS raw_rows, COUNT(DISTINCT shipment_id) AS distinct_ids FROM raw_shipments WHERE run_id LIKE 'run_20261206%' OR run_id LIKE 'run_20261208%' OR run_id LIKE 'run_20261205%' GROUP BY 1 ORDER BY 1 DESC",
+      "text": "run_day | raw_rows | distinct_ids\nrun_20261208 | 445 | 445\nrun_20261206 | 311 | 311\nrun_20261205 | 696 | 696",
+      "sha256": "047577ef5632ce889437652ffca279f4f554718431a186c33985630f929053d2"
+    },
+    {
+      "id": "E13",
+      "tool": "search",
+      "request": "pattern=load_shipments|partner|ingest|schema|rows_written, path=composer",
+      "text": "2402 matches, showing the last 25\nlogs/composer.jsonl:3583: {\"timestamp\": \"2026-12-08T12:00:20Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3584: {\"timestamp\": \"2026-12-08T12:00:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_blr\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3585: {\"timestamp\": \"2026-12-08T12:00:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_del\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3586: {\"timestamp\": \"2026-12-08T12:01:05Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_bom\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3587: {\"timestamp\": \"2026-12-08T12:01:15Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_blr\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Finished, rows_written=35\"}\nlogs/composer.jsonl:3588: {\"timestamp\": \"2026-12-08T12:01:17Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_del\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Finished, rows_written=38\"}\nlogs/composer.jsonl:3589: {\"timestamp\": \"2026-12-08T12:01:20Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_maa\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3590: {\"timestamp\": \"2026-12-08T12:01:21Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Finished, rows_written=120\"}\nlogs/composer.jsonl:3591: {\"timestamp\": \"2026-12-08T12:01:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3592: {\"timestamp\": \"2026-12-08T12:01:49Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_bom\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Finished, rows_written=40\"}\nlogs/composer.jsonl:3593: {\"timestamp\": \"2026-12-08T12:01:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3594: {\"timestamp\": \"2026-12-08T12:01:52Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_maa\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Finished, rows_written=41\"}\nlogs/composer.jsonl:3595: {\"timestamp\": \"2026-12-08T12:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3596: {\"timestamp\": \"2026-12-08T12:02:05Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_1200\"}, \"tex\n... cut, ask for a smaller part",
+      "sha256": "745462ac76bd1a58c754336ce7fbd2835d0a12ea08440843cc7def4ff5be4b8e"
+    },
+    {
+      "id": "E14",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS raw_rows, COUNT(DISTINCT hub) AS hubs FROM raw_shipments WHERE run_id >= 'run_20261205' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | raw_rows | hubs\nrun_20261205_0000 | 118 | 5\nrun_20261205_0400 | 70 | 5\nrun_20261205_0800 | 135 | 5\nrun_20261205_1200 | 121 | 5\nrun_20261205_1600 | 133 | 5\nrun_20261205_2000 | 119 | 5\nrun_20261206_0000 | 122 | 5\nrun_20261206_0400 | 25 | 5\nrun_20261206_0800 | 38 | 5\nrun_20261206_1200 | 43 | 5\nrun_20261206_1600 | 42 | 5\nrun_20261206_2000 | 41 | 5\nrun_20261207_0000 | 46 | 5\nrun_20261207_0400 | 67 | 5\nrun_20261207_0800 | 120 | 5\nrun_20261207_1200 | 131 | 5\nrun_20261207_1600 | 114 | 5\nrun_20261207_2000 | 121 | 5\nrun_20261208_0000 | 132 | 5\nrun_20261208_0400 | 63 | 5\nrun_20261208_0800 | 130 | 5\nrun_20261208_1200 | 120 | 5",
+      "sha256": "c32f273caf1fa168c93aa500344ad2e438a7e73ac7a0865145fdf87aab13a72a"
+    },
+    {
+      "id": "E15",
+      "tool": "sql",
+      "request": "query=SELECT ts, hash, author, subject, files FROM git_commits WHERE files ILIKE '%ingestion%' OR files ILIKE '%config%' ORDER BY ts DESC LIMIT 10",
+      "text": "ts | hash | author | subject | files\n2026-12-06 13:39:00 | 51f4a56 | Rahul Menon | jobs.yaml: lint | config/jobs.yaml\n2026-12-06 03:55:00 | 6917c6c | Karthik Iyer | load_scans.py: review comments | ingestion/load_scans.py\n2026-12-06 01:04:00 | 108c87b | Karthik Iyer | partner_api.py: follow-up from standup | ingestion/partner_api.py\n2026-12-05 14:00:00 | 51b85e5 | Karthik Iyer | jobs.yaml: small cleanup | config/jobs.yaml\n2026-12-05 04:53:00 | d2bdb00 | Rahul Menon | load_scans.py: update notes | ingestion/load_scans.py\n2026-12-03 07:00:00 | 5262b9b | Rahul Menon | export: send rows in batches | config/jobs.yaml\n2026-12-03 03:44:00 | 90473ec | Rahul Menon | jobs.yaml: review comments | config/jobs.yaml\n2026-12-01 17:51:00 | 728a043 | Karthik Iyer | partner_api.py: lint | ingestion/partner_api.py\n2026-12-01 05:04:00 | d713c6a | Rahul Menon | jobs.yaml: small cleanup | config/jobs.yaml\n2026-11-30 05:15:00 | d162c1e | Rahul Menon | load_scans.py: update notes | ingestion/load_scans.py",
+      "sha256": "8c6a74e5379cfb3eac1bc77990882263727c196d69cd61a8935fe29c93ed1c25"
+    },
+    {
+      "id": "E16",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_shipments.py, start=1, end=120",
+      "text": "repo/ingestion/load_shipments.py (lines 1-15 of 15)\n1: \"\"\"Pull new bookings from shipments-db (Cloud SQL) into raw_shipments.\"\"\"\n2: from ingestion.common import connect, warehouse, with_retry\n3: \n4: COLUMNS = [\"shipment_id\", \"hub\", \"service\", \"weight_kg\",\n5:            \"consignee_email\", \"consignee_phone\", \"booked_at\"]\n6: \n7: \n8: @with_retry(attempts=3)\n9: def load(run_id, window):\n10:     rows = connect(\"shipments-db\").fetch(window)\n11:     rows = [{c: r.get(c) for c in COLUMNS} for r in rows]\n12:     # safe to retry: clear whatever this run already wrote\n13:     warehouse.execute(\"DELETE FROM raw_shipments WHERE run_id = ?\", run_id)\n14:     warehouse.append(\"raw_shipments\", rows, run_id=run_id)\n15:     connect(\"shipments-db\").ack(window)",
+      "sha256": "c9e05cc4ec4d633c08a82b76dabb01856894e15c807eaf18702a824533b74775"
+    },
+    {
+      "id": "E17",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS rows_in_run, MAX(COUNT(*)) OVER () AS max_rows FROM raw_shipments WHERE run_id BETWEEN 'run_20261206_0000' AND 'run_20261206_2000' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | rows_in_run | max_rows\nrun_20261206_0000 | 122 | 122\nrun_20261206_0400 | 25 | 122\nrun_20261206_0800 | 38 | 122\nrun_20261206_1200 | 43 | 122\nrun_20261206_1600 | 42 | 122\nrun_20261206_2000 | 41 | 122",
+      "sha256": "b4c1c1c3e83dd5b3a52895e117fe1c611d5974a50dd448687bf43d0619391a96"
+    },
+    {
+      "id": "E18",
+      "tool": "search",
+      "request": "pattern=page|limit|total_rows|size=|fetch|shipments-db, path=composer",
+      "text": "192 matches, showing the last 25\nlogs/composer.jsonl:3125: {\"timestamp\": \"2026-12-06T12:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261206_1200\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3162: {\"timestamp\": \"2026-12-06T16:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261206_1600\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3165: {\"timestamp\": \"2026-12-06T16:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261206_1600\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3201: {\"timestamp\": \"2026-12-06T20:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261206_2000\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3204: {\"timestamp\": \"2026-12-06T20:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261206_2000\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3240: {\"timestamp\": \"2026-12-07T00:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261207_0000\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3244: {\"timestamp\": \"2026-12-07T00:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261207_0000\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3282: {\"timestamp\": \"2026-12-07T04:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261207_0400\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3284: {\"timestamp\": \"2026-12-07T04:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261207_0400\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3323: {\"timestamp\": \"2026-12-07T08:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261207_0800\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3325: {\"timestamp\": \"2026-12-07T08:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261207_0800\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3361: {\"timestamp\": \"2026-12-07T12:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261207_1200\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3364: {\"timestamp\": \"2026-12-07T12:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261207_1200\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3403: {\"time\n... cut, ask for a smaller part",
+      "sha256": "e0a6955f441832cf836c8a400048caf81ce958ca6f4f6fad94062af03ec3aad8"
+    },
+    {
+      "id": "E19",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/partner_api.py, start=1, end=120",
+      "text": "repo/ingestion/partner_api.py (lines 1-16 of 16)\n1: \"\"\"Rates and customs status from the partner API.\"\"\"\n2: import math\n3: from ingestion.common import config, http, warehouse\n4: \n5: \n6: def load(resource, run_id, total_rows):\n7:     cfg = config(\"jobs.yaml\")[f\"ingest_{resource}\"]\n8:     pages = math.ceil(total_rows / cfg[\"page_size\"])\n9:     for page in range(1, pages + 1):\n10:         r = http.get(f\"/v2/{resource}\", params={\"page\": page, \"size\": cfg[\"page_size\"]})\n11:         r.raise_for_status()\n12:         warehouse.append(f\"raw_{resource}\", r.json(), run_id=run_id)\n13: \n14: # todo 25: add tracing\n15: \n16: # todo 16: add tracing",
+      "sha256": "274d48e1a81a70f95014f19a73ceb3c29d9db3168c820fa835a7944d0584e44a"
+    },
+    {
+      "id": "E20",
+      "tool": "git_show",
+      "request": "hash=6917c6c",
+      "text": "commit 6917c6c  2026-12-06 03:55:00  Karthik Iyer\nload_scans.py: review comments\n\ndiff --git a/ingestion/load_scans.py b/ingestion/load_scans.py\nindex fbc9982..f8a6255 100644\n--- a/ingestion/load_scans.py\n+++ b/ingestion/load_scans.py\n@@ -11,3 +11,5 @@ def load(feed, run_id, window):\n # todo 3: add metrics\n \n # todo 11: add metrics\n+\n+# todo 10: add metrics\n",
+      "sha256": "591781109fb50d442560669f8840e7d4b296f8805c59f312195bf5851ec0d6a7"
+    },
+    {
+      "id": "E21",
+      "tool": "git_show",
+      "request": "hash=108c87b",
+      "text": "commit 108c87b  2026-12-06 01:04:00  Karthik Iyer\npartner_api.py: follow-up from standup\n\ndiff --git a/ingestion/partner_api.py b/ingestion/partner_api.py\nindex 1bbd0f5..bb6857b 100644\n--- a/ingestion/partner_api.py\n+++ b/ingestion/partner_api.py\n@@ -12,3 +12,5 @@ def load(resource, run_id, total_rows):\n         warehouse.append(f\"raw_{resource}\", r.json(), run_id=run_id)\n \n # todo 25: add tracing\n+\n+# todo 16: add tracing\n",
+      "sha256": "c29e1ae8c2a44d72eb531b85de0eea49bcff20be961dcfc414c309b249b6b70e"
+    },
+    {
+      "id": "E22",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events",
+      "text": "event_time | principal | method | resource | detail\n2026-12-02 12:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}",
+      "sha256": "52d62ed66178716e30ed9d9fd574895d58f857febf3d13877dc0fc833c2c6dda"
+    },
+    {
+      "id": "E23",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS rows_in_run, COUNT(DISTINCT shipment_id) AS distinct_ids, MIN(booked_at) AS first_booked, MAX(booked_at) AS last_booked FROM raw_shipments WHERE run_id BETWEEN 'run_20261205_2000' AND 'run_20261206_0800' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | rows_in_run | distinct_ids | first_booked | last_booked\nrun_20261205_2000 | 119 | 119 | 2026-12-05 16:04:00 | 2026-12-05 19:57:00\nrun_20261206_0000 | 122 | 122 | 2026-12-05 20:01:00 | 2026-12-05 23:57:00\nrun_20261206_0400 | 25 | 25 | 2026-12-06 00:01:00 | 2026-12-06 03:53:00\nrun_20261206_0800 | 38 | 38 | 2026-12-06 04:14:00 | 2026-12-06 07:59:00",
+      "sha256": "6dcc3b5a14f47ca91ce2f5faeb78c2eccfdc07ce48f0d954ae9d97c1afde1b47"
+    },
+    {
+      "id": "E24",
+      "tool": "sql",
+      "request": "query=SELECT substr(run_id,1,12) AS run_day, COUNT(*) AS scan_rows FROM raw_scans WHERE run_id BETWEEN 'run_20261205_2000' AND 'run_20261206_0800' GROUP BY 1 ORDER BY 1",
+      "text": "run_day | scan_rows\nrun_20261205 | 209\nrun_20261206 | 303",
+      "sha256": "74d347efbfb5e5e473b3880d7e1d69506eb7bc63bc0afde6dd80bd65d56e2177"
+    },
+    {
+      "id": "E25",
+      "tool": "prediction",
+      "request": "P01 for S1: If the shipment pull is truncated from run_20261206_0400 on, raw_shipments rows for run_20261206_0400 hold only a fraction of the bookings that run_20261206_0000 held for the same booking window\nsetup: -\nsql: SELECT COUNT(*) FROM raw_shipments WHERE run_id = 'run_20261206_0400'\nexpected {'op': '<', 'value': 50}",
+      "text": "actual value = 25 -> passed",
+      "sha256": "6491ab2d59ede5bc2499c006344e08efe3945c2fc961b70054760350e04551c8"
+    },
+    {
+      "id": "E26",
+      "tool": "sql",
+      "request": "query=SELECT run_id, hub, COUNT(*) AS rows_in_run FROM raw_shipments WHERE run_id BETWEEN 'run_20261205_2000' AND 'run_20261206_0800' GROUP BY run_id, hub ORDER BY run_id, hub",
+      "text": "run_id | hub | rows_in_run\nrun_20261205_2000 | BLR | 21\nrun_20261205_2000 | BOM | 24\nrun_20261205_2000 | DEL | 21\nrun_20261205_2000 | HYD | 27\nrun_20261205_2000 | MAA | 26\nrun_20261206_0000 | BLR | 21\nrun_20261206_0000 | BOM | 27\nrun_20261206_0000 | DEL | 28\nrun_20261206_0000 | HYD | 21\nrun_20261206_0000 | MAA | 25\nrun_20261206_0400 | BLR | 3\nrun_20261206_0400 | BOM | 7\nrun_20261206_0400 | DEL | 8\nrun_20261206_0400 | HYD | 4\nrun_20261206_0400 | MAA | 3\nrun_20261206_0800 | BLR | 4\nrun_20261206_0800 | BOM | 12\nrun_20261206_0800 | DEL | 5\nrun_20261206_0800 | HYD | 9\nrun_20261206_0800 | MAA | 8",
+      "sha256": "322f4092d6b4378bc78a633455987e80850e90a97dc39367f6ef8ddff3b55f48"
+    },
+    {
+      "id": "E27",
+      "tool": "prediction",
+      "request": "P02 for S4: If the shipment pull from shipments-db was capped at a fixed batch size starting run_20261206_0400, every run from that point to run_20261207_0400 has the same row count, close to 25 to 43, and no run in that span exceeds 50 rows\nsetup: -\nsql: SELECT COUNT(*) FROM (SELECT run_id, COUNT(*) AS n FROM raw_shipments WHERE run_id BETWEEN 'run_20261206_0400' AND 'run_20261207_0000' GROUP BY run_id) WHERE n > 50\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E28",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=1, end=120",
+      "text": "repo/config/jobs.yaml (lines 1-38 of 38)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 17\n36: # reviewed 7\n37: # reviewed 12\n38: # reviewed 4",
+      "sha256": "4bbd377bb0bf85468f29d9a523950f77d95cf8d4248a6e1daeecc1b7333f209c"
+    },
+    {
+      "id": "E29",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS scan_rows FROM raw_scans WHERE run_id BETWEEN 'run_20261205_2000' AND 'run_20261206_0800' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | scan_rows\nrun_20261205_2000 | 209\nrun_20261206_0000 | 200\nrun_20261206_0400 | 36\nrun_20261206_0800 | 67",
+      "sha256": "c0c587e9562e85c058ead6a421f16cb14b1c0176e7b04318c32c38423ec81e35"
+    },
+    {
+      "id": "E30",
+      "tool": "prediction",
+      "request": "P03 for S5: If the shipment cut comes from the source side at run_20261206_0400, raw_scans for the same run also drop below 100 rows total, because both pulls share the same partner window\nsetup: -\nsql: SELECT COUNT(*) FROM raw_scans WHERE run_id = 'run_20261206_0400'\nexpected {'op': '<', 'value': 100}",
+      "text": "actual value = 36 -> passed",
+      "sha256": "4164b6b05cad7c6237ff662ca02322a3221c13533b2debe9b7ce4f4af5be97dd"
+    },
+    {
+      "id": "E31",
+      "tool": "sql",
+      "request": "query=SELECT run_id, feed, COUNT(*) AS scan_rows FROM raw_scans WHERE run_id BETWEEN 'run_20261206_0000' AND 'run_20261206_0800' GROUP BY run_id, feed ORDER BY run_id, feed",
+      "text": "run_id | feed | scan_rows\nrun_20261206_0000 | blr | 41\nrun_20261206_0000 | bom | 39\nrun_20261206_0000 | del | 41\nrun_20261206_0000 | hyd | 45\nrun_20261206_0000 | maa | 34\nrun_20261206_0400 | blr | 7\nrun_20261206_0400 | bom | 6\nrun_20261206_0400 | del | 8\nrun_20261206_0400 | hyd | 7\nrun_20261206_0400 | maa | 8\nrun_20261206_0800 | blr | 14\nrun_20261206_0800 | bom | 11\nrun_20261206_0800 | del | 12\nrun_20261206_0800 | hyd | 14\nrun_20261206_0800 | maa | 16",
+      "sha256": "382f424150fe12f57aa782e4c89148aff7d950a5133c071fdce306205b5e78ad"
+    },
+    {
+      "id": "E32",
+      "tool": "search",
+      "request": "pattern=shipments-db|gs://parcel-landing|window|cutoff|partial|truncat, path=composer",
+      "text": "(no match for shipments-db|gs://parcel-landing|window|cutoff|partial|truncat)",
+      "sha256": "8f56e5bfaffaf8da6909dca66cd0652d4fa7fb643346d7a364d26e2e605f5760"
+    },
+    {
+      "id": "E33",
+      "tool": "prediction",
+      "request": "P04 for S5: If the shared cut is a source-side window problem, the shipments loader and the scan loader have the same per-run row count ratio: run_20261206_0400 holds under 25 percent of run_20261206_0000 for both raw_shipments and raw_scans\nsetup: -\nsql: SELECT ROUND(100.0 * (SELECT COUNT(*) FROM raw_shipments WHERE run_id = 'run_20261206_0400') / (SELECT COUNT(*) FROM raw_shipments WHERE run_id = 'run_20261206_0000'), 1)\nexpected {'op': '<', 'value': 25}",
+      "text": "actual value = 20.5 -> passed",
+      "sha256": "0de7242816db631f2d972e9371494c690c1a69036ae8e2d1b3111685439754a5"
+    },
+    {
+      "id": "E34",
+      "tool": "sql",
+      "request": "query=SELECT run_id, MIN(booked_at) AS first_booked, MAX(booked_at) AS last_booked, COUNT(*) AS n FROM raw_shipments WHERE run_id IN ('run_20261206_0000','run_20261206_0400','run_20261206_0800') GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | first_booked | last_booked | n\nrun_20261206_0000 | 2026-12-05 20:01:00 | 2026-12-05 23:57:00 | 122\nrun_20261206_0400 | 2026-12-06 00:01:00 | 2026-12-06 03:53:00 | 25\nrun_20261206_0800 | 2026-12-06 04:14:00 | 2026-12-06 07:59:00 | 38",
+      "sha256": "d304ee1f60cccacd0d1eca70e22b01c95b6bb4438e91aa3ca36cc0bb98f0c1d5"
+    },
+    {
+      "id": "E35",
+      "tool": "sql",
+      "request": "query=SELECT run_id, MIN(scanned_at) AS first_scan, MAX(scanned_at) AS last_scan, COUNT(*) AS n FROM raw_scans WHERE run_id IN ('run_20261206_0000','run_20261206_0400','run_20261206_0800') GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | first_scan | last_scan | n\nrun_20261206_0000 | 2026-12-05 20:01:00 | 2026-12-05 23:58:00 | 200\nrun_20261206_0400 | 2026-12-06 00:07:00 | 2026-12-06 03:57:00 | 36\nrun_20261206_0800 | 2026-12-06 04:01:00 | 2026-12-06 07:51:00 | 67",
+      "sha256": "052c5f34ef6d791ebb3a56f1699b48ecff40c2e1ffcb5ffd9318a78a9630319e"
+    },
+    {
+      "id": "E36",
+      "tool": "prediction",
+      "request": "P05 for S6: If the source window cut is shared, the last booked_at in raw_shipments for run_20261206_0400 is about 03:53 and the window ends before the 04:00 run start, so no booking after 2026-12-06 04:00 UTC reaches run_20261206_0400 or later runs in that day\nsetup: -\nsql: SELECT COUNT(*) FROM raw_shipments WHERE run_id = 'run_20261206_0400' AND booked_at > TIMESTAMP '2026-12-06 04:00:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E37",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS n, MIN(booked_at) AS first_booked, MAX(booked_at) AS last_booked FROM raw_shipments WHERE run_id BETWEEN 'run_20261206_0800' AND 'run_20261207_0400' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | n | first_booked | last_booked\nrun_20261206_0800 | 38 | 2026-12-06 04:14:00 | 2026-12-06 07:59:00\nrun_20261206_1200 | 43 | 2026-12-06 08:03:00 | 2026-12-06 11:55:00\nrun_20261206_1600 | 42 | 2026-12-06 12:04:00 | 2026-12-06 15:39:00\nrun_20261206_2000 | 41 | 2026-12-06 16:26:00 | 2026-12-06 19:47:00\nrun_20261207_0000 | 46 | 2026-12-06 20:06:00 | 2026-12-06 23:51:00\nrun_20261207_0400 | 67 | 2026-12-07 00:05:00 | 2026-12-07 03:47:00",
+      "sha256": "36ca428c2b0ae47cd898c93ecd21dbc53cc4398a1fc1fba740888ef46d4a6f16"
+    },
+    {
+      "id": "E38",
+      "tool": "sql",
+      "request": "query=SELECT substr(run_id,1,12) AS run_day, COUNT(*) AS n FROM raw_shipments WHERE booked_at >= TIMESTAMP '2026-12-06 04:00:00' AND booked_at < TIMESTAMP '2026-12-07 04:00:00' GROUP BY 1",
+      "text": "run_day | n\nrun_20261206 | 164\nrun_20261207 | 113",
+      "sha256": "56feea521bc34ee2125d49db9895e2adebda819e22c2f96e54d22a6c83efc66a"
+    },
+    {
+      "id": "E39",
+      "tool": "prediction",
+      "request": "P06 for S7: If bookings are lost only because the window ends at a fixed clock time, the number of raw_shipments rows with booked_at between 2026-12-06 04:00 and 2026-12-07 00:00 is zero in every run except the late ones, while the rows for the same booking span in the 2026-12-06 04:00 to 2026-12-07 00:00 range are more than 100 in total\nsetup: -\nsql: SELECT COUNT(*) FROM raw_shipments WHERE booked_at >= TIMESTAMP '2026-12-06 04:00:00' AND booked_at < TIMESTAMP '2026-12-07 00:00:00'\nexpected {'op': '>', 'value': 100}",
+      "text": "actual value = 210 -> passed",
+      "sha256": "8d85048232feb57c3327a34138ba7321be0a535bffc5a4105634a67299bec925"
+    },
+    {
+      "id": "E40",
+      "tool": "sql",
+      "request": "query=SELECT substr(run_id,1,12) AS run_day, COUNT(*) AS n, COUNT(DISTINCT shipment_id) AS distinct_ids FROM raw_shipments WHERE booked_at >= TIMESTAMP '2026-12-06 00:00:00' AND booked_at < TIMESTAMP '2026-12-08 00:00:00' GROUP BY 1 ORDER BY 1",
+      "text": "run_day | n | distinct_ids\nrun_20261206 | 189 | 189\nrun_20261207 | 599 | 599\nrun_20261208 | 132 | 132",
+      "sha256": "8254401180dca29179410b0691144acf14e290407e7abedb5f01ad084fa8e3ca"
+    },
+    {
+      "id": "E41",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS n, MIN(booked_at) AS first_booked, MAX(booked_at) AS last_booked FROM raw_shipments WHERE run_id BETWEEN 'run_20261207_0400' AND 'run_20261208_1200' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | n | first_booked | last_booked\nrun_20261207_0400 | 67 | 2026-12-07 00:05:00 | 2026-12-07 03:47:00\nrun_20261207_0800 | 120 | 2026-12-07 04:05:00 | 2026-12-07 07:59:00\nrun_20261207_1200 | 131 | 2026-12-07 08:01:00 | 2026-12-07 11:57:00\nrun_20261207_1600 | 114 | 2026-12-07 12:01:00 | 2026-12-07 15:59:00\nrun_20261207_2000 | 121 | 2026-12-07 16:08:00 | 2026-12-07 19:58:00\nrun_20261208_0000 | 132 | 2026-12-07 20:01:00 | 2026-12-07 23:59:00\nrun_20261208_0400 | 63 | 2026-12-08 00:03:00 | 2026-12-08 03:56:00\nrun_20261208_0800 | 130 | 2026-12-08 04:03:00 | 2026-12-08 07:59:00\nrun_20261208_1200 | 120 | 2026-12-08 08:01:00 | 2026-12-08 11:57:00",
+      "sha256": "4298b8cafb7da5457a1290d9b547acadba0353b91936ff6ac9216b27a16d6d0e"
+    },
+    {
+      "id": "E42",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS n FROM raw_shipments WHERE run_id BETWEEN 'run_20261206_0400' AND 'run_20261207_0400' AND booked_at >= TIMESTAMP '2026-12-06 04:00:00' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | n\nrun_20261206_0800 | 38\nrun_20261206_1200 | 43\nrun_20261206_1600 | 42\nrun_20261206_2000 | 41\nrun_20261207_0000 | 46\nrun_20261207_0400 | 67",
+      "sha256": "c92cab9b03e561d6ea596f176e1c2b2e7c302823bf26a592eca9bd587b49b6c5"
+    },
+    {
+      "id": "E43",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS n FROM raw_scans WHERE run_id BETWEEN 'run_20261206_0400' AND 'run_20261208_1200' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | n\nrun_20261206_0400 | 36\nrun_20261206_0800 | 67\nrun_20261206_1200 | 65\nrun_20261206_1600 | 67\nrun_20261206_2000 | 67\nrun_20261207_0000 | 69\nrun_20261207_0400 | 110\nrun_20261207_0800 | 195\nrun_20261207_1200 | 193\nrun_20261207_1600 | 199\nrun_20261207_2000 | 215\nrun_20261208_0000 | 205\nrun_20261208_0400 | 108\nrun_20261208_0800 | 191\nrun_20261208_1200 | 191",
+      "sha256": "bd485534383785861db83cca973a4526e33a65e350b12744a9d98eaa6f44f52c"
+    },
+    {
+      "id": "E44",
+      "tool": "prediction",
+      "request": "P07 for S8: If the shipment cut is a fixed-window loss confined to 2026-12-06 04:00 to 2026-12-07 04:00, then the number of raw_shipments rows with booked_at on 2026-12-06 that appear in run_20261207_0400 or later is zero, and bookings for 2026-12-06 are lost rather than shifted\nsetup: -\nsql: SELECT COUNT(*) FROM raw_shipments WHERE run_id >= 'run_20261207_0400' AND booked_at >= TIMESTAMP '2026-12-06 04:00:00' AND booked_at < TIMESTAMP '2026-12-07 00:00:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E45",
+      "tool": "sql",
+      "request": "query=SELECT CAST(booked_at AS DATE) AS booked_day, EXTRACT(hour FROM booked_at) AS booked_hour, COUNT(*) AS n FROM raw_shipments WHERE booked_at >= TIMESTAMP '2026-12-05 20:00:00' AND booked_at < TIMESTAMP '2026-12-07 04:00:00' GROUP BY 1,2 ORDER BY 1,2",
+      "text": "booked_day | booked_hour | n\n2026-12-05 | 20 | 25\n2026-12-05 | 21 | 33\n2026-12-05 | 22 | 31\n2026-12-05 | 23 | 33\n2026-12-06 | 0 | 4\n2026-12-06 | 1 | 7\n2026-12-06 | 2 | 8\n2026-12-06 | 3 | 6\n2026-12-06 | 4 | 9\n2026-12-06 | 5 | 10\n2026-12-06 | 6 | 7\n2026-12-06 | 7 | 12\n2026-12-06 | 8 | 13\n2026-12-06 | 9 | 10\n2026-12-06 | 10 | 9\n2026-12-06 | 11 | 11\n2026-12-06 | 12 | 15\n2026-12-06 | 13 | 7\n2026-12-06 | 14 | 12\n2026-12-06 | 15 | 8\n2026-12-06 | 16 | 10\n2026-12-06 | 17 | 10\n2026-12-06 | 18 | 13\n2026-12-06 | 19 | 8\n2026-12-06 | 20 | 12\n2026-12-06 | 21 | 10\n2026-12-06 | 22 | 13\n2026-12-06 | 23 | 11\n2026-12-07 | 0 | 12\n2026-12-07 | 1 | 21\n2026-12-07 | 2 | 19\n2026-12-07 | 3 | 15",
+      "sha256": "972d34939fd95aea49b959c670b6584c4c98d132fa250c8317e850eb52422b4b"
+    },
+    {
+      "id": "E46",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS n FROM raw_shipments WHERE run_id BETWEEN 'run_20261207_0800' AND 'run_20261208_1200' AND booked_at < TIMESTAMP '2026-12-06 04:00:00' GROUP BY run_id ORDER BY run_id",
+      "text": "(no rows)",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
+    },
+    {
+      "id": "E47",
+      "tool": "prediction",
+      "request": "P08 for S8: If the 2026-12-06 04:00 to 2026-12-07 00:00 bookings were lost at the source window rather than the loader, then the total number of raw_shipments rows with booked_at between 2026-12-06 04:00 and 2026-12-07 00:00 is below 250, since the normal daily count is about 600 and the hole covers only part of that day\nsetup: -\nsql: SELECT COUNT(*) FROM raw_shipments WHERE booked_at >= TIMESTAMP '2026-12-06 04:00:00' AND booked_at < TIMESTAMP '2026-12-07 00:00:00'\nexpected {'op': '<', 'value': 250}",
+      "text": "actual value = 210 -> passed",
+      "sha256": "8d85048232feb57c3327a34138ba7321be0a535bffc5a4105634a67299bec925"
+    },
+    {
+      "id": "E48",
+      "tool": "sql",
+      "request": "query=SELECT CAST(scanned_at AS DATE) AS scan_day, EXTRACT(hour FROM scanned_at) AS scan_hour, COUNT(*) AS n FROM raw_scans WHERE scanned_at >= TIMESTAMP '2026-12-05 20:00:00' AND scanned_at < TIMESTAMP '2026-12-07 04:00:00' GROUP BY 1,2 ORDER BY 1,2",
+      "text": "scan_day | scan_hour | n\n2026-12-05 | 20 | 48\n2026-12-05 | 21 | 60\n2026-12-05 | 22 | 40\n2026-12-05 | 23 | 52\n2026-12-06 | 0 | 9\n2026-12-06 | 1 | 9\n2026-12-06 | 2 | 8\n2026-12-06 | 3 | 10\n2026-12-06 | 4 | 16\n2026-12-06 | 5 | 16\n2026-12-06 | 6 | 19\n2026-12-06 | 7 | 16\n2026-12-06 | 8 | 20\n2026-12-06 | 9 | 12\n2026-12-06 | 10 | 17\n2026-12-06 | 11 | 16\n2026-12-06 | 12 | 19\n2026-12-06 | 13 | 16\n2026-12-06 | 14 | 18\n2026-12-06 | 15 | 14\n2026-12-06 | 16 | 10\n2026-12-06 | 17 | 22\n2026-12-06 | 18 | 18\n2026-12-06 | 19 | 17\n2026-12-06 | 20 | 17\n2026-12-06 | 21 | 13\n2026-12-06 | 22 | 21\n2026-12-06 | 23 | 18\n2026-12-07 | 0 | 23\n2026-12-07 | 1 | 29\n2026-12-07 | 2 | 30\n2026-12-07 | 3 | 28",
+      "sha256": "768a748d6b21f191af6abbcc86a688330f31d1f0394aaa131b8c806a3457d4de"
+    },
+    {
+      "id": "E49",
+      "tool": "prediction",
+      "request": "P09 for S8: If the shipment cut comes from the source window and not from our loader, raw_scans rows with scanned_at between 2026-12-06 04:00 and 2026-12-07 00:00 are also below 150 in total, while the same span on 2026-12-05 holds more than 300 rows\nsetup: -\nsql: SELECT COUNT(*) FROM raw_scans WHERE scanned_at >= TIMESTAMP '2026-12-06 04:00:00' AND scanned_at < TIMESTAMP '2026-12-07 00:00:00'\nexpected {'op': '<', 'value': 150}",
+      "text": "actual value = 335 -> failed",
+      "sha256": "478b09d986a48cbd9cc9ec2542e0cfe0558e041fac7d9fab896d3920174e4b9d"
+    },
+    {
+      "id": "E50",
+      "tool": "sql",
+      "request": "query=SELECT CAST(scanned_at AS DATE) AS scan_day, COUNT(*) AS n FROM raw_scans WHERE scanned_at >= TIMESTAMP '2026-12-05 00:00:00' AND scanned_at < TIMESTAMP '2026-12-08 00:00:00' GROUP BY 1 ORDER BY 1",
+      "text": "scan_day | n\n2026-12-05 | 1121\n2026-12-06 | 371\n2026-12-07 | 1117",
+      "sha256": "3e88068f8515b7b5d7ed4228707a69bf6d5628b518fb1cacab74f46784344ea1"
+    },
+    {
+      "id": "E51",
+      "tool": "prediction",
+      "request": "P10 for S10: If the drop is a source-side volume drop for the whole day of 2026-12-06 rather than a window cut, the raw_scans row count for scanned_at on 2026-12-06 is below 40 percent of the count for 2026-12-05 across the full day\nsetup: -\nsql: SELECT ROUND(100.0 * (SELECT COUNT(*) FROM raw_scans WHERE CAST(scanned_at AS DATE) = DATE '2026-12-06') / (SELECT COUNT(*) FROM raw_scans WHERE CAST(scanned_at AS DATE) = DATE '2026-12-05'), 1)\nexpected {'op': '<', 'value': 40}",
+      "text": "actual value = 33.1 -> passed",
+      "sha256": "2d34b90467968d173c9d42ff726e8d31d28f8031a7e19d42198cc509a3ac9443"
+    },
+    {
+      "id": "E52",
+      "tool": "prediction",
+      "request": "P11 for S10: If the source sent fewer scans on 2026-12-06, the scan_id values for that day form a contiguous block with no missing ids, so the id range minus the row count is zero\nsetup: -\nsql: SELECT (MAX(scan_id) - MIN(scan_id) + 1) - COUNT(*) FROM raw_scans WHERE CAST(scanned_at AS DATE) = DATE '2026-12-06'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 8981163152 -> failed",
+      "sha256": "0f15891369222b0e6f6aaab2f53cf66b89a7c5d1beafcb642b52c94e23102fa8"
+    },
+    {
+      "id": "E53",
+      "tool": "sql",
+      "request": "query=SELECT CAST(scanned_at AS DATE) AS d, COUNT(*) AS n, MIN(scan_id) AS lo, MAX(scan_id) AS hi, COUNT(DISTINCT scan_id) AS distinct_ids FROM raw_scans WHERE CAST(scanned_at AS DATE) BETWEEN DATE '2026-12-04' AND DATE '2026-12-08' GROUP BY 1 ORDER BY 1",
+      "text": "d | n | lo | hi | distinct_ids\n2026-12-04 | 1146 | 1016336658 | 9986532920 | 1146\n2026-12-05 | 1121 | 1002074750 | 9999049298 | 1121\n2026-12-06 | 371 | 1011801546 | 9992965068 | 371\n2026-12-07 | 1117 | 1009766799 | 9999417427 | 1117\n2026-12-08 | 490 | 1016944066 | 9965787098 | 490",
+      "sha256": "5b69d67e9e46aff67aed8dc355bc229ede89d9e7a366d6a16baae67af10da404"
+    },
+    {
+      "id": "E54",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, attempt, state, rows_written FROM job_runs WHERE task IN ('ingest_shipments','ingest_scans_blr','ingest_scans_bom') AND run_id BETWEEN 'run_20261206_0000' AND 'run_20261206_1200' ORDER BY run_id, task",
+      "text": "run_id | task | attempt | state | rows_written\nrun_20261206_0000 | ingest_scans_blr | 1 | success | 41\nrun_20261206_0000 | ingest_scans_bom | 1 | success | 39\nrun_20261206_0000 | ingest_shipments | 1 | success | 122\nrun_20261206_0400 | ingest_scans_blr | 1 | success | 7\nrun_20261206_0400 | ingest_scans_bom | 1 | success | 6\nrun_20261206_0400 | ingest_shipments | 1 | success | 25\nrun_20261206_0800 | ingest_scans_blr | 1 | success | 14\nrun_20261206_0800 | ingest_scans_bom | 1 | success | 11\nrun_20261206_0800 | ingest_shipments | 1 | success | 38\nrun_20261206_1200 | ingest_scans_blr | 1 | success | 13\nrun_20261206_1200 | ingest_scans_bom | 1 | success | 11\nrun_20261206_1200 | ingest_shipments | 1 | success | 43",
+      "sha256": "4a2b006c49a2664c12bd5ccc183abbc8e39605a5dddad7d175e2fca2dbc6ba0b"
+    },
+    {
+      "id": "E55",
+      "tool": "search",
+      "request": "pattern=ingest_shipments.*run_20261206_0[48]|ingest_shipments.*run_20261206_0400|ingest_shipments.*run_20261206_0000, path=composer",
+      "text": "6 matches\nlogs/composer.jsonl:3001: {\"timestamp\": \"2026-12-06T00:00:20Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261206_0000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3004: {\"timestamp\": \"2026-12-06T00:01:05Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261206_0000\"}, \"textPayload\": \"Finished, rows_written=122\"}\nlogs/composer.jsonl:3039: {\"timestamp\": \"2026-12-06T04:00:20Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261206_0400\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3042: {\"timestamp\": \"2026-12-06T04:01:05Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261206_0400\"}, \"textPayload\": \"Finished, rows_written=25\"}\nlogs/composer.jsonl:3075: {\"timestamp\": \"2026-12-06T08:00:20Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261206_0800\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3080: {\"timestamp\": \"2026-12-06T08:01:17Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261206_0800\"}, \"textPayload\": \"Finished, rows_written=38\"}",
+      "sha256": "e1eba6b0642f4caa55459d030ff68e5b348a3abaa5fbea03291f9a11d74db42a"
+    },
+    {
+      "id": "E56",
+      "tool": "sql",
+      "request": "query=SELECT ROUND(SUM(revenue_inr) / NULLIF(SUM(billed_shipments),0), 2) AS rev_per_shipment FROM mart_revenue WHERE run_id IN ('run_20261201_1200','run_20261208_1200')",
+      "text": "rev_per_shipment\n569.67",
+      "sha256": "721e653001aca05ce5eb6cc5b363db4d896ed178b36dae53551d74d0d9d5c4b7"
+    },
+    {
+      "id": "E57",
+      "tool": "sql",
+      "request": "query=SELECT hub, COUNT(*) AS n FROM raw_shipments WHERE CAST(booked_at AS DATE) = DATE '2026-12-06' GROUP BY hub ORDER BY hub",
+      "text": "hub | n\nBLR | 51\nBOM | 49\nDEL | 38\nHYD | 47\nMAA | 50",
+      "sha256": "2aef60d4fb8f5e3584a40e6a1b717d4acbffe6b6a1dcc9c6814accbbcc72c468"
+    },
+    {
+      "id": "E58",
+      "tool": "search",
+      "request": "pattern=GET /v2/shipments|total_rows|shipments-db.*rows, path=composer",
+      "text": "192 matches, showing the last 25\nlogs/composer.jsonl:3125: {\"timestamp\": \"2026-12-06T12:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261206_1200\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3162: {\"timestamp\": \"2026-12-06T16:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261206_1600\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3165: {\"timestamp\": \"2026-12-06T16:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261206_1600\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3201: {\"timestamp\": \"2026-12-06T20:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261206_2000\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3204: {\"timestamp\": \"2026-12-06T20:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261206_2000\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3240: {\"timestamp\": \"2026-12-07T00:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261207_0000\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3244: {\"timestamp\": \"2026-12-07T00:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261207_0000\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3282: {\"timestamp\": \"2026-12-07T04:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261207_0400\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3284: {\"timestamp\": \"2026-12-07T04:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261207_0400\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3323: {\"timestamp\": \"2026-12-07T08:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261207_0800\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3325: {\"timestamp\": \"2026-12-07T08:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261207_0800\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3361: {\"timestamp\": \"2026-12-07T12:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261207_1200\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3364: {\"timestamp\": \"2026-12-07T12:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261207_1200\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3403: {\"time\n... cut, ask for a smaller part",
+      "sha256": "e0a6955f441832cf836c8a400048caf81ce958ca6f4f6fad94062af03ec3aad8"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-haiku-5-5",
+    "temperature": "default",
+    "seconds": 186.0,
+    "tool_calls": 70,
+    "calls": 24,
+    "input_tokens": 637630,
+    "output_tokens": 31324
+  }
+}

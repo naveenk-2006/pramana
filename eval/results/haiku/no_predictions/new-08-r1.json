@@ -1,0 +1,21 @@
+{
+ "incident": "new-08",
+ "fault": "silent_auth_failure",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "undetermined",
+ "verdict": "undetermined",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "sa-partner ingest_rates and ingest_customs attempts fail after about 30-45 s on every attempt from run_20261210_1200 onward; the reason is not visible because the logs table is empty",
+ "summary": "The 20:00 signal is real: mart_revenue has no rows for run_20261210_2000 because fct_revenue was skipped as upstream_failed. The upstream cause is that every sa-partner call to ingest_rates and ingest_customs has failed fast since run_20261210_1200 (first failure at 12:01:50), while other accounts and partner-api error rates stayed normal. The error text is not available, so the origin of the failures cannot be determined.",
+ "model": "claude-haiku-5-5",
+ "calls": 19,
+ "input_tokens": 404390,
+ "output_tokens": 27663,
+ "seconds": 153.3,
+ "tool_calls": 70,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

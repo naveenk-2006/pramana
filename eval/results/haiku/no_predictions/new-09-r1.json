@@ -1,0 +1,21 @@
+{
+ "incident": "new-09",
+ "fault": "disabled_secret",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "Secret Manager version 7 of shipments-db-password was disabled (secretmanager.versions.disable, version 7), one day after version 8 was added. ingest_shipments still requests versions/7.",
+ "summary": "A secret version used by ingest_shipments was disabled on 2026-12-08 at 02:54 UTC, after its replacement version was added the evening before. Every ingest_shipments attempt since 04:00 UTC on 2026-12-08 has failed with a permission error, so mart_hub_sla has not been rebuilt since the 00:00 run. The dashboard will stay stale until the job reads an enabled secret version.",
+ "model": "claude-haiku-5-5",
+ "calls": 12,
+ "input_tokens": 264547,
+ "output_tokens": 19103,
+ "seconds": 104.4,
+ "tool_calls": 42,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

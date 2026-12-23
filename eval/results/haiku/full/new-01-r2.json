@@ -1,0 +1,21 @@
+{
+ "incident": "new-01",
+ "fault": "small_worker",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "commit b8d17cd changed config/jobs.yaml so fct_revenue uses 'worker: e2-small' instead of 'worker: e2-standard-4'",
+ "summary": "fct_revenue has failed every run since run_20261215_2000 after commit b8d17cd changed its worker from e2-standard-4 to e2-small. Each attempt is killed with exit code 137 at the 2Gi container memory limit. mart_revenue is skipped each run because its upstream task did not succeed.",
+ "model": "claude-haiku-5-5",
+ "calls": 11,
+ "input_tokens": 203138,
+ "output_tokens": 17167,
+ "seconds": 94.9,
+ "tool_calls": 26,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

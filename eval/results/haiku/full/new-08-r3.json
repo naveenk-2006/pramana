@@ -1,0 +1,21 @@
+{
+ "incident": "new-08",
+ "fault": "silent_auth_failure",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 3,
+ "expected": "undetermined",
+ "verdict": "undetermined",
+ "right": true,
+ "confidence": "INSUFFICIENT",
+ "root_cause": null,
+ "summary": "mart_revenue has no rows for run_20261210_1200, run_20261210_1600 or run_20261210_2000 because the chain stops at the ingest tasks. Every sa-partner task (ingest_rates and ingest_customs) has failed on every attempt since 12:01 on Dec 10, while the 0800 run succeeded and no other service account failed. The likely cause is a broken sa-partner credential or partner-API access, but no error message was available to confirm it.",
+ "model": "claude-haiku-5-5",
+ "calls": 16,
+ "input_tokens": 292302,
+ "output_tokens": 17180,
+ "seconds": 99.6,
+ "tool_calls": 39,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

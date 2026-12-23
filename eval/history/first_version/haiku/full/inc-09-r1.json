@@ -1,0 +1,21 @@
+{
+ "incident": "inc-09",
+ "fault": "firewall_rule",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "firewall patch changed allowed ports from [\"5432\", \"3306\"] to [\"3306\"] for targets 10.20.0.0/16, removing TCP 5432",
+ "summary": "The 19:05 UTC change to firewall rule allow-composer-sql removed TCP 5432 for 10.20.0.0/16 and kept only 3306. ingest_shipments connects to 10.20.4.11:5432 and timed out on all three attempts from 20:00 to 20:10, so raw_shipments and stg_shipments received no rows for run_20261210_2000 and the downstream tables were marked upstream_failed. Other ingest tasks succeeded, so the block looks specific to the Postgres port.",
+ "model": "claude-haiku-5-5",
+ "calls": 15,
+ "input_tokens": 231657,
+ "output_tokens": 10703,
+ "seconds": 78.0,
+ "tool_calls": 29,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

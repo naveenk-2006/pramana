@@ -1,0 +1,21 @@
+{
+ "incident": "inc-08",
+ "fault": "null_status_filter",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "The scan-event count fell in run_20261211_1200 (149 in stg_scans and fct_shipment_events vs. 181 the same slot the prior day), while the raw landing rows were not obviously short. The most likely contributor is commit 0d394e6, which changed the stg_scans filter from (status IS NULL OR status <> 'TEST') to status <> 'TEST'. In SQL, NULL <> 'TEST' evaluates to NULL, so rows with null status (old handheld scanners, which the file comment says do not send status) are silently dropped. raw_scans shows several None-status rows in the 12:00 run, so this exclusion is a plausible cause. The signal says no task failed, which fits a silent filter change.",
+ "summary": "mart_hub_sla shows a drop in scan_events that is consistent with the stg_scans filter change in commit 0d394e6, which removed the IS NULL branch and silently excludes null-status scans from the handheld feeds. The evidence is suggestive but not conclusive: I did not verify the null-status row count in raw_scans for the affected run against the 149 vs. 181 delta, and the 2026-12-11 08:00 run and the 2026-12-09/10 mart values also vary by hub and slot, so normal variance is not ruled out. A direct check would be to count raw_scans rows with status IS NULL for run_20261211_1200 and compare to the 32-row gap, and to rerun stg_scans with the previous predicate.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35976,
+ "output_tokens": 635,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

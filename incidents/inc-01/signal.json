@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-5494",
+  "raised_at": "2026-12-18 20:48:00",
+  "source": "data-monitor",
+  "component": "mart_revenue",
+  "message": "billed_shipments is 220 in run_20261218_2000, same slot yesterday was 127."
+}

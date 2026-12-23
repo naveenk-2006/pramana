@@ -1,0 +1,21 @@
+{
+ "incident": "new-07",
+ "fault": "shifted_clock",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "Every HYD-feed scan in run_20261209_2000 has a scanned_at about 5.5 hours later than the other feeds. HYD scans run from 2026-12-09 21:35 to 2026-12-10 01:17, while MAA and the other hubs run from about 16:00 to 19:48. The run loaded at 20:01-20:08, so many HYD scans are in the future. The 5.5h offset points to a timezone problem, for example IST local time written as if it were UTC, or the reverse. The future values are already in raw_scans and pass unchanged through stg_scans into fct_shipment_events, so the transform layer is not the source. The exact mechanism is not proven.",
+ "summary": "The signal is real: HYD-feed scans carry timestamps up to about 5 hours after the run that loaded them, while the other hubs' feeds are consistent with the load time. The uniform ~5.5h shift on one feed suggests a timezone or clock issue in the HYD source or ingestion. The recent commits only touch comments or todos, the infra warnings are routine noise, and the one audit event (a 2026-12-03 bucket lifecycle change) has no visible link, so none of these explains it. Confidence is medium because only one run is visible, so the onset and the exact mechanism are unconfirmed. To confirm, compare the HYD feed's raw timestamp format and timezone against earlier runs.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 35757,
+ "output_tokens": 1256,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

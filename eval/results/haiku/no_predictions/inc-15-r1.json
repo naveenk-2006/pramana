@@ -1,0 +1,21 @@
+{
+ "incident": "inc-15",
+ "fault": "role_removed",
+ "split": "held_out",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "IAM REMOVE of roles/bigquery.dataViewer for serviceAccount:sa-export@parcel-prod on parcel-prod/datasets/marts, which blocks sa-export from reading marts.mart_hub_sla",
+ "summary": "At 10:40 UTC an IAM change removed roles/bigquery.dataViewer for sa-export on the marts dataset. Every export attempt since 12:10 has failed with 403 Access Denied on marts.mart_hub_sla, so the portal is still showing the 08:10:43 export. Upstream transforms and marts are refreshing normally and the data itself appears intact.",
+ "model": "claude-haiku-5-5",
+ "calls": 7,
+ "input_tokens": 95376,
+ "output_tokens": 9970,
+ "seconds": 58.0,
+ "tool_calls": 24,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

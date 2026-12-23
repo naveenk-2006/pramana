@@ -1,0 +1,154 @@
+{
+ "new-01": {
+  "fault": "small_worker",
+  "kind": "infrastructure",
+  "must": [
+   [
+    "e2-small"
+   ],
+   [
+    "memory",
+    "137",
+    "2gi"
+   ]
+  ],
+  "split": "set_b"
+ },
+ "new-02": {
+  "fault": "moved_landing_path",
+  "kind": "application code",
+  "must": [
+   [
+    "load_scans",
+    "ingest_scans"
+   ],
+   [
+    "path",
+    "folder",
+    "feed[:2]"
+   ],
+   [
+    "not found",
+    "empty",
+    "zero",
+    "no rows",
+    "0 rows"
+   ]
+  ],
+  "split": "set_b"
+ },
+ "new-03": {
+  "fault": "quiet_sunday_busy",
+  "kind": "false alarm",
+  "false_alarm": true,
+  "must": [
+   [
+    "sunday",
+    "weekend",
+    "weekly"
+   ]
+  ],
+  "split": "set_b"
+ },
+ "new-04": {
+  "fault": "usd_rates",
+  "kind": "source data",
+  "must": [
+   [
+    "express"
+   ],
+   [
+    "rate",
+    "inr_per_kg"
+   ],
+   [
+    "partner",
+    "ingest_rates",
+    "raw_rates"
+   ]
+  ],
+  "split": "set_b"
+ },
+ "new-05": {
+  "fault": "having_filter",
+  "kind": "transformation",
+  "must": [
+   [
+    "having"
+   ],
+   [
+    "mart_hub_sla"
+   ],
+   [
+    "40"
+   ]
+  ],
+  "split": "set_b"
+ },
+ "new-06": {
+  "fault": "tight_threshold",
+  "kind": "false alarm",
+  "false_alarm": true,
+  "must": [
+   [
+    "30"
+   ],
+   [
+    "threshold",
+    "limit",
+    "max_age",
+    "rule",
+    "stricter"
+   ]
+  ],
+  "split": "set_b"
+ },
+ "new-07": {
+  "fault": "shifted_clock",
+  "kind": "source data",
+  "must": [
+   [
+    "hyd"
+   ],
+   [
+    "5:30",
+    "5.5",
+    "330",
+    "ist",
+    "local time",
+    "5h30",
+    "5 h 30"
+   ],
+   [
+    "scanned_at",
+    "timestamp",
+    "time"
+   ]
+  ],
+  "split": "set_b"
+ },
+ "new-08": {
+  "fault": "silent_auth_failure",
+  "kind": "not enough evidence",
+  "undetermined": true,
+  "must": [],
+  "split": "set_b"
+ },
+ "new-09": {
+  "fault": "disabled_secret",
+  "kind": "authentication",
+  "must": [
+   [
+    "secret",
+    "password"
+   ],
+   [
+    "disabl"
+   ],
+   [
+    "7"
+   ]
+  ],
+  "split": "set_b"
+ }
+}

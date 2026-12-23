@@ -1,0 +1,21 @@
+{
+ "incident": "new-05",
+ "fault": "having_filter",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The query has a `HAVING count(*) >= 40` filter that drops any hub whose scan_events count for a run is below 40. This silently removes hubs from the SLA mart and the dashboard without failing any task. The filter is visible in the hunk header of commit bc7c5e9, which only added a comment. The commit that introduced it is not in the supplied history.",
+ "summary": "Before 12-14 1600, every run shows all 5 hubs in mart_hub_sla, even with counts as low as 6-8. Since then, only hubs with scan_events of 41 or more appear: 12-14 2000 has only BOM, 12-15 0000 only DEL, 12-15 0800 MAA and DEL, and 12-15 1200 misses BOM. job_runs shows the 12-15 0400 mart_hub_sla and export wrote 0 rows, yet every task is marked success, so nothing alerts. Upstream tables look healthy (staging row counts match, partner-api and warehouse metrics are normal, and the warnings are routine noise), so the fault is the hard-coded volume threshold in the mart, not ingestion. The exact commit that added the threshold is not in the supplied history, so the timing is inferred from the data.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 35805,
+ "output_tokens": 1636,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

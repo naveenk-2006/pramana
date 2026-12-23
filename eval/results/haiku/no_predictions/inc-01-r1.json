@@ -1,0 +1,21 @@
+{
+ "incident": "inc-01",
+ "fault": "retry_duplicates",
+ "split": "held_out",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "Commit f588490 'load_shipments: drop slow delete' removed DELETE FROM raw_shipments WHERE run_id = ? before warehouse.append in ingestion/load_shipments.py. The 20:00:29 connection-reset retry then appended the full window again.",
+ "summary": "The 20:00 run of ingest_shipments wrote 220 raw_shipments rows for only 110 distinct shipments. A connection-reset retry re-appended the same window after commit f588490 removed the DELETE that cleared a run's rows before reload. The duplicates flowed through stg_shipments, fct_revenue and mart_revenue, so billed_shipments reads 220 for that slot instead of 110.",
+ "model": "claude-haiku-5-5",
+ "calls": 13,
+ "input_tokens": 197054,
+ "output_tokens": 20661,
+ "seconds": 110.4,
+ "tool_calls": 48,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

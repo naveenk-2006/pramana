@@ -1,0 +1,21 @@
+{
+ "incident": "new-04",
+ "fault": "usd_rates",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "undetermined",
+ "right": false,
+ "confidence": "INSUFFICIENT",
+ "root_cause": null,
+ "summary": "Shipment bookings and scans for 2026-12-06 arrived at a much lower volume than usual, starting with run_20261206_0400. The ingest tasks logged success with row counts that match what was stored, and nothing on our side changed to explain the drop. Revenue for the affected runs is understated until the source volume is confirmed or the missing rows are re-pulled.",
+ "model": "claude-haiku-5-5",
+ "calls": 24,
+ "input_tokens": 637630,
+ "output_tokens": 31324,
+ "seconds": 186.0,
+ "tool_calls": 70,
+ "removed_claims": 1,
+ "files_unchanged": true
+}

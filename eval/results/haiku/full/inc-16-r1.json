@@ -1,0 +1,21 @@
+{
+ "incident": "inc-16",
+ "fault": "retry_recovered",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "Transient HTTP 502 Bad Gateway from partner-api on attempt 1 of the ingest_customs run, recovered by attempt 2",
+ "summary": "The ERROR at 16:02:59 is a recovered transient HTTP 502 from partner-api on attempt 1 of ingest_customs. Attempt 2 finished at 16:07:59 with rows_written=12, the same as the clean 2026-11-24 run. The alert reflects a retried failure, not lost or wrong data.",
+ "model": "claude-haiku-5-5",
+ "calls": 21,
+ "input_tokens": 328534,
+ "output_tokens": 28711,
+ "seconds": 167.6,
+ "tool_calls": 42,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

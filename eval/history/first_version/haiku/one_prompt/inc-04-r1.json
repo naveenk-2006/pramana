@@ -1,0 +1,21 @@
+{
+ "incident": "inc-04",
+ "fault": "grams_not_kg",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "DEL-hub shipment weights are about 1000x too large (e.g. 20140, 19270, 730 'kg' where other hubs show 1-25 kg), which looks like a grams-vs-kg unit mismatch in the source or ingestion. fct_revenue multiplies weight_kg by the INR/kg rate correctly, so the inflated revenue follows from the bad weights. The commit e9771da is comment-only and is ruled out. The export_tracking_portal job also ran on this data.",
+ "summary": "The 1600 slot's mart_revenue total (about 23.0M) matches the signal and is about 228x yesterday's 100,830, and the spike is entirely in the DEL hub. The revenue arithmetic is correct per row, but DEL weight_kg values in raw_shipments are roughly 1000x other hubs' values, which points to a unit mismatch upstream. Confidence is MEDIUM because I cannot see the shipments-db source or DEL weights from earlier runs to confirm the unit change.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35565,
+ "output_tokens": 1956,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

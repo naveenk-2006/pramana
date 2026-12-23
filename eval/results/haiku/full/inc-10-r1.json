@@ -1,0 +1,21 @@
+{
+ "incident": "inc-10",
+ "fault": "renamed_column",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "The source sent unmapped column 'origin_hub' instead of 'hub'; the ingest ignored it, so raw_shipments.hub was NULL for every row from run_20261211_1600.",
+ "summary": "Starting with run_20261211_1600, the partner shipments feed sent a column named origin_hub instead of hub. The ingest step ignored it and loaded every shipment with a NULL hub, so fct_revenue and mart_revenue came out empty on run_20261211_1600 and run_20261211_2000 while every task still reported success. Earlier Friday runs at the same hours were populated, so the empty output is specific to the rename.",
+ "model": "claude-haiku-5-5",
+ "calls": 19,
+ "input_tokens": 321227,
+ "output_tokens": 23031,
+ "seconds": 131.1,
+ "tool_calls": 42,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

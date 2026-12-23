@@ -1,0 +1,21 @@
+{
+ "incident": "new-01",
+ "fault": "small_worker",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit b8d17cd changed fct_revenue worker in config/jobs.yaml from e2-standard-4 to e2-small. The container then exceeded its 2Gi memory limit on every attempt.",
+ "summary": "Commit b8d17cd on 2026-12-15 19:12 changed the fct_revenue worker from e2-standard-4 to e2-small. Every fct_revenue run since then has been killed for exceeding its 2Gi memory limit (exit 137), so mart_revenue is upstream_failed and has no rows for 7 runs from run_20261215_2000 onward. Input volume and rates input were normal, so the smaller worker is the most likely cause.",
+ "model": "claude-haiku-5-5",
+ "calls": 8,
+ "input_tokens": 92604,
+ "output_tokens": 13186,
+ "seconds": 71.1,
+ "tool_calls": 18,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

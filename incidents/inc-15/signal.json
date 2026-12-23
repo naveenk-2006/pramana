@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-3951",
+  "raised_at": "2026-12-17 12:48:00",
+  "source": "support-desk",
+  "component": "export_tracking_portal",
+  "message": "Customer tracking portal shows data older than 4 hours."
+}

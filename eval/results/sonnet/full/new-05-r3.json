@@ -1,0 +1,21 @@
+{
+ "incident": "new-05",
+ "fault": "having_filter",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 0bbe51c by Fatima Sheikh added 'HAVING count(*) >= 40' to sql/mart_hub_sla.sql. Any hub with fewer than 40 scan events in a run is dropped from the mart.",
+ "summary": "Commit 0bbe51c ('mart_hub_sla: hide tiny groups') added HAVING count(*) >= 40 to mart_hub_sla.sql. Per-hub scan counts per run are often below that threshold in low-volume runs, so those hubs are filtered out and vanish from the dashboard. fct_shipment_events still has all hubs in every run, so no data is lost upstream and no task failed.",
+ "model": "claude-sonnet-5-5",
+ "calls": 5,
+ "input_tokens": 44530,
+ "output_tokens": 7647,
+ "seconds": 59.8,
+ "tool_calls": 10,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

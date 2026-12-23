@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-4247",
+  "raised_at": "2026-12-10 16:48:00",
+  "source": "composer",
+  "component": "stg_scans",
+  "message": "stg_scans was skipped in run_20261210_1600, hub dashboard is stale."
+}

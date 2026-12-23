@@ -1,0 +1,254 @@
+{
+ "inc-01": {
+  "fault": "retry_duplicates",
+  "kind": "application code",
+  "must": [
+   [
+    "delete",
+    "idempoten"
+   ],
+   [
+    "retry",
+    "retried",
+    "retries",
+    "duplicate"
+   ]
+  ],
+  "split": "held_out"
+ },
+ "inc-02": {
+  "fault": "storage_degraded",
+  "kind": "cloud service",
+  "must": [
+   [
+    "503",
+    "unavailab",
+    "degrad",
+    "outage"
+   ],
+   [
+    "storage",
+    "gcs"
+   ]
+  ],
+  "split": "held_out"
+ },
+ "inc-03": {
+  "fault": "zero_padded_ids",
+  "kind": "data contract",
+  "must": [
+   [
+    "pad",
+    "leading zero",
+    "10-digit",
+    "10 digit",
+    "10-char",
+    "format"
+   ],
+   [
+    "maa"
+   ]
+  ],
+  "split": "dev"
+ },
+ "inc-04": {
+  "fault": "grams_not_kg",
+  "kind": "source data",
+  "must": [
+   [
+    "gram",
+    "1000",
+    "1,000",
+    "unit"
+   ],
+   [
+    "del"
+   ],
+   [
+    "weight"
+   ]
+  ],
+  "split": "held_out"
+ },
+ "inc-05": {
+  "fault": "monitor_timezone",
+  "kind": "false alarm",
+  "false_alarm": true,
+  "must": [
+   [
+    "timezone",
+    "time zone",
+    "kolkata"
+   ]
+  ],
+  "split": "held_out"
+ },
+ "inc-06": {
+  "fault": "page_size",
+  "kind": "api rate limit",
+  "must": [
+   [
+    "page_size",
+    "page size",
+    "smaller page"
+   ],
+   [
+    "429",
+    "rate limit",
+    "rate-limit"
+   ]
+  ],
+  "split": "held_out"
+ },
+ "inc-07": {
+  "fault": "short_timeout",
+  "kind": "configuration",
+  "must": [
+   [
+    "timeout",
+    "deadline"
+   ],
+   [
+    "90"
+   ],
+   [
+    "fct_shipment_events"
+   ]
+  ],
+  "split": "dev"
+ },
+ "inc-08": {
+  "fault": "null_status_filter",
+  "kind": "transformation",
+  "must": [
+   [
+    "stg_scans"
+   ],
+   [
+    "null"
+   ],
+   [
+    "filter",
+    "status"
+   ]
+  ],
+  "split": "held_out"
+ },
+ "inc-09": {
+  "fault": "firewall_rule",
+  "kind": "connectivity",
+  "must": [
+   [
+    "firewall",
+    "allow-composer-sql"
+   ],
+   [
+    "5432"
+   ]
+  ],
+  "split": "held_out"
+ },
+ "inc-10": {
+  "fault": "renamed_column",
+  "kind": "schema change",
+  "must": [
+   [
+    "origin_hub"
+   ],
+   [
+    "renam",
+    "column",
+    "schema"
+   ]
+  ],
+  "split": "held_out"
+ },
+ "inc-11": {
+  "fault": "expired_key",
+  "kind": "authentication",
+  "must": [
+   [
+    "expir",
+    "validbefore"
+   ],
+   [
+    "key",
+    "credential"
+   ],
+   [
+    "sa-partner"
+   ]
+  ],
+  "split": "dev"
+ },
+ "inc-12": {
+  "fault": "quiet_sunday",
+  "kind": "false alarm",
+  "false_alarm": true,
+  "must": [
+   [
+    "sunday",
+    "weekend",
+    "weekly"
+   ]
+  ],
+  "split": "dev"
+ },
+ "inc-13": {
+  "fault": "fanout_join",
+  "kind": "transformation",
+  "must": [
+   [
+    "fct_revenue"
+   ],
+   [
+    "zone"
+   ],
+   [
+    "join"
+   ]
+  ],
+  "split": "held_out"
+ },
+ "inc-14": {
+  "fault": "missing_evidence",
+  "kind": "not enough evidence",
+  "undetermined": true,
+  "must": [],
+  "split": "dev"
+ },
+ "inc-15": {
+  "fault": "role_removed",
+  "kind": "permissions",
+  "must": [
+   [
+    "dataviewer",
+    "role",
+    "permission"
+   ],
+   [
+    "remov",
+    "revok"
+   ],
+   [
+    "sa-export"
+   ]
+  ],
+  "split": "held_out"
+ },
+ "inc-16": {
+  "fault": "retry_recovered",
+  "kind": "false alarm",
+  "false_alarm": true,
+  "must": [
+   [
+    "retry",
+    "retried",
+    "attempt 2",
+    "second attempt",
+    "recover"
+   ]
+  ],
+  "split": "held_out"
+ }
+}

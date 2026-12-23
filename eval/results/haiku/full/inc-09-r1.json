@@ -1,0 +1,21 @@
+{
+ "incident": "inc-09",
+ "fault": "firewall_rule",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "firewall patch removed port 5432 from the allowed ports for targets 10.20.0.0/16, leaving only port 3306",
+ "summary": "The 2026-12-10 20:00 run skipped stg_shipments and everything downstream because ingest_shipments could not reach 10.20.4.11:5432. A firewall patch at 19:05 removed port 5432 for 10.20.0.0/16, and the timeouts began at the next scheduled run. Other ingest tasks on the same environment succeeded, and ingest_shipments had succeeded until 16:00 that day.",
+ "model": "claude-haiku-5-5",
+ "calls": 13,
+ "input_tokens": 256670,
+ "output_tokens": 11312,
+ "seconds": 70.6,
+ "tool_calls": 26,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

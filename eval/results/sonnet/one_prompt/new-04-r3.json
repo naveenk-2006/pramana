@@ -1,0 +1,21 @@
+{
+ "incident": "new-04",
+ "fault": "usd_rates",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "The EXPRESS rate in raw_rates is about 1.08-1.21 per kg, while STANDARD is 48-54 and FREIGHT is 31-35. This looks like a unit or scale error in the partner rate feed. fct_revenue multiplies weight by this rate, so every EXPRESS shipment is billed at roughly 1/40 of its expected value (e.g. 2.33 kg -> 2.67 INR, 19.75 kg -> 21.96 INR). STANDARD and FREIGHT rows match their rates exactly (21.03 kg * 48 = 1009.44). All job runs report success, so nothing flagged the bad values.",
+ "summary": "The revenue drop is real. EXPRESS shipments are priced at about 1 INR/kg instead of tens of INR/kg because of the rate values coming in through ingest_rates, so mart_revenue is understated across all hubs. No SQL logic changed: the recent commits only add comment lines, and the infrastructure warnings, service metrics and job states look normal. Confidence is medium because raw_rates history before 12-08 isn't visible and the true EXPRESS rate isn't shown, so the partner-side cause is inferred. Next steps: check the partner rate payload and unit for the 12-07 16:00 load, correct the EXPRESS rate, and rerun fct_revenue and mart_revenue for affected runs.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 35870,
+ "output_tokens": 1544,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

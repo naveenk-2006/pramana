@@ -1,0 +1,21 @@
+{
+ "incident": "new-01",
+ "fault": "small_worker",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "commit b8d17cd changed config/jobs.yaml fct_revenue worker from e2-standard-4 to e2-small; fct_revenue then OOMs on every attempt",
+ "summary": "fct_revenue has failed with exit code 137 (container memory limit 2Gi) on all three attempts of every run since run_20261215_2000. The first failure followed commit b8d17cd, which changed fct_revenue's worker from e2-standard-4 to e2-small at 19:12 on 2026-12-15. mart_revenue is skipped as upstream_failed on every run, so its output is missing, and reverting the worker size is the first thing to test.",
+ "model": "claude-haiku-5-5",
+ "calls": 24,
+ "input_tokens": 889503,
+ "output_tokens": 13855,
+ "seconds": 105.6,
+ "tool_calls": 78,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

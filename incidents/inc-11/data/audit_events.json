@@ -1,0 +1,23 @@
+[
+ {
+  "event_time": "2026-09-16 07:25:00",
+  "principal": "terraform@parcel.example",
+  "method": "iam.serviceAccountKeys.create",
+  "resource": "sa-partner",
+  "detail": "{\"key_id\": \"k-51f0\", \"validBeforeTime\": \"2026-12-15 07:25:00\"}"
+ },
+ {
+  "event_time": "2026-11-25 07:25:00",
+  "principal": "terraform@parcel.example",
+  "method": "iam.serviceAccountKeys.create",
+  "resource": "sa-ingest",
+  "detail": "{\"key_id\": \"k-9c27\", \"validBeforeTime\": \"2027-02-23 07:25:00\"}"
+ },
+ {
+  "event_time": "2026-12-09 16:00:00",
+  "principal": "fatima@parcel.example",
+  "method": "storage.buckets.update",
+  "resource": "parcel-archive",
+  "detail": "{\"lifecycle_days\": 90}"
+ }
+]

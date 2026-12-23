@@ -1,0 +1,16 @@
+[
+ {
+  "event_time": "2026-12-04 20:00:00",
+  "principal": "fatima@parcel.example",
+  "method": "storage.buckets.update",
+  "resource": "parcel-archive",
+  "detail": "{\"lifecycle_days\": 90}"
+ },
+ {
+  "event_time": "2026-12-10 19:05:00",
+  "principal": "netops@parcel.example",
+  "method": "compute.firewalls.patch",
+  "resource": "allow-composer-sql",
+  "detail": "{\"before\": {\"ports\": [\"5432\", \"3306\"]}, \"after\": {\"ports\": [\"3306\"]}, \"targets\": \"10.20.0.0/16\"}"
+ }
+]

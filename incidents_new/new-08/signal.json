@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-9658",
+  "raised_at": "2026-12-10 20:48:00",
+  "source": "data-monitor",
+  "component": "mart_revenue",
+  "message": "mart_revenue has no rows for run_20261210_2000. Last good run is run_20261210_0800."
+}

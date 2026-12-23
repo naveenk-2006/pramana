@@ -1,0 +1,21 @@
+{
+ "incident": "new-01",
+ "fault": "small_worker",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit b8d17cd 'use cheaper workers where possible' changed the fct_revenue worker from e2-standard-4 to e2-small. The task now gets OOM-killed (exit code 137, container memory limit 2Gi) on every attempt. With fct_revenue failing, mart_revenue is skipped as upstream_failed and writes no rows.",
+ "summary": "mart_revenue has no rows because fct_revenue fails 3 of 3 attempts on every run since 2026-12-15 20:00, with OOM kills (exit 137, 2Gi limit). This began right after the 19:12 commit that downsized the fct_revenue worker to e2-small. Fct_revenue's last good output is run_20261215_1600, which was before the change. Upstream ingest, staging, rates, customs and shipment events all succeed, and the service metrics look normal. The fix is to revert fct_revenue to e2-standard-4 (or give it more memory) and re-run the missed runs to backfill mart_revenue. Note that mart_hub_sla and export_tracking_portal still report success, so downstream consumers may be getting revenue-less exports without any alert.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 36251,
+ "output_tokens": 530,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

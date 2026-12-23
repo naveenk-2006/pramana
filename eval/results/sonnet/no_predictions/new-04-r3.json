@@ -1,0 +1,21 @@
+{
+ "incident": "new-04",
+ "fault": "usd_rates",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The partner API (/v2/rates, ingest_rates) began returning EXPRESS inr_per_kg values at a constant tiny fraction of the previous values (e.g. EXPRESS BLR 95.0 became 1.0795) in run_20261207_1600. FREIGHT and STANDARD were unchanged.",
+ "summary": "The partner rates feed started sending EXPRESS rates at a tiny fraction of their previous value from run_20261207_1600. FREIGHT and STANDARD rates are unchanged. fct_revenue multiplies weight by these rates, so EXPRESS revenue and mart_revenue have been understated in every run since. No code or config change on our side explains it, because the recent commits only add comments.",
+ "model": "claude-sonnet-5-5",
+ "calls": 7,
+ "input_tokens": 83064,
+ "output_tokens": 9822,
+ "seconds": 79.4,
+ "tool_calls": 16,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

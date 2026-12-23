@@ -1,0 +1,21 @@
+{
+ "incident": "inc-09",
+ "fault": "firewall_rule",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The ingest_shipments task failed on all three attempts with TCP connection timeouts to shipments-db. Because raw_shipments was never loaded for run_20261210_2000, the downstream chain stg_shipments, fct_shipment_events, fct_revenue, mart_hub_sla, mart_revenue and export_tracking_portal was skipped as upstream_failed. The most likely trigger is the audit event at 19:05 on 2026-12-10, where the allow-composer-sql firewall rule was patched to remove port 5432 from the 10.20.0.0/16 targets, leaving only 3306. That is 55 minutes before the first failure. This link is inferred from timing and the port match, not confirmed by a direct connection test.",
+ "summary": "run_20261210_2000 is a real incident. Shipments ingestion failed on all three retries with connection timeouts to shipments-db on port 5432, and every downstream task was skipped, including revenue and the hub SLA marts. The audit log shows the composer SQL firewall rule had port 5432 removed 55 minutes before the first failure, which is the most likely cause. The firewall link is inferred from timing and has not been confirmed, and the other run_20261210_2000 tasks (scans, rates, customs) succeeded, which is consistent with a port-specific block.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36178,
+ "output_tokens": 569,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

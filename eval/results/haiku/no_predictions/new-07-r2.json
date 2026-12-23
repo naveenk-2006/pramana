@@ -1,0 +1,21 @@
+{
+ "incident": "new-07",
+ "fault": "shifted_clock",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "LOW",
+ "root_cause": "hyd scanned_at values arrive about 3.5h after ingest start from run_20261208_0800 (42 of 42 rows after start), while the run_20261208_0400 hyd rows were normal (0 of 25 after start)",
+ "summary": "Since the run that started at 2026-12-08 08:01:35, every scan from the hyd feed has a scanned_at about 3.5 hours after its ingest start, so it looks later than the run that loaded it. Other feeds are normal, and the commits on our side only touch comments, so the likely origin is a change in what the hyd partner sends. The raw hyd landing payload was not available to confirm this.",
+ "model": "claude-haiku-5-5",
+ "calls": 20,
+ "input_tokens": 522944,
+ "output_tokens": 28062,
+ "seconds": 155.7,
+ "tool_calls": 61,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

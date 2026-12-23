@@ -1,0 +1,21 @@
+{
+ "incident": "inc-16",
+ "fault": "retry_recovered",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "false_alarm",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "MEDIUM",
+ "root_cause": "Partner API returned HTTP 502 Bad Gateway on the first attempt, causing the ingest_customs task to fail with 0 rows written. The retry on attempt 2 succeeded with 12 rows, so the data gap was recovered within the same run.",
+ "summary": "The ERROR for run_20261208_1600 is a real, transient failure: ingest_customs attempt 1 got an HTTP 502 from partner-api and wrote 0 rows, and attempt 2 succeeded with 12 rows, which matches the 12-row baseline from earlier runs. The downstream transforms and marts for the run completed successfully, and the partner-api error rate for the 16:00 window (0.0061) is only slightly above its recent range, so this looks like a brief upstream blip rather than a pipeline defect. Confidence is MEDIUM because the logs do not show the 502 response body or a partner-side status incident, and the retry's success is the main evidence that the data is complete.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35517,
+ "output_tokens": 441,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

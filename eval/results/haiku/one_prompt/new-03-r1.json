@@ -1,0 +1,21 @@
+{
+ "incident": "new-03",
+ "fault": "quiet_sunday_busy",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "false_alarm",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "MEDIUM",
+ "root_cause": "Shipment and scan volume fell about 70% and stayed low. mart_revenue billed_shipments summed to 38 for run_20261213_2000 versus 135 for run_20261212_2000, and mart_hub_sla scan_events fell from about 181 to 67. The pipeline counts carry through consistently (ingest_shipments 38, raw_shipments 38, fct_revenue 38, mart_revenue 38), so the loss happens before or at ingestion. The recent commits are comment-only changes (lint and todo lines) and cannot explain a data-volume drop. Revenue per shipment is roughly unchanged (about 802 vs 832 INR), which points to fewer rows, not a revenue calculation bug.",
+ "summary": "The drop is real in the tables and persists across at least four runs and all five hubs, so this warrants treatment as an incident. The evidence points to shipment and scan volume being reduced at or before ingestion, but it does not show whether the source feed delivered fewer rows or the extraction window was truncated, and job_runs has no rows for the 0000 or 0400 runs. Job statuses are all success with one attempt, and the recent commits do not touch any logic in the affected path, so they are ruled out as causes.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35599,
+ "output_tokens": 4025,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

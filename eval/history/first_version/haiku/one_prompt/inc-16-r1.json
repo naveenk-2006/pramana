@@ -1,0 +1,21 @@
+{
+ "incident": "inc-16",
+ "fault": "retry_recovered",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "false_alarm",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "MEDIUM",
+ "root_cause": "The first attempt to ingest customs data from partner-api failed with HTTP 502 Bad Gateway, so the task failed with 0 rows written. A retry succeeded on attempt 2 with 12 rows, which means the platform recovered on its own, but the initial failure was real and logged as ERROR.",
+ "summary": "The ERROR is a real failure of the ingest_customs task in run_20261208_1600, caused by an upstream HTTP 502 from partner-api on the first attempt. The retry wrote the expected 12 rows, and downstream stages in the run completed successfully, so the data impact appears limited to a roughly 5-minute delay. The logs do not show the cause of the 502, and the 502 rate in service_metrics for partner-api (0.0061 error rate at 16:00) is elevated but not conclusive, so the root cause of the partner outage is undetermined.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35517,
+ "output_tokens": 410,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

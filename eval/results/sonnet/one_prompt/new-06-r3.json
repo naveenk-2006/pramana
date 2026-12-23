@@ -1,0 +1,21 @@
+{
+ "incident": "new-06",
+ "fault": "tight_threshold",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit ddb0569 tightened the mart_revenue freshness threshold from 300 to 30 minutes. The pipeline runs every 4 hours, so the table is normally up to ~4h old between runs. A 30-minute limit will always fail between runs. The 83-minute age is expected behavior, not a pipeline fault.",
+ "summary": "The freshness alert comes from a threshold change, not a data problem. All tasks in run_20261208_1600 succeeded, including mart_revenue, which finished at 16:11:01. That is about 84 minutes before the alert at 17:35, which matches the reported 83 minutes. Row counts and revenue values look normal and consistent with earlier runs, and the warnings in the logs are routine background noise. The threshold should be restored to about 300 minutes, or to something just over the 240-minute schedule interval.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 35718,
+ "output_tokens": 390,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

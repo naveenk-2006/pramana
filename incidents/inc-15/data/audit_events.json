@@ -1,0 +1,16 @@
+[
+ {
+  "event_time": "2026-12-11 12:00:00",
+  "principal": "fatima@parcel.example",
+  "method": "storage.buckets.update",
+  "resource": "parcel-archive",
+  "detail": "{\"lifecycle_days\": 90}"
+ },
+ {
+  "event_time": "2026-12-17 10:40:00",
+  "principal": "fatima@parcel.example",
+  "method": "SetIamPolicy",
+  "resource": "parcel-prod/datasets/marts",
+  "detail": "{\"action\": \"REMOVE\", \"role\": \"roles/bigquery.dataViewer\", \"member\": \"serviceAccount:sa-export@parcel-prod\"}"
+ }
+]

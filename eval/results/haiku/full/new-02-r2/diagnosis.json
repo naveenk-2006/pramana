@@ -1,0 +1,609 @@
+{
+  "incident": "new-02",
+  "signal": {
+    "signal_id": "SIG-3496",
+    "raised_at": "2026-12-17 12:48:00",
+    "source": "support-desk",
+    "component": "mart_hub_sla",
+    "message": "No scan events on the operations dashboard in run_20261217_1200. Airflow is all green."
+  },
+  "answer": {
+    "harm": "yes",
+    "verdict": "incident",
+    "suspect": "S2",
+    "domain": "infrastructure or configuration",
+    "severity": "critical",
+    "severity_reason": "No scan events have reached raw_scans, stg_scans, fct_shipment_events or mart_hub_sla since run_20261216_1200, so the operations dashboard shows no scans for five hubs.",
+    "summary": "Scan files for all five hubs have been treated as empty since run_20261216_1200, so no scan events reached the warehouse. Commit 72abb83 changed the landing path in load_scans.py from feed to feed[:2], which points lookups at two-letter folders while the hubs deliver under their full feed names. Fixing the path and re-running the scan ingest and downstream tasks for the affected windows should restore the data.",
+    "root_cause": {
+      "component": "ingestion.load_scans",
+      "what": "Commit 72abb83 changed the landing path from scans/{feed}/ to scans/{feed[:2]}/, so each hub file is looked up under a two-letter folder and reported as 'not found, treated as empty file'.",
+      "when": "2026-12-16 11:31:00",
+      "origin": "change",
+      "evidence": [
+        "E15",
+        "E21"
+      ],
+      "quote": "rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed[:2]}/{window}.json\")"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-16 11:31:00",
+        "component": "ingestion.load_scans",
+        "event": "Commit 72abb83 'load_scans: short feed folder' changes the landing path to use feed[:2].",
+        "evidence": [
+          "E15"
+        ],
+        "quote": "load_scans: short feed folder"
+      },
+      {
+        "ts": "2026-12-16 12:00:39",
+        "component": "ingest_scans_blr",
+        "event": "First post-commit scan ingest reports the BLR landing file as not found and treats it as empty.",
+        "evidence": [
+          "E21"
+        ],
+        "quote": "gs://parcel-landing/scans/bl/2026121612.json not found, treated as empty file"
+      },
+      {
+        "ts": "2026-12-16 12:01:25",
+        "component": "ingest_scans_blr",
+        "event": "BLR scan ingest finishes with rows_written=0.",
+        "evidence": [
+          "E21"
+        ],
+        "quote": "Finished, rows_written=0"
+      },
+      {
+        "ts": "2026-12-17 12:00:39",
+        "component": "ingest_scans_blr",
+        "event": "Scan ingest for run_20261217_1200 again treats the BLR file as not found, and all five hub ingests write 0 rows.",
+        "evidence": [
+          "E09"
+        ],
+        "quote": "gs://parcel-landing/scans/bl/2026121712.json not found, treated as empty file"
+      },
+      {
+        "ts": "2026-12-17 12:05:40",
+        "component": "stg_scans",
+        "event": "stg_scans finishes with rows_written=0 because no scan rows were loaded.",
+        "evidence": [
+          "E09"
+        ],
+        "quote": "Finished, rows_written=0"
+      },
+      {
+        "ts": "2026-12-17 12:10:06",
+        "component": "mart_hub_sla",
+        "event": "mart_hub_sla finishes with rows_written=0 and no scan events reach the operations dashboard.",
+        "evidence": [
+          "E09"
+        ],
+        "quote": "Finished, rows_written=0"
+      }
+    ],
+    "claims": [
+      {
+        "text": "The 2026-12-16 0800 run has scan rows under the full feed names for all five hubs.",
+        "evidence": [
+          "E27"
+        ],
+        "quote": "run_20261216_0800 | maa | 39"
+      },
+      {
+        "text": "All five scan ingests on run_20261217_1200 wrote 0 rows.",
+        "evidence": [
+          "E08"
+        ],
+        "quote": "run_20261217_1200 | ingest_scans_blr | 0 | success"
+      },
+      {
+        "text": "The 2026-12-16 12:00 run is the first post-commit run with missing scan files.",
+        "evidence": [
+          "E21"
+        ],
+        "quote": "2026-12-16 12:00:39 | INFO | ingest_scans_blr"
+      },
+      {
+        "text": "The scan row count for feeds blr, bom, del, hyd and maa from run_20261216_1200 through run_20261217_1200 is zero.",
+        "evidence": [
+          "E31"
+        ],
+        "quote": "scan_rows_after_1216_1200"
+      },
+      {
+        "text": "The 2026-12-16 0800 run had 5 distinct scan feeds loaded.",
+        "evidence": [
+          "E30"
+        ],
+        "quote": "actual value = 5"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S0",
+        "why": "Failed predictions P01, P02 and P03: scan rows stopped at a specific point, and runs before the commit still had rows, which a source-side outage alone would not explain."
+      }
+    ],
+    "impact": "Since run_20261216_1200, scan events are missing for BLR, BOM, DEL, HYD and MAA. The 2026-12-16 0800 run had 211 raw scan rows across five feeds and run_20261217_1200 has 0. mart_hub_sla for run_20261217_1200 has no rows, so the operations dashboard shows no scans.",
+    "missing_evidence": [
+      "Direct listing of gs://parcel-landing/scans/ to confirm that files exist under the full feed names",
+      "Lineage or code showing ingest_scans_* tasks call ingestion.load_scans directly (lineage returned none)",
+      "The 12-16 and 12-17 landing files for each hub"
+    ],
+    "notes": "The 'short feed folder' commit message is only a label. The link from the commit to the ingest tasks rests on the logged 'not found' paths and the commit diff, not on a direct dependency check or a bucket listing. P07 was excluded because it repeated an earlier query."
+  },
+  "confidence": "MEDIUM",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "5 claims and 6 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "6 passed, 0 failed for S2"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": true,
+      "detail": "0 failed, 0 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S0; still open: S1"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: change"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": false,
+      "detail": "gaps: ingestion.load_scans -> ingest_scans_blr"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 6
+    },
+    {
+      "id": "S1",
+      "title": "Scan feeds delivered no rows for run_20261217_1200",
+      "component": "raw_scans",
+      "mechanism": "The partner scan feeds returned zero or unusable rows for this run, so ingest wrote nothing, stg_scans was empty, and mart_hub_sla produced no scan rows for the run.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S2",
+      "title": "Commit 72abb83 changed scan landing path so feeds are no longer found",
+      "component": "ingestion.load_scans",
+      "mechanism": "load_scans.py builds gs://parcel-landing/scans/{feed[:2]}/{window}.json. If the commit 72abb83 'short feed folder' changed the folder naming, the 2-letter paths no longer match where hubs drop files. Each load then treats the missing file as empty and writes 0 rows, so stg_scans, fct_shipment_events and mart_hub_sla get no scan events.",
+      "passed": 6,
+      "failed": 0,
+      "beaten": 0
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S2",
+      "statement": "Scan rows for runs after the commit 72abb83 (2026-12-16 11:31) are zero, and runs before it still have rows.",
+      "sql": "SELECT COUNT(DISTINCT run_id) FROM raw_scans WHERE run_id >= 'run_20261216_1600' AND run_id <= 'run_20261217_1200'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S0",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "69338cbda208c3a2d518652b7e9bc6dc3b10899d9ae869e66332eba0f22980a2",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E16"
+    },
+    {
+      "id": "P02",
+      "suspect": "S2",
+      "statement": "Runs whose scan ingest happened before commit 72abb83 (run_20261216_0800 and earlier) have scan rows, and no run from run_20261216_1200 onward has any scan rows.",
+      "sql": "SELECT COUNT(DISTINCT run_id) FROM raw_scans WHERE run_id IN ('run_20261216_0800', 'run_20261216_0400', 'run_20261216_0000') AND run_id IS NOT NULL",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 3
+      },
+      "rival": "S0",
+      "rival_expect": {
+        "op": "==",
+        "value": 0
+      },
+      "prev_hash": "69338cbda208c3a2d518652b7e9bc6dc3b10899d9ae869e66332eba0f22980a2",
+      "peeked": false,
+      "seal": "d4ffd160b56d5253604e305c95d204c68c69ca87769b737efb557d71714df1f5",
+      "value": "3",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E19"
+    },
+    {
+      "id": "P03",
+      "suspect": "S2",
+      "statement": "The first run with no scan rows is run_20261216_1200, and it is the first ingest after commit 72abb83 (2026-12-16 11:31), so the cutoff falls between 0800 and 1200.",
+      "sql": "SELECT COUNT(DISTINCT run_id) FROM raw_scans WHERE run_id IN ('run_20261216_1200', 'run_20261216_1600', 'run_20261216_2000', 'run_20261217_0000', 'run_20261217_0400', 'run_20261217_0800', 'run_20261217_1200') AND run_id IS NOT NULL",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S0",
+      "rival_expect": {
+        "op": ">=",
+        "value": 1
+      },
+      "prev_hash": "d4ffd160b56d5253604e305c95d204c68c69ca87769b737efb557d71714df1f5",
+      "peeked": false,
+      "seal": "aa5064054d7f50a632cc9d4b077cad582c31ec02edd1a00f143d5f1bf4c89f5a",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E24"
+    },
+    {
+      "id": "P04",
+      "suspect": "S2",
+      "statement": "Scan ingest for run_20261216_1200 onward finds no files under the 2-letter folders, and the 2026-12-16 0800 run was the last one that read them successfully.",
+      "sql": "SELECT COUNT(*) FROM logs WHERE component LIKE 'ingest_scans%' AND message LIKE '%rows_written=%' AND message NOT LIKE '%rows_written=0%' AND ts >= TIMESTAMP '2026-12-16 12:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S0",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "aa5064054d7f50a632cc9d4b077cad582c31ec02edd1a00f143d5f1bf4c89f5a",
+      "peeked": false,
+      "seal": "724bb9cbbb80afc6d0e11e469a42d6a657be7381af15f5e00f461defef9de53c",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E26"
+    },
+    {
+      "id": "P05",
+      "suspect": "S2",
+      "statement": "Every feed-level scan load after run_20261216_1200 wrote zero rows, and the feeds that loaded before it wrote rows under their full names.",
+      "sql": "SELECT COUNT(*) FROM raw_scans WHERE run_id >= 'run_20261216_1200' AND run_id <= 'run_20261217_1200' AND feed IN ('blr','bom','del','hyd','maa')",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S0",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "724bb9cbbb80afc6d0e11e469a42d6a657be7381af15f5e00f461defef9de53c",
+      "peeked": false,
+      "seal": "b09d1c8932d49d44ff3241e78426638b657fdf8ab5bde6f70548866bc9988453",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E29"
+    },
+    {
+      "id": "P06",
+      "suspect": "S2",
+      "statement": "The 2026-12-16 0800 run has scan rows for all five feeds (blr, bom, del, hyd, maa), so the claim about pre-commit scan loads has evidence.",
+      "sql": "SELECT COUNT(DISTINCT feed) FROM raw_scans WHERE run_id = 'run_20261216_0800'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 5
+      },
+      "rival": "S0",
+      "rival_expect": {
+        "op": "<",
+        "value": 5
+      },
+      "prev_hash": "b09d1c8932d49d44ff3241e78426638b657fdf8ab5bde6f70548866bc9988453",
+      "peeked": false,
+      "seal": "8a2d60c0209f651e4c4baef8730efe9810e449795ed44b48dfd92529094388fd",
+      "value": "5",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E30"
+    },
+    {
+      "id": "P07",
+      "suspect": "S2",
+      "statement": "Every feed-level scan load from run_20261216_1200 through run_20261217_1200 wrote zero rows, so the count of scan rows in that window is zero.",
+      "sql": "SELECT COUNT(*) FROM raw_scans WHERE run_id >= 'run_20261216_1200' AND run_id <= 'run_20261217_1200' AND feed IN ('blr','bom','del','hyd','maa')",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S0",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "8a2d60c0209f651e4c4baef8730efe9810e449795ed44b48dfd92529094388fd",
+      "peeked": true,
+      "seal": "bf3027a7fef0fd90ff291116d6ce051343e81dc33fc96a267bce62e16c47a852",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E32"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-3496\",\n \"raised_at\": \"2026-12-17 12:48:00\",\n \"source\": \"support-desk\",\n \"component\": \"mart_hub_sla\",\n \"message\": \"No scan events on the operations dashboard in run_20261217_1200. Airflow is all green.\"\n}",
+      "sha256": "0daeb20308b2ba27cc6c147bd737026ffeb3b65c67463b6f3ee361a7be5a9aac"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9879 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (14713 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (38 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3650 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (445 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (15001 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9879 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (14713 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9879 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "1a411b7c5dcfdddd4e780198d67b658869b855f2584296a9b20036a03e91a17f"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT r.run_id, r.hub, r.scan_events, r.shipments_tracked FROM mart_hub_sla r WHERE r.run_id LIKE '%20261217_1200%' OR r.run_id LIKE '%20261210_1200%' OR r.run_id LIKE '%20261203_1200%' OR r.run_id LIKE '%20261126_1200%' ORDER BY r.run_id, r.hub",
+      "text": "run_id | hub | scan_events | shipments_tracked\nrun_20261203_1200 | BLR | 39 | 35\nrun_20261203_1200 | BOM | 34 | 29\nrun_20261203_1200 | DEL | 44 | 42\nrun_20261203_1200 | HYD | 46 | 44\nrun_20261203_1200 | MAA | 46 | 46\nrun_20261210_1200 | BLR | 36 | 34\nrun_20261210_1200 | BOM | 44 | 42\nrun_20261210_1200 | DEL | 41 | 38\nrun_20261210_1200 | HYD | 43 | 41\nrun_20261210_1200 | MAA | 35 | 34",
+      "sha256": "764f3725a91a378b1344bf2c567a80d8157d262b35ad583944a1757ab780df8e"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS raw_scan_rows, COUNT(DISTINCT feed) AS feeds, MIN(scanned_at) AS min_scan, MAX(scanned_at) AS max_scan FROM raw_scans WHERE run_id LIKE '%20261217_1200%' OR run_id LIKE '%20261210_1200%' OR run_id LIKE '%20261203_1200%' OR run_id LIKE '%20261126_1200%' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | raw_scan_rows | feeds | min_scan | max_scan\nrun_20261203_1200 | 210 | 5 | 2026-12-03 08:02:00 | 2026-12-03 11:59:00\nrun_20261210_1200 | 204 | 5 | 2026-12-10 08:02:00 | 2026-12-10 11:57:00",
+      "sha256": "d25f3d1cdd528abefe1d6967fc319abbe3399b71b070a4ad6557803992fbec94"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, started_at, ended_at, rows_written, attempt FROM job_runs WHERE run_id LIKE '%20261217_1200%' AND (task LIKE '%scan%' OR task LIKE '%sla%' OR task LIKE '%stg%') ORDER BY task",
+      "text": "run_id | task | state | started_at | ended_at | rows_written | attempt\nrun_20261217_1200 | ingest_scans_blr | success | 2026-12-17 12:00:35 | 2026-12-17 12:01:33 | 0 | 1\nrun_20261217_1200 | ingest_scans_bom | success | 2026-12-17 12:01:05 | 2026-12-17 12:02:05 | 0 | 1\nrun_20261217_1200 | ingest_scans_del | success | 2026-12-17 12:00:50 | 2026-12-17 12:01:37 | 0 | 1\nrun_20261217_1200 | ingest_scans_hyd | success | 2026-12-17 12:01:35 | 2026-12-17 12:02:27 | 0 | 1\nrun_20261217_1200 | ingest_scans_maa | success | 2026-12-17 12:01:20 | 2026-12-17 12:01:47 | 0 | 1\nrun_20261217_1200 | mart_hub_sla | success | 2026-12-17 12:09:54 | 2026-12-17 12:10:06 | 0 | 1\nrun_20261217_1200 | stg_scans | success | 2026-12-17 12:05:20 | 2026-12-17 12:05:40 | 0 | 1\nrun_20261217_1200 | stg_shipments | success | 2026-12-17 12:05:45 | 2026-12-17 12:06:22 | 116 | 1",
+      "sha256": "042beea0b8dd384ee934708012161776cdf0865f84673b1d1d9eff7e4df2a629"
+    },
+    {
+      "id": "E06",
+      "tool": "lineage",
+      "request": "component=mart_hub_sla",
+      "text": "upstream of mart_hub_sla: fct_shipment_events, raw_scans, raw_shipments, raw_shipments_index, stg_scans\ndownstream of mart_hub_sla: (none known)",
+      "sha256": "5d0c4f2c57af242f3c7a8b565f05b3c6d554394c0937246f707fe860044151c2"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS raw_scan_rows, COUNT(DISTINCT feed) AS feeds FROM raw_scans WHERE run_id LIKE '%20261217%' OR run_id LIKE '%20261210%' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | raw_scan_rows | feeds\nrun_20261210_0000 | 201 | 5\nrun_20261210_0400 | 102 | 5\nrun_20261210_0800 | 182 | 5\nrun_20261210_1200 | 204 | 5\nrun_20261210_1600 | 190 | 5\nrun_20261210_2000 | 191 | 5",
+      "sha256": "ed6d0d4714fa7b9bd206e3e015c45fd94ccba91a9e67c7b9412654927400b95d"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, rows_written, state FROM job_runs WHERE task LIKE 'ingest_scans%' AND (run_id LIKE '%20261203_1200%' OR run_id LIKE '%20261210_1200%' OR run_id LIKE '%20261217_1200%') ORDER BY run_id, task",
+      "text": "run_id | task | rows_written | state\nrun_20261203_1200 | ingest_scans_blr | 39 | success\nrun_20261203_1200 | ingest_scans_bom | 34 | success\nrun_20261203_1200 | ingest_scans_del | 45 | success\nrun_20261203_1200 | ingest_scans_hyd | 46 | success\nrun_20261203_1200 | ingest_scans_maa | 46 | success\nrun_20261210_1200 | ingest_scans_blr | 39 | success\nrun_20261210_1200 | ingest_scans_bom | 45 | success\nrun_20261210_1200 | ingest_scans_del | 41 | success\nrun_20261210_1200 | ingest_scans_hyd | 44 | success\nrun_20261210_1200 | ingest_scans_maa | 35 | success\nrun_20261217_1200 | ingest_scans_blr | 0 | success\nrun_20261217_1200 | ingest_scans_bom | 0 | success\nrun_20261217_1200 | ingest_scans_del | 0 | success\nrun_20261217_1200 | ingest_scans_hyd | 0 | success\nrun_20261217_1200 | ingest_scans_maa | 0 | success",
+      "sha256": "5c07c8ec634e0a7a34fa6d85341d6f3a405e1eedff6bff2ef1835528e00e044c"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts BETWEEN TIMESTAMP '2026-12-17 11:55:00' AND TIMESTAMP '2026-12-17 12:30:00' ORDER BY ts LIMIT 60",
+      "text": "ts | severity | component | message\n2026-12-17 12:00:20 | INFO | ingest_shipments | Starting attempt 1 of 3\n2026-12-17 12:00:35 | INFO | ingest_scans_blr | Starting attempt 1 of 3\n2026-12-17 12:00:39 | INFO | ingest_scans_blr | gs://parcel-landing/scans/bl/2026121712.json not found, treated as empty file\n2026-12-17 12:00:50 | INFO | ingest_scans_del | Starting attempt 1 of 3\n2026-12-17 12:00:54 | INFO | ingest_scans_del | gs://parcel-landing/scans/de/2026121712.json not found, treated as empty file\n2026-12-17 12:01:05 | INFO | ingest_scans_bom | Starting attempt 1 of 3\n2026-12-17 12:01:09 | INFO | ingest_scans_bom | gs://parcel-landing/scans/bo/2026121712.json not found, treated as empty file\n2026-12-17 12:01:20 | INFO | ingest_scans_maa | Starting attempt 1 of 3\n2026-12-17 12:01:22 | INFO | ingest_shipments | Finished, rows_written=116\n2026-12-17 12:01:24 | INFO | ingest_scans_maa | gs://parcel-landing/scans/ma/2026121712.json not found, treated as empty file\n2026-12-17 12:01:33 | INFO | ingest_scans_blr | Finished, rows_written=0\n2026-12-17 12:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3\n2026-12-17 12:01:37 | INFO | ingest_scans_del | Finished, rows_written=0\n2026-12-17 12:01:39 | INFO | ingest_scans_hyd | gs://parcel-landing/scans/hy/2026121712.json not found, treated as empty file\n2026-12-17 12:01:47 | INFO | ingest_scans_maa | Finished, rows_written=0\n2026-12-17 12:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-17 12:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-17 12:02:05 | INFO | ingest_scans_bom | Finished, rows_written=0\n2026-12-17 12:02:05 | INFO | ingest_customs | Starting attempt 1 of 3\n2026-12-17 12:02:08 | INFO | ingest_customs | GET /v2/customs total_rows=1800 size=500 pages=4\n2026-12-17 12:02:27 | INFO | ingest_scans_hyd | Finished, rows_written=0\n2026-12-17 12:02:40 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-17 12:02:51 | INFO | ingest_customs | Finished, rows_written=12\n2026-12-17 12:05:20 | INFO | stg_scans | Starting attempt 1 of 3\n2026-12-17 12:05:40 | INFO | stg_scans | Finished, rows_written=0\n2026-12-17 12:05:45 | INFO | stg_shipments | Starting attempt 1 of 3\n2026-12-17 12:06:22 | INFO | stg_shipments | Finished, rows_written=116\n2026-12-17 12:06:27 | INFO | fct_shipment_events | Starting attempt 1 of 3\n2026-12-17 12:09:18 | INFO | fct_shipment_events | Finished, rows_written=0\n2026-12-17 12:09:23 | INFO | fct_revenue | Starting attempt 1 of 3\n2026-12-17 12:09:49 | INFO | fct_revenue | Finished, rows_written=116\n2026-12-17 12:09:54 | INFO | mart_hub_sla | Starting attempt 1 of 3\n2026-12-17 12:10:06 | INFO | mart_hub_sla | Finished, rows_written=0\n2026-12-17 12:10:11 | INFO | mart_revenue | Starting attempt 1 of 3\n2026-12-17 12:10:45 | INFO | mart_revenue | Finished, rows_written=5\n2026-12-17 12:10:50 | INFO | export_tracking_portal | Starting attempt 1 of 3\n2026-12-17 12:11:30 | INFO | export_tracking_portal | Finished, rows_written=0",
+      "sha256": "68f7f160d4fd82e50e8a749ad74458ffb0db99d8a85762cf881008e86bd96e20"
+    },
+    {
+      "id": "E10",
+      "tool": "search",
+      "request": "pattern=parcel-landing|scans/|not found|treated as empty, path=repo/ingestion",
+      "text": "2 matches\nrepo/ingestion/load_scans.py:1: \"\"\"Load handheld scan files. Each hub drops a file in gs://parcel-landing.\"\"\"\nrepo/ingestion/load_scans.py:7:     rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed[:2]}/{window}.json\")",
+      "sha256": "7796be8f6ef94d0782ffd3317dc9290b7a9673ad336910b8f03a0b55ac79717e"
+    },
+    {
+      "id": "E11",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE message LIKE '%parcel-landing%' AND ts BETWEEN TIMESTAMP '2026-12-03 00:00:00' AND TIMESTAMP '2026-12-17 23:59:59' ORDER BY ts LIMIT 60",
+      "text": "ts | severity | component | message\n2026-12-16 12:00:39 | INFO | ingest_scans_blr | gs://parcel-landing/scans/bl/2026121612.json not found, treated as empty file\n2026-12-16 12:00:54 | INFO | ingest_scans_del | gs://parcel-landing/scans/de/2026121612.json not found, treated as empty file\n2026-12-16 12:01:09 | INFO | ingest_scans_bom | gs://parcel-landing/scans/bo/2026121612.json not found, treated as empty file\n2026-12-16 12:01:24 | INFO | ingest_scans_maa | gs://parcel-landing/scans/ma/2026121612.json not found, treated as empty file\n2026-12-16 12:01:39 | INFO | ingest_scans_hyd | gs://parcel-landing/scans/hy/2026121612.json not found, treated as empty file\n2026-12-16 16:00:39 | INFO | ingest_scans_blr | gs://parcel-landing/scans/bl/2026121616.json not found, treated as empty file\n2026-12-16 16:00:54 | INFO | ingest_scans_del | gs://parcel-landing/scans/de/2026121616.json not found, treated as empty file\n2026-12-16 16:01:09 | INFO | ingest_scans_bom | gs://parcel-landing/scans/bo/2026121616.json not found, treated as empty file\n2026-12-16 16:01:24 | INFO | ingest_scans_maa | gs://parcel-landing/scans/ma/2026121616.json not found, treated as empty file\n2026-12-16 16:01:39 | INFO | ingest_scans_hyd | gs://parcel-landing/scans/hy/2026121616.json not found, treated as empty file\n2026-12-16 20:00:39 | INFO | ingest_scans_blr | gs://parcel-landing/scans/bl/2026121620.json not found, treated as empty file\n2026-12-16 20:00:54 | INFO | ingest_scans_del | gs://parcel-landing/scans/de/2026121620.json not found, treated as empty file\n2026-12-16 20:01:09 | INFO | ingest_scans_bom | gs://parcel-landing/scans/bo/2026121620.json not found, treated as empty file\n2026-12-16 20:01:24 | INFO | ingest_scans_maa | gs://parcel-landing/scans/ma/2026121620.json not found, treated as empty file\n2026-12-16 20:01:39 | INFO | ingest_scans_hyd | gs://parcel-landing/scans/hy/2026121620.json not found, treated as empty file\n2026-12-17 00:00:39 | INFO | ingest_scans_blr | gs://parcel-landing/scans/bl/2026121700.json not found, treated as empty file\n2026-12-17 00:00:54 | INFO | ingest_scans_del | gs://parcel-landing/scans/de/2026121700.json not found, treated as empty file\n2026-12-17 00:01:09 | INFO | ingest_scans_bom | gs://parcel-landing/scans/bo/2026121700.json not found, treated as empty file\n2026-12-17 00:01:24 | INFO | ingest_scans_maa | gs://parcel-landing/scans/ma/2026121700.json not found, treated as empty file\n2026-12-17 00:01:39 | INFO | ingest_scans_hyd | gs://parcel-landing/scans/hy/2026121700.json not found, treated as empty file\n2026-12-17 04:00:39 | INFO | ingest_scans_blr | gs://parcel-landing/scans/bl/2026121704.json not found, treated as empty file\n2026-12-17 04:00:54 | INFO | ingest_scans_del | gs://parcel-landing/scans/de/2026121704.json not found, treated as empty file\n2026-12-17 04:01:09 | INFO | ingest_scans_bom | gs://parcel-landing/scans/bo/2026121704.json not found, treated as empty file\n2026-12-17 04:01:24 | INFO | ingest_scans_maa | gs://parcel-landing/scans/ma/2026121704.json not found, treated as empty file\n2026-12-17 04:01:39 | INFO | ingest_scans_hyd | gs://parcel-landing/scans/hy/2026121704.json not found, treated as empty file\n2026-12-17 08:00:39 | INFO | ingest_scans_blr | gs://parcel-landing/scans/bl/2026121708.json not found, treated as empty file\n2026-12-17 08:00:54 | INFO | ingest_scans_del | gs://parcel-landing/scans/de/2026121708.json not found, treated as empty file\n2026-12-17 08:01:09 | INFO | ingest_scans_bom | gs://parcel-landing/scans/bo/2026121708.json not found, treated as empty file\n2026-12-17 08:01:24 | INFO | ingest_scans_maa | gs://parcel-landing/scans/ma/2026121708.json not found, treated as empty file\n2026-12-17 08:01:39 | INFO | ingest_scans_hyd | gs://parcel-landing/scans/hy/2026121708.json not found, treated as empty file\n2026-12-17 12:00:39 | INFO | ingest_scans_blr | gs://parcel-landing/scans/bl/2026121712.json not found, treated as empty file\n2026-12-17 12:00:54 | INFO | ingest_scans_del | gs://parcel-landing/scans/de/2026121712.json not found, treated as empty file\n2026-12-17 12:01:09 | INFO | ingest_scans_bom | gs://parcel-landing/scans/bo/2026121712.json not found, treated as empty file\n2026-12-17 12:01:24 | INFO | ingest_scans_maa | gs://parcel-landing/scans/ma/2026121712.json not found, treated as empty file\n2026-12-17 12:01:39 | INFO | ingest_scans_hyd | gs://parcel-landing/scans/hy/2026121712.json not found, treated as empty file",
+      "sha256": "987bb0dd5a546778d87d30ca9b1e17c5f65245bab7bfa34bc007ea966c7188a8"
+    },
+    {
+      "id": "E12",
+      "tool": "sql",
+      "request": "query=SELECT ts, repo, hash, author, subject, files FROM git_commits WHERE ts BETWEEN TIMESTAMP '2026-12-03 00:00:00' AND TIMESTAMP '2026-12-17 13:00:00' ORDER BY ts",
+      "text": "ts | repo | hash | author | subject | files\n2026-12-08 10:00:00 | repo | 42d5399 | Asha Pillai | readme: add owner | README.md\n2026-12-08 12:37:00 | repo | 2811e2a | Fatima Sheikh | mart_hub_sla.sql: add todo | sql/mart_hub_sla.sql\n2026-12-08 22:26:00 | repo | 3241520 | Karthik Iyer | load_scans.py: update notes | ingestion/load_scans.py\n2026-12-09 14:15:00 | repo | b7e4b6c | Asha Pillai | fct_revenue.sql: small cleanup | sql/fct_revenue.sql\n2026-12-09 22:41:00 | repo | baea896 | Asha Pillai | partner_api.py: review comments | ingestion/partner_api.py\n2026-12-10 00:41:00 | repo | bfc8f87 | Karthik Iyer | jobs.yaml: lint | config/jobs.yaml\n2026-12-10 08:12:00 | repo | e9c0e71 | Rahul Menon | stg_scans.sql: update notes | sql/stg_scans.sql\n2026-12-10 14:41:00 | repo | 2dd7e7c | Karthik Iyer | partner_api.py: update notes | ingestion/partner_api.py\n2026-12-10 18:13:00 | repo | df26b05 | Karthik Iyer | fct_revenue.sql: lint | sql/fct_revenue.sql\n2026-12-10 21:24:00 | repo | 949b2ff | Rahul Menon | README.md: review comments | README.md\n2026-12-11 01:06:00 | repo | 05c1ffe | Rahul Menon | README.md: update notes | README.md\n2026-12-11 04:23:00 | repo | 64fb314 | Asha Pillai | stg_scans.sql: add todo | sql/stg_scans.sql\n2026-12-11 05:23:00 | repo | 5558d53 | Asha Pillai | freshness.yaml: review comments | monitoring/freshness.yaml\n2026-12-11 11:06:00 | repo | 64bbff4 | Fatima Sheikh | partner_api.py: add todo | ingestion/partner_api.py\n2026-12-11 18:27:00 | repo | f0bf651 | Rahul Menon | freshness.yaml: review comments | monitoring/freshness.yaml\n2026-12-11 21:05:00 | repo | 8fd6b10 | Asha Pillai | stg_scans.sql: add todo | sql/stg_scans.sql\n2026-12-12 04:23:00 | repo | 8154d6c | Fatima Sheikh | freshness.yaml: follow-up from standup | monitoring/freshness.yaml\n2026-12-12 07:00:00 | repo | fb2b6c7 | Rahul Menon | export: send rows in batches | config/jobs.yaml\n2026-12-12 12:17:00 | repo | 527fe23 | Asha Pillai | fct_revenue.sql: lint | sql/fct_revenue.sql\n2026-12-12 22:05:00 | repo | 0feb483 | Fatima Sheikh | freshness.yaml: follow-up from standup | monitoring/freshness.yaml\n2026-12-13 01:28:00 | repo | 0ac6d5e | Fatima Sheikh | freshness.yaml: lint | monitoring/freshness.yaml\n2026-12-13 01:37:00 | repo | 30f793b | Fatima Sheikh | partner_api.py: lint | ingestion/partner_api.py\n2026-12-13 03:44:00 | repo | 8b60c59 | Asha Pillai | mart_hub_sla.sql: add todo | sql/mart_hub_sla.sql\n2026-12-13 07:15:00 | repo | 0d7a183 | Fatima Sheikh | partner_api.py: small cleanup | ingestion/partner_api.py\n2026-12-13 13:28:00 | repo | 93b90ee | Karthik Iyer | partner_api.py: small cleanup | ingestion/partner_api.py\n2026-12-14 17:56:00 | repo | af5e2e5 | Fatima Sheikh | stg_scans.sql: small cleanup | sql/stg_scans.sql\n2026-12-14 20:42:00 | repo | a570fa0 | Fatima Sheikh | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql\n2026-12-15 05:08:00 | repo | 502cf13 | Fatima Sheikh | freshness.yaml: follow-up from standup | monitoring/freshness.yaml\n2026-12-15 07:59:00 | repo | e97042a | Rahul Menon | fct_revenue.sql: add todo | sql/fct_revenue.sql\n2026-12-15 23:28:00 | repo | 9a31add | Rahul Menon | README.md: review comments | README.md\n2026-12-16 00:10:00 | repo | 5c8f317 | Asha Pillai | fct_revenue.sql: add todo | sql/fct_revenue.sql\n2026-12-16 01:57:00 | repo | 032fc32 | Asha Pillai | jobs.yaml: small cleanup | config/jobs.yaml\n2026-12-16 11:31:00 | repo | 72abb83 | Fatima Sheikh | load_scans: short feed folder | ingestion/load_scans.py\n2026-12-16 16:27:00 | repo | e07b325 | Rahul Menon | load_scans.py: update notes | ingestion/load_scans.py\n2026-12-17 01:03:00 | repo | 3ff56b3 | Fatima Sheikh | partner_api.py: small cleanup | ingestion/partner_api.py\n2026-12-17 01:19:00 | repo | 7b24edb | Karthik Iyer | jobs.yaml: small cleanup | config/jobs.yaml\n2026-12-17 11:35:00 | repo | 278d688 | Asha Pillai | mart_hub_sla.sql: follow-up from standup | sql/mart_hub_sla.sql",
+      "sha256": "f234220b1e7ea7d2d181c6ba01fd086087052985b29dee1d69e45412bca95690"
+    },
+    {
+      "id": "E13",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_scans.py, start=1, end=120",
+      "text": "repo/ingestion/load_scans.py (lines 1-13 of 13)\n1: \"\"\"Load handheld scan files. Each hub drops a file in gs://parcel-landing.\"\"\"\n2: from ingestion.common import gcs, warehouse, with_retry\n3: \n4: \n5: @with_retry(attempts=3)\n6: def load(feed, run_id, window):\n7:     rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed[:2]}/{window}.json\")\n8:     warehouse.execute(\"DELETE FROM raw_scans WHERE run_id = ? AND feed = ?\", run_id, feed)\n9:     warehouse.append(\"raw_scans\", rows, run_id=run_id, feed=feed)\n10: \n11: # todo 28: add metrics\n12: \n13: # todo 1: add metrics",
+      "sha256": "ba1596804c6cc854794eb3b053773b42f20e6e02bb15aaf36375ea479fb3edb6"
+    },
+    {
+      "id": "E14",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS raw_scan_rows FROM raw_scans WHERE run_id LIKE '%20261216_%' OR run_id LIKE '%20261217_%' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | raw_scan_rows\nrun_20261216_0000 | 211\nrun_20261216_0400 | 112\nrun_20261216_0800 | 211",
+      "sha256": "3a31317a5c5a094968bbe8a7d44c671339e3273623048ded5c5a02e616ee4d06"
+    },
+    {
+      "id": "E15",
+      "tool": "git_show",
+      "request": "hash=72abb83",
+      "text": "commit 72abb83  2026-12-16 11:31:00  Fatima Sheikh\nload_scans: short feed folder\n\ndiff --git a/ingestion/load_scans.py b/ingestion/load_scans.py\nindex c23eae0..6f5859c 100644\n--- a/ingestion/load_scans.py\n+++ b/ingestion/load_scans.py\n@@ -4,7 +4,7 @@ from ingestion.common import gcs, warehouse, with_retry\n \n @with_retry(attempts=3)\n def load(feed, run_id, window):\n-    rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed}/{window}.json\")\n+    rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed[:2]}/{window}.json\")\n     warehouse.execute(\"DELETE FROM raw_scans WHERE run_id = ? AND feed = ?\", run_id, feed)\n     warehouse.append(\"raw_scans\", rows, run_id=run_id, feed=feed)\n \n",
+      "sha256": "2cd510ac17acc062e3588ffb6bb695e8e3722ab10e53ccaf19b6d1b4dc4b31b4"
+    },
+    {
+      "id": "E16",
+      "tool": "prediction",
+      "request": "P01 for S2: Scan rows for runs after the commit 72abb83 (2026-12-16 11:31) are zero, and runs before it still have rows.\nsetup: -\nsql: SELECT COUNT(DISTINCT run_id) FROM raw_scans WHERE run_id >= 'run_20261216_1600' AND run_id <= 'run_20261217_1200'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E17",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS raw_scan_rows FROM raw_scans WHERE run_id IN ('run_20261216_1200', 'run_20261216_1600', 'run_20261217_0000', 'run_20261217_0400', 'run_20261217_0800', 'run_20261217_1200') GROUP BY run_id ORDER BY run_id",
+      "text": "(no rows)",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
+    },
+    {
+      "id": "E18",
+      "tool": "search",
+      "request": "pattern=gs://parcel-landing|feed\\[:, path=repo",
+      "text": "3 matches\nrepo/config/jobs.yaml:3:   source: gs://parcel-landing/scans\nrepo/ingestion/load_scans.py:1: \"\"\"Load handheld scan files. Each hub drops a file in gs://parcel-landing.\"\"\"\nrepo/ingestion/load_scans.py:7:     rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed[:2]}/{window}.json\")",
+      "sha256": "50220d538316165790b456cf91f793ed8344b00d061ff2d58b6e8256ff86774a"
+    },
+    {
+      "id": "E19",
+      "tool": "prediction",
+      "request": "P02 for S2: Runs whose scan ingest happened before commit 72abb83 (run_20261216_0800 and earlier) have scan rows, and no run from run_20261216_1200 onward has any scan rows.\nsetup: -\nsql: SELECT COUNT(DISTINCT run_id) FROM raw_scans WHERE run_id IN ('run_20261216_0800', 'run_20261216_0400', 'run_20261216_0000') AND run_id IS NOT NULL\nexpected {'op': '==', 'value': 3}",
+      "text": "actual value = 3 -> passed",
+      "sha256": "b68140a20cbb43c8edeed7ff2f89e19c3d6e314632bd2db871e78260db8cee5b"
+    },
+    {
+      "id": "E20",
+      "tool": "sql",
+      "request": "query=SELECT run_id, feed, COUNT(*) AS rows FROM raw_scans WHERE run_id IN ('run_20261216_1200', 'run_20261216_0800') GROUP BY run_id, feed ORDER BY run_id, feed",
+      "text": "run_id | feed | rows\nrun_20261216_0800 | blr | 43\nrun_20261216_0800 | bom | 43\nrun_20261216_0800 | del | 45\nrun_20261216_0800 | hyd | 41\nrun_20261216_0800 | maa | 39",
+      "sha256": "cacfda91ec61a866d4499a2622f0d824c238114524212ad59545fe2da2c54d90"
+    },
+    {
+      "id": "E21",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE component LIKE 'ingest_scans%' AND ts BETWEEN TIMESTAMP '2026-12-16 11:00:00' AND TIMESTAMP '2026-12-16 12:05:00' ORDER BY ts LIMIT 40",
+      "text": "ts | severity | component | message\n2026-12-16 12:00:35 | INFO | ingest_scans_blr | Starting attempt 1 of 3\n2026-12-16 12:00:39 | INFO | ingest_scans_blr | gs://parcel-landing/scans/bl/2026121612.json not found, treated as empty file\n2026-12-16 12:00:50 | INFO | ingest_scans_del | Starting attempt 1 of 3\n2026-12-16 12:00:54 | INFO | ingest_scans_del | gs://parcel-landing/scans/de/2026121612.json not found, treated as empty file\n2026-12-16 12:01:05 | INFO | ingest_scans_bom | Starting attempt 1 of 3\n2026-12-16 12:01:09 | INFO | ingest_scans_bom | gs://parcel-landing/scans/bo/2026121612.json not found, treated as empty file\n2026-12-16 12:01:20 | INFO | ingest_scans_maa | Starting attempt 1 of 3\n2026-12-16 12:01:24 | INFO | ingest_scans_maa | gs://parcel-landing/scans/ma/2026121612.json not found, treated as empty file\n2026-12-16 12:01:25 | INFO | ingest_scans_blr | Finished, rows_written=0\n2026-12-16 12:01:32 | INFO | ingest_scans_bom | Finished, rows_written=0\n2026-12-16 12:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3\n2026-12-16 12:01:39 | INFO | ingest_scans_hyd | gs://parcel-landing/scans/hy/2026121612.json not found, treated as empty file\n2026-12-16 12:01:52 | INFO | ingest_scans_del | Finished, rows_written=0\n2026-12-16 12:01:53 | INFO | ingest_scans_maa | Finished, rows_written=0\n2026-12-16 12:02:38 | INFO | ingest_scans_hyd | Finished, rows_written=0",
+      "sha256": "908d63bb6ebfa614747e5eea086fd9a64857e994aa6cded5062a7686faa9bbb6"
+    },
+    {
+      "id": "E22",
+      "tool": "search",
+      "request": "pattern=scans/, path=repo/config",
+      "text": "(no match for scans/)",
+      "sha256": "b64ef5afc66eb8e9628d2ecff47951144c0b8b06c9ca177b8823c493bb0dc37d"
+    },
+    {
+      "id": "E23",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE component LIKE 'ingest_scans%' AND ts BETWEEN TIMESTAMP '2026-12-16 11:00:00' AND TIMESTAMP '2026-12-16 12:05:00' AND message NOT LIKE 'Starting%' ORDER BY ts LIMIT 20",
+      "text": "ts | severity | component | message\n2026-12-16 12:00:39 | INFO | ingest_scans_blr | gs://parcel-landing/scans/bl/2026121612.json not found, treated as empty file\n2026-12-16 12:00:54 | INFO | ingest_scans_del | gs://parcel-landing/scans/de/2026121612.json not found, treated as empty file\n2026-12-16 12:01:09 | INFO | ingest_scans_bom | gs://parcel-landing/scans/bo/2026121612.json not found, treated as empty file\n2026-12-16 12:01:24 | INFO | ingest_scans_maa | gs://parcel-landing/scans/ma/2026121612.json not found, treated as empty file\n2026-12-16 12:01:25 | INFO | ingest_scans_blr | Finished, rows_written=0\n2026-12-16 12:01:32 | INFO | ingest_scans_bom | Finished, rows_written=0\n2026-12-16 12:01:39 | INFO | ingest_scans_hyd | gs://parcel-landing/scans/hy/2026121612.json not found, treated as empty file\n2026-12-16 12:01:52 | INFO | ingest_scans_del | Finished, rows_written=0\n2026-12-16 12:01:53 | INFO | ingest_scans_maa | Finished, rows_written=0\n2026-12-16 12:02:38 | INFO | ingest_scans_hyd | Finished, rows_written=0",
+      "sha256": "67e90c5777f2b820bfe7d0ce3f305d6423bfd28fedc89f5b1615ce97c798a5d3"
+    },
+    {
+      "id": "E24",
+      "tool": "prediction",
+      "request": "P03 for S2: The first run with no scan rows is run_20261216_1200, and it is the first ingest after commit 72abb83 (2026-12-16 11:31), so the cutoff falls between 0800 and 1200.\nsetup: -\nsql: SELECT COUNT(DISTINCT run_id) FROM raw_scans WHERE run_id IN ('run_20261216_1200', 'run_20261216_1600', 'run_20261216_2000', 'run_20261217_0000', 'run_20261217_0400', 'run_20261217_0800', 'run_20261217_1200') AND run_id IS NOT NULL\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E25",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE message LIKE '%parcel-landing/scans/%' AND message NOT LIKE '%/bl/%' AND message NOT LIKE '%/bo/%' AND message NOT LIKE '%/de/%' AND message NOT LIKE '%/ma/%' AND message NOT LIKE '%/hy/%' ORDER BY ts LIMIT 20",
+      "text": "(no rows)",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
+    },
+    {
+      "id": "E26",
+      "tool": "prediction",
+      "request": "P04 for S2: Scan ingest for run_20261216_1200 onward finds no files under the 2-letter folders, and the 2026-12-16 0800 run was the last one that read them successfully.\nsetup: -\nsql: SELECT COUNT(*) FROM logs WHERE component LIKE 'ingest_scans%' AND message LIKE '%rows_written=%' AND message NOT LIKE '%rows_written=0%' AND ts >= TIMESTAMP '2026-12-16 12:00:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E27",
+      "tool": "sql",
+      "request": "query=SELECT run_id, feed, COUNT(*) AS rows FROM raw_scans WHERE run_id = 'run_20261216_0800' GROUP BY run_id, feed ORDER BY feed",
+      "text": "run_id | feed | rows\nrun_20261216_0800 | blr | 43\nrun_20261216_0800 | bom | 43\nrun_20261216_0800 | del | 45\nrun_20261216_0800 | hyd | 41\nrun_20261216_0800 | maa | 39",
+      "sha256": "cacfda91ec61a866d4499a2622f0d824c238114524212ad59545fe2da2c54d90"
+    },
+    {
+      "id": "E28",
+      "tool": "lineage",
+      "request": "component=ingestion.load_scans",
+      "text": "upstream of ingestion.load_scans: (none known)\ndownstream of ingestion.load_scans: (none known)",
+      "sha256": "02f0c40d19c30688c8a53a19f5986bdb692aa7c3b81573afd3ab8213ea14f8aa"
+    },
+    {
+      "id": "E29",
+      "tool": "prediction",
+      "request": "P05 for S2: Every feed-level scan load after run_20261216_1200 wrote zero rows, and the feeds that loaded before it wrote rows under their full names.\nsetup: -\nsql: SELECT COUNT(*) FROM raw_scans WHERE run_id >= 'run_20261216_1200' AND run_id <= 'run_20261217_1200' AND feed IN ('blr','bom','del','hyd','maa')\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E30",
+      "tool": "prediction",
+      "request": "P06 for S2: The 2026-12-16 0800 run has scan rows for all five feeds (blr, bom, del, hyd, maa), so the claim about pre-commit scan loads has evidence.\nsetup: -\nsql: SELECT COUNT(DISTINCT feed) FROM raw_scans WHERE run_id = 'run_20261216_0800'\nexpected {'op': '==', 'value': 5}",
+      "text": "actual value = 5 -> passed",
+      "sha256": "ffd90356fa603015b29638d4f72585fd14b98734234d7587f8467af12ac1e7e6"
+    },
+    {
+      "id": "E31",
+      "tool": "sql",
+      "request": "query=SELECT COUNT(*) AS scan_rows_after_1216_1200 FROM raw_scans WHERE run_id >= 'run_20261216_1200' AND run_id <= 'run_20261217_1200' AND feed IN ('blr','bom','del','hyd','maa')",
+      "text": "scan_rows_after_1216_1200\n0",
+      "sha256": "12d9a809c2785bb4dc3afa663ec0fc241d766137d66a25563b4b8d681f7fb187"
+    },
+    {
+      "id": "E32",
+      "tool": "prediction",
+      "request": "P07 for S2: Every feed-level scan load from run_20261216_1200 through run_20261217_1200 wrote zero rows, so the count of scan rows in that window is zero.\nsetup: -\nsql: SELECT COUNT(*) FROM raw_scans WHERE run_id >= 'run_20261216_1200' AND run_id <= 'run_20261217_1200' AND feed IN ('blr','bom','del','hyd','maa')\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-haiku-5-5",
+    "temperature": "default",
+    "seconds": 85.4,
+    "tool_calls": 32,
+    "calls": 14,
+    "input_tokens": 250673,
+    "output_tokens": 14837
+  }
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "new-05",
+ "fault": "having_filter",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "commit 0bbe51c added HAVING count(*) >= 40 to sql/mart_hub_sla.sql, dropping hub-runs with fewer than 40 scan events",
+ "summary": "Commit 0bbe51c by Fatima Sheikh at 2026-12-14 15:23:00 added HAVING count(*) >= 40 to sql/mart_hub_sla.sql. From run_20261214_1600 onward, any hub with fewer than 40 scan events in a run is removed from mart_hub_sla and so disappears from the operations dashboard. The raw-to-fct scan gap is only TEST rows removed by design, so it is not a second cause.",
+ "model": "claude-haiku-5-5",
+ "calls": 15,
+ "input_tokens": 241576,
+ "output_tokens": 23857,
+ "seconds": 129.7,
+ "tool_calls": 43,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

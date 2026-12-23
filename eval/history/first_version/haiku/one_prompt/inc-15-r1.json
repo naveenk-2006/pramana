@@ -1,0 +1,21 @@
+{
+ "incident": "inc-15",
+ "fault": "role_removed",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "sa-export lost bigquery.dataViewer on the marts dataset: audit_events shows SetIamPolicy REMOVE of roles/bigquery.dataViewer for serviceAccount:sa-export@parcel-prod at 10:40, and every export attempt now fails with 403 on mart_hub_sla. Commit 1ded165 (smaller batches, 2000 to 1000 rows) is a secondary suspect for slowness but does not explain the 403s.",
+ "summary": "The export_tracking_portal job has failed three consecutive attempts in the 12:00 run with 403 Access Denied on parcel-prod:marts.mart_hub_sla, and the audit log shows the dataViewer role was removed from sa-export at 10:40 by a principal in the same window, so the portal is serving data from its last successful export (08:10 run, about 4 hours old), which matches the support report. The 1ded165 batch-size change from 2000 to 1000 rows was committed at 11:05, after the IAM removal, so it is unlikely to be the cause of the 403s, though it may be a separate concern worth checking. The evidence strongly points to the IAM change as the cause, but I have not verified the current IAM policy directly, so the fix should be confirmed by checking the role binding and restoring it, then rerunning the export.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35911,
+ "output_tokens": 576,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

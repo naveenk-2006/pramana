@@ -1,0 +1,21 @@
+{
+ "incident": "new-03",
+ "fault": "quiet_sunday_busy",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "Alert compared Sunday run_20261213_2000 (38 shipments) with Saturday run_20261212_2000 (135). Sunday slots are normally about 40 (43 on 2026-12-06, 40 on 2026-11-29), so the drop is weekly seasonality rather than a fault.",
+ "summary": "billed_shipments of 38 in run_20261213_2000 matches normal Sunday booking volume. The earlier Sundays' 2000 runs had 43 and 40 shipments, while the Saturday slot used for comparison had 135. Every job in the run succeeded on the first attempt and row counts are consistent from ingestion to the mart, so nothing was lost.",
+ "model": "claude-sonnet-5-5",
+ "calls": 4,
+ "input_tokens": 32705,
+ "output_tokens": 4643,
+ "seconds": 39.5,
+ "tool_calls": 12,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

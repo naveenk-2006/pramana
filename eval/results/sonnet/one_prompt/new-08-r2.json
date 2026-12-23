@@ -1,0 +1,21 @@
+{
+ "incident": "new-08",
+ "fault": "silent_auth_failure",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "undetermined",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "HIGH",
+ "root_cause": "ingest_rates fails on all 3 attempts each run and ingest_customs also fails on all 3 attempts, both under sa-partner against partner-api. No raw_rates rows exist after run_20261210_0800. fct_revenue depends on rates and is marked upstream_failed with 0 rows, so mart_revenue is skipped with upstream_failed and has no rows for run_20261210_2000. The likely trigger is commit d35b985 (Rahul Menon, 2026-12-10 11:13), which lowered ingest_rates timeout_seconds from 300 to 240. The first failing run, run_20261210_1200, is the first run after that commit. This is only a likely cause: the failure messages are not in the logs, and ingest_customs fails the same way without a config change touching it. A shared sa-partner credential or permission problem or a partner-api issue could therefore also explain it.",
+ "summary": "mart_revenue is empty for run_20261210_2000 because ingest_rates and ingest_customs (both sa-partner against partner-api) have failed on every attempt since run_20261210_1200, so fct_revenue and mart_revenue were skipped as upstream_failed. This has been happening for three consecutive runs, so revenue data is stale since 08:00. The ingest_rates timeout cut to 240s in d35b985 is the leading suspect. However, ingest_customs also fails without a config change, and partner-api metrics look normal, so a shared sa-partner credential or permission problem needs to be checked as well. The error messages from the failed attempts are needed to confirm which.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 32724,
+ "output_tokens": 672,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

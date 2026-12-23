@@ -1,0 +1,33 @@
+ingest_scans:
+  service_account: sa-ingest
+  source: gs://parcel-landing/scans
+  region: asia-south1
+  timeout_seconds: 600
+ingest_shipments:
+  service_account: sa-ingest
+  source: shipments-db
+  host: 10.20.4.11
+  port: 5432
+  timeout_seconds: 600
+ingest_rates:
+  service_account: sa-partner
+  source: partner-api
+  page_size: 500
+  timeout_seconds: 300
+ingest_customs:
+  service_account: sa-partner
+  source: partner-api
+  page_size: 500
+  timeout_seconds: 300
+fct_shipment_events:
+  service_account: sa-transform
+  timeout_seconds: 900
+  worker: e2-standard-4
+fct_revenue:
+  service_account: sa-transform
+  timeout_seconds: 900
+  worker: e2-standard-4
+export_tracking_portal:
+  service_account: sa-export
+  target: tracking-portal
+  timeout_seconds: 300

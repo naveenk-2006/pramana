@@ -1,0 +1,21 @@
+{
+ "incident": "new-02",
+ "fault": "moved_landing_path",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 72abb83 changed the landing path from scans/{feed}/{window}.json to scans/{feed[:2]}/{window}.json. Feed names are three characters (maa, hyd, blr, del, bom), so the read targets a truncated prefix (ma, hy, bl, de, bo) that does not match the landing folders. The load then appends zero rows, reports success, and leaves raw_scans, stg_scans and fct_shipment_events without new scans, so mart_hub_sla has no scan_events for the run.",
+ "summary": "Airflow shows green because the ingest_scans_* tasks report success while writing 0 rows, which hides the failure. The commit that truncated the feed name in the GCS path (72abb83) is the change that matches the timing and the empty scan tables, so the scan pipeline has been silently producing no data since 2026-12-16. The path mismatch is inferred from the diff and the zero-row results, and the GCS landing contents were not checked directly, so confirming that bucket listing is the next step. The other commits (comment-only edits to mart_hub_sla.sql, jobs.yaml and partner_api.py) and the 2026-12-11 archive lifecycle change do not explain the missing scans.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35887,
+ "output_tokens": 2614,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

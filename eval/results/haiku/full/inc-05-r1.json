@@ -1,0 +1,21 @@
+{
+ "incident": "inc-05",
+ "fault": "monitor_timezone",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit b3d0628 changed mart_hub_sla timezone from UTC to Asia/Kolkata in monitoring/freshness.yaml",
+ "summary": "The freshness alert on mart_hub_sla looks like a false alarm. Its latest successful run finished at 16:09:58 UTC with 5 rows, and a fresh age check returned 29 minutes. Commit b3d0628 changed its freshness timezone to Asia/Kolkata at 15:30, which most likely inflates the computed age, though no monitor log line confirms the calculation.",
+ "model": "claude-haiku-5-5",
+ "calls": 12,
+ "input_tokens": 151468,
+ "output_tokens": 25086,
+ "seconds": 127.7,
+ "tool_calls": 24,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

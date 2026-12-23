@@ -1,0 +1,21 @@
+{
+ "incident": "new-02",
+ "fault": "moved_landing_path",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "Commit 72abb83 'load_scans: short feed folder' changed the read path from scans/{feed}/ to scans/{feed[:2]}/",
+ "summary": "The scan loader was changed on 2026-12-16 at 11:31 so that it reads gs://parcel-landing/scans/<first two letters of feed>/. From the 12:00 window that day, all five hub loads found no file, logged 'treated as empty file', and wrote 0 rows, so scan_events in mart_hub_sla are zero for run_20261217_1200. Reverting or correcting the path and re-running the affected windows is the likely fix, but the hub folder names were not verified in the bucket.",
+ "model": "claude-haiku-5-5",
+ "calls": 17,
+ "input_tokens": 348076,
+ "output_tokens": 24522,
+ "seconds": 138.8,
+ "tool_calls": 63,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

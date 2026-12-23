@@ -1,0 +1,21 @@
+{
+ "incident": "inc-01",
+ "fault": "retry_duplicates",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "LOW",
+ "root_cause": "Ack failure on shipments-db followed by a retry in run_20261218_2000, which left every booking in raw_shipments twice. Not confirmed: the shipments-db fetch row count is not in the logs.",
+ "summary": "The 2026-12-18 20:00 run loaded every booking in raw_shipments twice (220 rows, 110 distinct IDs, identical booked_at per pair), and the duplicates flowed unchanged through stg_shipments and fct_revenue into mart_revenue. The ingest_shipments log shows an 'ack failed: connection reset by peer, retrying load() 2/3' warning before the single successful finish with rows_written=220. The duplicate mechanism is not confirmed: a source-side resend (S1) passed the same predictions and was not separated.",
+ "model": "claude-haiku-5-5",
+ "calls": 24,
+ "input_tokens": 621855,
+ "output_tokens": 17658,
+ "seconds": 134.5,
+ "tool_calls": 58,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

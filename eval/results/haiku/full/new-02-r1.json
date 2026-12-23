@@ -1,0 +1,21 @@
+{
+ "incident": "new-02",
+ "fault": "moved_landing_path",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "load_scans.py read path changed from gs://parcel-landing/scans/{feed}/ to gs://parcel-landing/scans/{feed[:2]}/ in commit 72abb83 (Fatima Sheikh, 2026-12-16 11:31:00).",
+ "summary": "Since the 2026-12-16 12:00 window, the ingest_scans_* tasks have been looking for scan files in two-letter landing folders, which commit 72abb83 introduced. The files are reported as 'not found' and treated as empty, so raw_scans, stg_scans, fct_shipment_events and mart_hub_sla receive no scan rows. Airflow reports success because the missing file is treated as empty rather than as an error.",
+ "model": "claude-haiku-5-5",
+ "calls": 19,
+ "input_tokens": 399043,
+ "output_tokens": 30692,
+ "seconds": 176.4,
+ "tool_calls": 47,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

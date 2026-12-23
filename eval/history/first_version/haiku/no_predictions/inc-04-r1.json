@@ -1,0 +1,21 @@
+{
+ "incident": "inc-04",
+ "fault": "grams_not_kg",
+ "split": "held_out",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "DEL bookings from shipments-db carry weight_kg values far above the normal range, starting with booking 7429514 at 4540.0 kg. The values fit a unit or encoding change in the source extract, but no change record confirms it.",
+ "summary": "Since 08:03 on 2026-12-09, DEL shipment weights from shipments-db have been in the thousands of kg, roughly a thousand times their normal range. These weights flow through fct_revenue (weight times rate) into mart_revenue, so DEL revenue_inr in run_20261209_1600 is 22934422.9 and the run total is 23010652.2, against about 100830 the day before. The pattern points to a change in what shipments-db sends for DEL bookings, but no change record in the available data confirms why.",
+ "model": "claude-haiku-5-5",
+ "calls": 21,
+ "input_tokens": 524533,
+ "output_tokens": 37473,
+ "seconds": 195.9,
+ "tool_calls": 65,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

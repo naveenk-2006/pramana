@@ -1,0 +1,21 @@
+{
+ "incident": "new-01",
+ "fault": "small_worker",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Worker exits with code 137 (OOM kill at the 2Gi container memory limit) on every attempt. Commit b8d17cd changed fct_revenue's worker from e2-standard-4 to e2-small, which cuts available memory and is the most likely cause. mart_revenue is skipped as upstream_failed, so no rows are written.",
+ "summary": "fct_revenue has failed all three attempts in every scheduled run since 2026-12-15 20:09, each killed with exit 137 (OOM at 2Gi), and mart_revenue is skipped as upstream_failed each time. This matches the signal, which shows no mart_revenue rows for run_20261216_2000 and earlier runs. The timing lines up with commit b8d17cd, which downgraded fct_revenue's worker to e2-small. The commit is the most likely cause, but the logs do not show memory usage directly, so reverting the worker size is a hypothesis to verify rather than a confirmed fix.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36273,
+ "output_tokens": 476,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "new-08",
+ "fault": "silent_auth_failure",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "undetermined",
+ "verdict": "undetermined",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "ingest_rates and ingest_customs (sa-partner, partner-api) began failing quickly on every attempt starting with run_20261210_1200. The underlying reason is not visible in the evidence. The earlier timeout change for ingest_rates (commit d35b985) is unlikely, because the failures end far below it and customs was not changed.",
+ "summary": "ingest_rates and ingest_customs, both run as sa-partner, have failed on every attempt since run_20261210_1200. With no raw rates, fct_revenue and mart_revenue are upstream_failed, so mart_revenue has no rows for run_20261210_2000, nor for the 12:00 and 16:00 runs. The reason for the failures is not in the available data: the logs table is empty and no error text is recorded. The 240s timeout commit does not fit the failure pattern.",
+ "model": "claude-sonnet-5-5",
+ "calls": 8,
+ "input_tokens": 103705,
+ "output_tokens": 11539,
+ "seconds": 91.3,
+ "tool_calls": 24,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

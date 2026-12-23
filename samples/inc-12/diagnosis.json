@@ -1,0 +1,356 @@
+{
+  "incident": "inc-12",
+  "signal": {
+    "signal_id": "SIG-9986",
+    "raised_at": "2026-12-13 16:48:00",
+    "source": "data-monitor",
+    "component": "mart_hub_sla",
+    "message": "scan_events is 64 in run_20261213_1600, same slot yesterday was 188. Drop is above the 40% limit."
+  },
+  "answer": {
+    "harm": "no",
+    "verdict": "false_alarm",
+    "suspect": "S0",
+    "domain": "monitoring",
+    "severity": "low",
+    "severity_reason": "No data is missing, wrong or late. The alert compares a Sunday slot with a Saturday slot, so it fires on normal weekend volume.",
+    "summary": "scan_events of 64 in run_20261213_1600 is normal Sunday volume. The same slot on the two previous Sundays was 66, and the whole of 2026-12-13 is about 1.06 times the same runs on 2026-12-06. The alert compared Sunday against Saturday (188), so the 40% drop it reported is a weekday effect and not a fault.",
+    "root_cause": {
+      "component": "mart_hub_sla",
+      "what": "The alert compares scan_events with the same slot on the previous day (Saturday 188) and not with the same weekday. Sunday volume is naturally about 64 to 66 per 1600 run, so the 40% limit fires on normal behaviour.",
+      "when": "2026-12-13 16:48:00",
+      "origin": "external_event",
+      "evidence": [
+        "E01"
+      ],
+      "quote": "same slot yesterday was 188"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-13 16:48:00",
+        "component": "mart_hub_sla",
+        "event": "Monitor raised SIG-9986 by comparing Sunday run_20261213_1600 (64) with Saturday's slot (188), not with earlier Sundays",
+        "evidence": [
+          "E01"
+        ],
+        "quote": "same slot yesterday was 188"
+      }
+    ],
+    "claims": [
+      {
+        "text": "The 1600 run on the previous Sunday, 2026-12-06, had a scan_events total of 66, in line with the 64 now.",
+        "evidence": [
+          "E13"
+        ],
+        "quote": "actual value = 66"
+      },
+      {
+        "text": "The 1600 run on Sunday 2026-11-29 also had a scan_events total of 66.",
+        "evidence": [
+          "E14"
+        ],
+        "quote": "actual value = 66"
+      },
+      {
+        "text": "The 0800, 1200 and 1600 runs on 2026-12-13 total 1.06 times the same runs on Sunday 2026-12-06, so the whole day is normal for a Sunday.",
+        "evidence": [
+          "E15"
+        ],
+        "quote": "actual value = 1.06"
+      },
+      {
+        "text": "All ingest jobs for the low runs finished with state success, with zero non-success tasks per run, so no job failed or retried.",
+        "evidence": [
+          "E11"
+        ],
+        "quote": "run_20261213_1600 | 64 | 39 | 00:01:10 | 0"
+      },
+      {
+        "text": "Mart, staging and raw counts for run_20261213_1600 all agree at 64, so no rows were lost between layers.",
+        "evidence": [
+          "E09"
+        ],
+        "quote": "run_20261213_1600 | 64 | 64 | 64"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S1",
+        "why": "It predicted earlier Sundays at 150 or more. Both earlier Sundays gave 66 and the daily ratio was 1.06, so there is no source-side drop."
+      },
+      {
+        "suspect": "S2",
+        "why": "The timeout change (600 to 540) was committed at 07:00 on 2026-12-13, but the low volume already shows in the 0400 run, and scan job durations stayed near 1 minute, far below either timeout. Earlier Sundays also show the same low volume."
+      }
+    ],
+    "impact": "No data impact. The mart_hub_sla Sunday figures (64 in run_20261213_1600) are consistent with earlier Sundays, and only the alert is misleading.",
+    "missing_evidence": [
+      "The monitor's rule definition, to confirm it uses a same-slot-yesterday baseline instead of a same-weekday baseline",
+      "A Saturday against Saturday comparison does not fire, which would confirm that weekend seasonality drives the alert"
+    ],
+    "notes": "The low 0400 run (34 against 103 the day before) is the usual overnight dip, and the 12-06 hourly raw counts look similar. The origin field is set to external_event because the cause is normal weekend volume and nothing changed in code or config. The freshness.yaml file only holds max_age_minutes and has no scan_events volume rule, so the volume alert rule itself is outside the repo."
+  },
+  "confidence": "HIGH",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "5 claims and 1 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "3 passed, 0 failed for S0"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": true,
+      "detail": "0 failed, 0 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S1; still open: S2"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 3,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "Source volume drop: upstream feeds sent far fewer scans and shipments from the 0400 run on 2026-12-13",
+      "component": "raw_scans",
+      "mechanism": "Sources (landing bucket and shipments-db) delivered fewer rows from run_20261213_0400 onward, so raw, staging and mart counts all fall while jobs still report success.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 3
+    },
+    {
+      "id": "S2",
+      "title": "Timeout cut from 600 to 540 in commit 7c9e530 truncates scan ingestion",
+      "component": "ingest_scans",
+      "mechanism": "A lower ingest_scans timeout_seconds ends the load early and writes fewer rows.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S0",
+      "statement": "The 1600 run on the previous Sunday (2026-12-06) also had a low scan_events total, in the same range as 64, so the drop is normal Sunday volume and not a fault.",
+      "sql": "SELECT SUM(scan_events) FROM mart_hub_sla WHERE run_id = 'run_20261206_1600'",
+      "setup": [],
+      "expect": {
+        "op": "between",
+        "value": [
+          40,
+          100
+        ]
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": ">=",
+        "value": 150
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "854450f5b7447c770a822d480ad610afbdafa5614ac2b56dabc7ad298bab08f7",
+      "value": "66",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E13"
+    },
+    {
+      "id": "P02",
+      "suspect": "S0",
+      "statement": "The 1600 run on 2026-11-29 (also a Sunday) also had a low scan_events total, in the same range as 64.",
+      "sql": "SELECT SUM(scan_events) FROM mart_hub_sla WHERE run_id = 'run_20261129_1600'",
+      "setup": [],
+      "expect": {
+        "op": "between",
+        "value": [
+          40,
+          100
+        ]
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": ">=",
+        "value": 150
+      },
+      "prev_hash": "854450f5b7447c770a822d480ad610afbdafa5614ac2b56dabc7ad298bab08f7",
+      "peeked": false,
+      "seal": "3075cf97afbe20ded70a5a100f8698526b1f25d44c3409a96dceeb2ba0cf76f6",
+      "value": "66",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E14"
+    },
+    {
+      "id": "P03",
+      "suspect": "S0",
+      "statement": "Across the 0800, 1200 and 1600 runs, scan_events on Sunday 2026-12-13 is within 25% of the same runs on Sunday 2026-12-06, so the whole day is normal for a Sunday.",
+      "sql": "SELECT ROUND(CAST((SELECT SUM(scan_events) FROM mart_hub_sla WHERE run_id IN ('run_20261213_0800','run_20261213_1200','run_20261213_1600')) AS DOUBLE) / (SELECT SUM(scan_events) FROM mart_hub_sla WHERE run_id IN ('run_20261206_0800','run_20261206_1200','run_20261206_1600')), 2)",
+      "setup": [],
+      "expect": {
+        "op": "between",
+        "value": [
+          0.75,
+          1.25
+        ]
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": "<",
+        "value": 0.5
+      },
+      "prev_hash": "3075cf97afbe20ded70a5a100f8698526b1f25d44c3409a96dceeb2ba0cf76f6",
+      "peeked": false,
+      "seal": "dfebaebf49923db818d7c4ac7568e1434e5b4ae74cd437197ddd18d3e5fb5417",
+      "value": "1.06",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E15"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-9986\",\n \"raised_at\": \"2026-12-13 16:48:00\",\n \"source\": \"data-monitor\",\n \"component\": \"mart_hub_sla\",\n \"message\": \"scan_events is 64 in run_20261213_1600, same slot yesterday was 188. Drop is above the 40% limit.\"\n}",
+      "sha256": "ea3b150df88171ef24c301c233651a735b5156130b96bc1e110ad8b2e5b9238b"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9859 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15623 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (4 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3081 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (15945 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9859 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15623 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9859 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "a2683a9eb9b93faadfc03fad7794d2e837f3bb66f229e09857c9dcdb50dcfbaa"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT run_id, SUM(scan_events) AS scan_events, SUM(shipments_tracked) AS tracked, COUNT(*) AS hubs FROM mart_hub_sla GROUP BY run_id ORDER BY run_id DESC LIMIT 30",
+      "text": "run_id | scan_events | tracked | hubs\nrun_20261213_1600 | 64 | 64 | 5\nrun_20261213_1200 | 69 | 69 | 5\nrun_20261213_0800 | 69 | 69 | 5\nrun_20261213_0400 | 34 | 34 | 5\nrun_20261213_0000 | 207 | 194 | 5\nrun_20261212_2000 | 201 | 192 | 5\nrun_20261212_1600 | 188 | 179 | 5\nrun_20261212_1200 | 199 | 184 | 5\nrun_20261212_0800 | 191 | 180 | 5\nrun_20261212_0400 | 103 | 102 | 5\nrun_20261212_0000 | 207 | 194 | 5\nrun_20261211_2000 | 203 | 192 | 5\nrun_20261211_1600 | 205 | 191 | 5\nrun_20261211_1200 | 203 | 188 | 5\nrun_20261211_0800 | 209 | 198 | 5\nrun_20261211_0400 | 111 | 107 | 5\nrun_20261211_0000 | 211 | 201 | 5\nrun_20261210_2000 | 208 | 197 | 5\nrun_20261210_1600 | 193 | 183 | 5\nrun_20261210_1200 | 187 | 172 | 5\nrun_20261210_0800 | 208 | 196 | 5\nrun_20261210_0400 | 104 | 104 | 5\nrun_20261210_0000 | 199 | 191 | 5\nrun_20261209_2000 | 195 | 193 | 5\nrun_20261209_1600 | 203 | 191 | 5\nrun_20261209_1200 | 201 | 192 | 5\nrun_20261209_0800 | 183 | 173 | 5\nrun_20261209_0400 | 106 | 104 | 5\nrun_20261209_0000 | 183 | 176 | 5\nrun_20261208_2000 | 200 | 187 | 5",
+      "sha256": "8092c8222a0ce811d86817a48ac9c45fa3d9ad1c1b6a74001a6834491c0b686c"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT repo, hash, ts, author, subject, files FROM git_commits ORDER BY ts",
+      "text": "repo | hash | ts | author | subject | files\nrepo | 2743a7a | 2026-11-07 16:00:00 | Asha Pillai | initial platform import | README.md, config/jobs.yaml, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, sql/raw_shipments_index.sql, sql/stg_scans.sql, sql/stg_shipments.sql\nrepo | 4997dcf | 2026-12-04 14:00:00 | Asha Pillai | readme: add owner | README.md\nrepo | 40859e3 | 2026-12-08 11:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml\nrepo | 7c9e530 | 2026-12-13 07:00:00 | Rahul Menon | scans: lower timeout | config/jobs.yaml",
+      "sha256": "faf0d54da1433f66abfd176803b4197a1e39cc6f98b9bf13b657d22f82d26526"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT feed, COUNT(*) AS n, MIN(scanned_at) AS mn, MAX(scanned_at) AS mx FROM raw_scans GROUP BY feed",
+      "text": "feed | n | mn | mx\ndel | 3170 | 2026-11-27 16:14:00 | 2026-12-13 15:17:00\nhyd | 3249 | 2026-11-27 16:02:00 | 2026-12-13 15:53:00\nbom | 3185 | 2026-11-27 16:03:00 | 2026-12-13 15:15:00\nmaa | 3178 | 2026-11-27 16:02:00 | 2026-12-13 15:59:00\nblr | 3163 | 2026-11-27 16:02:00 | 2026-12-13 15:46:00",
+      "sha256": "803b025ff429489b82b17f09939e2aff6e91900a64943cf53596f472bdfc377a"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT severity, component, COUNT(*) AS n, MIN(ts) AS first_ts, MAX(ts) AS last_ts FROM logs WHERE severity IN ('WARN','WARNING','ERROR','CRITICAL') GROUP BY severity, component ORDER BY n DESC LIMIT 20",
+      "text": "severity | component | n | first_ts | last_ts\nWARNING | scheduler | 6 | 2026-12-05 03:21:00 | 2026-12-09 18:17:00",
+      "sha256": "06c00b265dbc594bdf707cabee7297404a313f161b139c12e1135e4f7f8bf074"
+    },
+    {
+      "id": "E07",
+      "tool": "git_show",
+      "request": "hash=7c9e530",
+      "text": "commit 7c9e530  2026-12-13 07:00:00  Rahul Menon\nscans: lower timeout\n\ndiff --git a/config/jobs.yaml b/config/jobs.yaml\nindex 38daf1a..535cef2 100644\n--- a/config/jobs.yaml\n+++ b/config/jobs.yaml\n@@ -2,7 +2,7 @@ ingest_scans:\n   service_account: sa-ingest\n   source: gs://parcel-landing/scans\n   region: asia-south1\n-  timeout_seconds: 600\n+  timeout_seconds: 540\n ingest_shipments:\n   service_account: sa-ingest\n   source: shipments-db\n",
+      "sha256": "71b0e721ee94260526ccf7c229f841bea44c0b737b5afc07595658d7c4350f8a"
+    },
+    {
+      "id": "E08",
+      "tool": "git_show",
+      "request": "hash=40859e3",
+      "text": "commit 40859e3  2026-12-08 11:00:00  Rahul Menon\nexport: send rows in batches\n\ndiff --git a/config/jobs.yaml b/config/jobs.yaml\nindex 8bb12e7..38daf1a 100644\n--- a/config/jobs.yaml\n+++ b/config/jobs.yaml\n@@ -30,4 +30,5 @@ fct_revenue:\n export_tracking_portal:\n   service_account: sa-export\n   target: tracking-portal\n+  batch_rows: 2000\n   timeout_seconds: 300\n",
+      "sha256": "b23b886fe17c0d9415019dd2c3ad8b94bb31655acd0e28fabf89af90c84f4bba"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT r.run_id, r.raw_n, s.stg_n, f.fct_n FROM (SELECT run_id, COUNT(*) raw_n FROM raw_scans GROUP BY run_id) r LEFT JOIN (SELECT run_id, COUNT(*) stg_n FROM stg_scans GROUP BY run_id) s USING(run_id) LEFT JOIN (SELECT run_id, COUNT(*) fct_n FROM fct_shipment_events GROUP BY run_id) f USING(run_id) ORDER BY r.run_id DESC LIMIT 14",
+      "text": "run_id | raw_n | stg_n | fct_n\nrun_20261213_1600 | 64 | 64 | 64\nrun_20261213_1200 | 71 | 69 | 69\nrun_20261213_0800 | 72 | 69 | 69\nrun_20261213_0400 | 37 | 34 | 34\nrun_20261213_0000 | 213 | 207 | 207\nrun_20261212_2000 | 205 | 201 | 201\nrun_20261212_1600 | 196 | 188 | 188\nrun_20261212_1200 | 206 | 199 | 199\nrun_20261212_0800 | 192 | 191 | 191\nrun_20261212_0400 | 106 | 103 | 103\nrun_20261212_0000 | 212 | 207 | 207\nrun_20261211_2000 | 205 | 203 | 203\nrun_20261211_1600 | 207 | 205 | 205\nrun_20261211_1200 | 209 | 203 | 203",
+      "sha256": "36d451ac94163dbc31dd77dc36dcf73eba19a350d4a6b8de54cdba878001a0d2"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, service_account, started_at, ended_at, state, rows_written, attempt FROM job_runs WHERE started_at >= '2026-12-12 20:00:00' ORDER BY started_at LIMIT 40",
+      "text": "run_id | task | service_account | started_at | ended_at | state | rows_written | attempt\nrun_20261212_2000 | ingest_shipments | sa-ingest | 2026-12-12 20:00:20 | 2026-12-12 20:00:57 | success | 130 | 1\nrun_20261212_2000 | ingest_scans_blr | sa-ingest | 2026-12-12 20:00:35 | 2026-12-12 20:01:20 | success | 46 | 1\nrun_20261212_2000 | ingest_scans_del | sa-ingest | 2026-12-12 20:00:50 | 2026-12-12 20:01:46 | success | 34 | 1\nrun_20261212_2000 | ingest_scans_bom | sa-ingest | 2026-12-12 20:01:05 | 2026-12-12 20:01:56 | success | 41 | 1\nrun_20261212_2000 | ingest_scans_maa | sa-ingest | 2026-12-12 20:01:20 | 2026-12-12 20:02:14 | success | 45 | 1\nrun_20261212_2000 | ingest_scans_hyd | sa-ingest | 2026-12-12 20:01:35 | 2026-12-12 20:02:35 | success | 39 | 1\nrun_20261212_2000 | ingest_rates | sa-partner | 2026-12-12 20:01:50 | 2026-12-12 20:02:29 | success | 15 | 1\nrun_20261212_2000 | ingest_customs | sa-partner | 2026-12-12 20:02:05 | 2026-12-12 20:02:39 | success | 12 | 1\nrun_20261212_2000 | stg_scans | sa-transform | 2026-12-12 20:05:20 | 2026-12-12 20:06:04 | success | 201 | 1\nrun_20261212_2000 | stg_shipments | sa-transform | 2026-12-12 20:06:09 | 2026-12-12 20:06:46 | success | 130 | 1\nrun_20261212_2000 | fct_shipment_events | sa-transform | 2026-12-12 20:06:51 | 2026-12-12 20:09:35 | success | 201 | 1\nrun_20261212_2000 | fct_revenue | sa-transform | 2026-12-12 20:09:40 | 2026-12-12 20:10:07 | success | 130 | 1\nrun_20261212_2000 | mart_hub_sla | sa-transform | 2026-12-12 20:10:12 | 2026-12-12 20:10:40 | success | 5 | 1\nrun_20261212_2000 | mart_revenue | sa-transform | 2026-12-12 20:10:45 | 2026-12-12 20:11:00 | success | 5 | 1\nrun_20261212_2000 | export_tracking_portal | sa-export | 2026-12-12 20:11:05 | 2026-12-12 20:11:45 | success | 5 | 1\nrun_20261213_0000 | ingest_shipments | sa-ingest | 2026-12-13 00:00:20 | 2026-12-13 00:01:19 | success | 133 | 1\nrun_20261213_0000 | ingest_scans_blr | sa-ingest | 2026-12-13 00:00:35 | 2026-12-13 00:01:25 | success | 41 | 1\nrun_20261213_0000 | ingest_scans_del | sa-ingest | 2026-12-13 00:00:50 | 2026-12-13 00:01:26 | success | 46 | 1\nrun_20261213_0000 | ingest_scans_bom | sa-ingest | 2026-12-13 00:01:05 | 2026-12-13 00:01:38 | success | 46 | 1\nrun_20261213_0000 | ingest_scans_maa | sa-ingest | 2026-12-13 00:01:20 | 2026-12-13 00:01:55 | success | 37 | 1\nrun_20261213_0000 | ingest_scans_hyd | sa-ingest | 2026-12-13 00:01:35 | 2026-12-13 00:02:03 | success | 43 | 1\nrun_20261213_0000 | ingest_rates | sa-partner | 2026-12-13 00:01:50 | 2026-12-13 00:02:15 | success | 15 | 1\nrun_20261213_0000 | ingest_customs | sa-partner | 2026-12-13 00:02:05 | 2026-12-13 00:03:08 | success | 12 | 1\nrun_20261213_0000 | stg_scans | sa-transform | 2026-12-13 00:05:20 | 2026-12-13 00:05:53 | success | 207 | 1\nrun_20261213_0000 | stg_shipments | sa-transform | 2026-12-13 00:05:58 | 2026-12-13 00:06:12 | success | 133 | 1\nrun_20261213_0000 | fct_shipment_events | sa-transform | 2026-12-13 00:06:17 | 2026-12-13 00:09:26 | success | 207 | 1\nrun_20261213_0000 | fct_revenue | sa-transform | 2026-12-13 00:09:31 | 2026-12-13 00:10:03 | success | 133 | 1\nrun_20261213_0000 | mart_hub_sla | sa-transform | 2026-12-13 00:10:08 | 2026-12-13 00:10:43 | success | 5 | 1\nrun_20261213_0000 | mart_revenue | sa-transform | 2026-12-13 00:10:48 | 2026-12-13 00:11:25 | success | 5 | 1\nrun_20261213_0000 | export_tracking_portal | sa-export | 2026-12-13 00:11:30 | 2026-12-13 00:12:10 | success | 5 | 1\nrun_20261213_0400 | ingest_shipments | sa-ingest | 2026-12-13 04:00:20 | 2026-12-13 04:01:30 | success | 23 | 1\nrun_20261213_0400 | ingest_scans_blr | sa-ingest | 2026-12-13 04:00:35 | 2026-12-13 04:01:42 | success | 8 | 1\nrun_20261213_0400 | ingest_scans_del | sa-ingest | 2026-12-13 04:00:50 | 2026-12-13 04:01:52 | success | 7 | 1\nrun_20261213_0400 | ingest_scans_bom | sa-ingest | 2026-12-13 04:01:05 | 2026-12-13 04:02:06 | success | 8 | 1\nrun_20261213_0400 | ingest_scans_maa | sa-ingest | 2026-12-13 04:01:20 | 2026-12-13 04:01:51 | success | 7 | 1\nrun_20261213_0400 | ingest_scans_hyd | sa-ingest | 2026-12-13 04:01:35 | 2026-12-13 04:02:10 | success | 7 | 1\nrun_20261213_0400 | ingest_rates | sa-partner | 2026-12-13 04:01:50 | 2026-12-13 04:02:19 | success | 15 | 1\nrun_20261213_0400 | ingest_customs | sa-partner | 2026-12-13 04:02:05 | 2026-12-13 04:02:34 | success | 12 | 1\nrun_20261213_0400 | stg_scans | sa-transform | 2026-12-13 04:05:20 | 2026-12-13 04:05:39 | success | 34 | 1\nrun_20261213_0400 | stg_shipments | sa-transform | 2\n... cut, ask for a smaller part",
+      "sha256": "681148a0fe6e63c4192c6c0ee060bd6c3b7e49e87cf750dd5d91607faaf3a13f"
+    },
+    {
+      "id": "E11",
+      "tool": "sql",
+      "request": "query=SELECT run_id, SUM(CASE WHEN task LIKE 'ingest_scans%' THEN rows_written END) AS scans_in, SUM(CASE WHEN task='ingest_shipments' THEN rows_written END) AS ship_in, MAX(CASE WHEN task LIKE 'ingest_scans%' THEN CAST(ended_at - started_at AS VARCHAR) END) AS max_scan_dur, COUNT(*) FILTER (WHERE state <> 'success') AS not_ok FROM job_runs WHERE run_id >= 'run_20261212_0000' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | scans_in | ship_in | max_scan_dur | not_ok\nrun_20261212_0000 | 212 | 114 | 00:00:48 | 0\nrun_20261212_0400 | 106 | 73 | 00:01:06 | 0\nrun_20261212_0800 | 192 | 133 | 00:01:04 | 0\nrun_20261212_1200 | 206 | 131 | 00:01:10 | 0\nrun_20261212_1600 | 196 | 119 | 00:01:09 | 0\nrun_20261212_2000 | 205 | 130 | 00:01:00 | 0\nrun_20261213_0000 | 213 | 133 | 00:00:50 | 0\nrun_20261213_0400 | 37 | 23 | 00:01:07 | 0\nrun_20261213_0800 | 72 | 45 | 00:01:05 | 0\nrun_20261213_1200 | 71 | 45 | 00:01:04 | 0\nrun_20261213_1600 | 64 | 39 | 00:01:10 | 0",
+      "sha256": "9986f5b2cabacb9034e879a23a0bb0b9dc3aaa6f4b46eec8a863c66a8c1be0d2"
+    },
+    {
+      "id": "E12",
+      "tool": "sql",
+      "request": "query=SELECT CAST(scanned_at AS DATE) AS d, EXTRACT(hour FROM scanned_at) AS h, COUNT(*) AS n FROM raw_scans WHERE CAST(scanned_at AS DATE) IN ('2026-12-13','2026-12-06','2026-11-29') GROUP BY 1,2 ORDER BY 1,2",
+      "text": "d | h | n\n2026-11-29 | 0 | 9\n2026-11-29 | 1 | 7\n2026-11-29 | 2 | 7\n2026-11-29 | 3 | 13\n2026-11-29 | 4 | 20\n2026-11-29 | 5 | 13\n2026-11-29 | 6 | 25\n2026-11-29 | 7 | 12\n2026-11-29 | 8 | 21\n2026-11-29 | 9 | 17\n2026-11-29 | 10 | 12\n2026-11-29 | 11 | 21\n2026-11-29 | 12 | 21\n2026-11-29 | 13 | 19\n2026-11-29 | 14 | 15\n2026-11-29 | 15 | 11\n2026-11-29 | 16 | 18\n2026-11-29 | 17 | 15\n2026-11-29 | 18 | 27\n2026-11-29 | 19 | 10\n2026-11-29 | 20 | 17\n2026-11-29 | 21 | 14\n2026-11-29 | 22 | 24\n2026-11-29 | 23 | 15\n2026-12-06 | 0 | 11\n2026-12-06 | 1 | 6\n2026-12-06 | 2 | 10\n2026-12-06 | 3 | 8\n2026-12-06 | 4 | 15\n2026-12-06 | 5 | 17\n2026-12-06 | 6 | 13\n2026-12-06 | 7 | 16\n2026-12-06 | 8 | 16\n2026-12-06 | 9 | 15\n2026-12-06 | 10 | 18\n2026-12-06 | 11 | 14\n2026-12-06 | 12 | 16\n2026-12-06 | 13 | 19\n2026-12-06 | 14 | 18\n2026-12-06 | 15 | 14\n2026-12-06 | 16 | 21\n2026-12-06 | 17 | 19\n2026-12-06 | 18 | 16\n2026-12-06 | 19 | 15\n2026-12-06 | 20 | 25\n2026-12-06 | 21 | 11\n2026-12-06 | 22 | 16\n2026-12-06 | 23 | 18\n2026-12-13 | 0 | 7\n2026-12-13 | 1 | 7\n2026-12-13 | 2 | 12\n2026-12-13 | 3 | 11\n2026-12-13 | 4 | 15\n2026-12-13 | 5 | 25\n2026-12-13 | 6 | 20\n2026-12-13 | 7 | 12\n2026-12-13 | 8 | 10\n2026-12-13 | 9 | 21\n2026-12-13 | 10 | 19\n2026-12-13 | 11 | 21\n... more rows, use a filter or aggregate",
+      "sha256": "89418ade5b603d9fa89cc03d1993ac83b13eadf51845288a2411b10c180c30f1"
+    },
+    {
+      "id": "E13",
+      "tool": "prediction",
+      "request": "P01 for S0: The 1600 run on the previous Sunday (2026-12-06) also had a low scan_events total, in the same range as 64, so the drop is normal Sunday volume and not a fault.\nsetup: -\nsql: SELECT SUM(scan_events) FROM mart_hub_sla WHERE run_id = 'run_20261206_1600'\nexpected {'op': 'between', 'value': [40, 100]}",
+      "text": "actual value = 66 -> passed",
+      "sha256": "e8907731c480cea0474f64fa4664364924f4843521ccbfb04bcb0f9e6900d582"
+    },
+    {
+      "id": "E14",
+      "tool": "prediction",
+      "request": "P02 for S0: The 1600 run on 2026-11-29 (also a Sunday) also had a low scan_events total, in the same range as 64.\nsetup: -\nsql: SELECT SUM(scan_events) FROM mart_hub_sla WHERE run_id = 'run_20261129_1600'\nexpected {'op': 'between', 'value': [40, 100]}",
+      "text": "actual value = 66 -> passed",
+      "sha256": "e8907731c480cea0474f64fa4664364924f4843521ccbfb04bcb0f9e6900d582"
+    },
+    {
+      "id": "E15",
+      "tool": "prediction",
+      "request": "P03 for S0: Across the 0800, 1200 and 1600 runs, scan_events on Sunday 2026-12-13 is within 25% of the same runs on Sunday 2026-12-06, so the whole day is normal for a Sunday.\nsetup: -\nsql: SELECT ROUND(CAST((SELECT SUM(scan_events) FROM mart_hub_sla WHERE run_id IN ('run_20261213_0800','run_20261213_1200','run_20261213_1600')) AS DOUBLE) / (SELECT SUM(scan_events) FROM mart_hub_sla WHERE run_id IN ('run_20261206_0800','run_20261206_1200','run_20261206_1600')), 2)\nexpected {'op': 'between', 'value': [0.75, 1.25]}",
+      "text": "actual value = 1.06 -> passed",
+      "sha256": "7d480eac23f04545503626225ecd59cb19960de715232c86e6b39d3cccd63260"
+    },
+    {
+      "id": "E16",
+      "tool": "read_file",
+      "request": "path=repo/monitoring/freshness.yaml, start=1, end=60",
+      "text": "repo/monitoring/freshness.yaml (lines 1-6 of 6)\n1: mart_hub_sla:\n2:   max_age_minutes: 300\n3:   timezone: UTC\n4: mart_revenue:\n5:   max_age_minutes: 300\n6:   timezone: UTC",
+      "sha256": "67904859311f8e03341099e5491008c3d6059c8e209d0f22baccd008c9fa335e"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 72.8,
+    "tool_calls": 17,
+    "calls": 6,
+    "input_tokens": 64569,
+    "output_tokens": 6947
+  }
+}

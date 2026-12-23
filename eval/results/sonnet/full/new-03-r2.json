@@ -1,0 +1,21 @@
+{
+ "incident": "new-03",
+ "fault": "quiet_sunday_busy",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 2,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The alert compared Sunday's 20:00 slot (38 billed_shipments) with the same slot on Saturday (135) instead of earlier Sundays. Sunday volume is normally about a third of Saturday's, so this is normal weekly seasonality and not a data fault.",
+ "summary": "billed_shipments of 38 in run_20261213_2000 is the normal Sunday level. Earlier Sundays show the same low pattern at the 20:00 slot, and the whole of Sunday 12-13 is within about 1% of the average of the two earlier Sundays. Row counts match across raw, staging and fct for every run, and all jobs succeeded. The alert compared against Saturday's 135, so it fired on normal weekly seasonality.",
+ "model": "claude-sonnet-5-5",
+ "calls": 7,
+ "input_tokens": 75483,
+ "output_tokens": 7738,
+ "seconds": 69.5,
+ "tool_calls": 18,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

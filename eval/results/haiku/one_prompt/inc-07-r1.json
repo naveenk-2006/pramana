@@ -1,0 +1,21 @@
+{
+ "incident": "inc-07",
+ "fault": "short_timeout",
+ "split": "dev",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 8f2cafd by Fatima Sheikh reduced fct_shipment_events timeout_seconds from 900 to 90. Every attempt now exceeds the 90s deadline and is terminated, so the task fails on all three retries. The job normally completes in about 2.5 to 3 minutes (for example 00:06:03 to 00:08:56, 04:06:49 to 04:09:11, 08:06:19 to 08:07:49 before the kill), so the 90s limit is shorter than the normal runtime.",
+ "summary": "mart_hub_sla was skipped in runs 0800 and 1200 because its upstream task fct_shipment_events failed all three attempts, each terminated at the 90s deadline. The timeout was cut from 900s to 90s in commit 8f2cafd at 06:25 today, and the failures start with the first run after that commit. The 0400 run succeeded before the change and the job's normal runtime is roughly 150s, so the timeout change is the most likely cause; the logs do not directly confirm it, but the timing and durations strongly support it.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36326,
+ "output_tokens": 543,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

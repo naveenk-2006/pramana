@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-8832",
+  "raised_at": "2026-12-08 16:09:00",
+  "source": "log-alert",
+  "component": "ingest_customs",
+  "message": "ERROR log seen in ingest_customs during run_20261208_1600."
+}

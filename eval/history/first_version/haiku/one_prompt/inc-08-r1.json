@@ -1,0 +1,21 @@
+{
+ "incident": "inc-08",
+ "fault": "null_status_filter",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "The run_20261211_1200 scan volume is low because the scan-side pipeline is dropping rows, not because the dedicated scan feeds are smaller. Strong candidate: commit 0d394e6 changed stg_scans from `(status IS NULL OR status <> 'TEST')` to `status <> 'TEST'`. In SQL, `NULL <> 'TEST'` evaluates to NULL, so rows with null status (which the original comment says old handheld scanners send) are silently filtered out. Raw scans show several null-status rows in this run (e.g., 3144261187, 5606841914, 9113152660), and these are absent from stg_scans, which is consistent with the drop. The change is consistent with stg_scans going from 152 rows at 08:00 to 149 at 12:00 and fct_shipment_events matching, but the 12:00 run only dropped from the prior-day comparison by about 32 scan_events in mart_hub_sla and the 12:00 slot shows only modest stg_scans reduction, so the null-filter alone may not fully explain the 181 to 149 gap.",
+ "summary": "The 149 scan_events figure is consistent with a real data loss, and the most likely cause is the 07:10 commit 0d394e6, which removed the NULL-status handling from the stg_scans filter, so rows with null status from old handheld scanners are dropped. The 07:25 worker upgrade (ac49b66) only affects fct_shipment_events compute and cannot reduce row counts, so it is unlikely to be the cause. Confidence is MEDIUM because the logs do not give a row-level before/after count of null-status scans in the 12:00 run, and the 181-vs-149 gap is not fully reconciled with the stg_scans counts, so a query comparing raw_scans null-status rows against stg_scans for run_20261211_1200 should confirm it.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35975,
+ "output_tokens": 774,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "new-03",
+ "fault": "quiet_sunday_busy",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "false_alarm",
+ "verdict": "undetermined",
+ "right": false,
+ "confidence": "LOW",
+ "root_cause": "Volume fell by about 70% at the source and the drop passes unchanged through every downstream table. Pipeline code, config and infrastructure show no fault. Whether the cause is a real demand drop or a partial source feed cannot be determined from this evidence.",
+ "summary": "The signal's numbers are right: mart_revenue billed_shipments sums to 38 for run_20261213_2000 versus 135 for run_20261212_2000. The drop is not new, though. It began at run_20261213_0400 (21 vs 61) and has persisted since (40 vs 135, 46 vs 124, 38 vs 121). It is already present at ingest, since ingest_shipments wrote 38-46 rows and fct_revenue and mart_revenue match them, and scan volume and mart_hub_sla fell in step. No task failed or retried, and the commits are comment-only. Service metrics are normal, the warnings are routine, and the only audit event is a bucket lifecycle change from 12-07. I could not tell a genuine demand drop from a partial source feed (shipment IDs in the 2000 run are about half-dense). I would check the upstream shipment sources and the business context for 12-13 before calling this an incident.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 35578,
+ "output_tokens": 1952,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

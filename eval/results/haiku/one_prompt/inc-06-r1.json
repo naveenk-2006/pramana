@@ -1,0 +1,21 @@
+{
+ "incident": "inc-06",
+ "fault": "page_size",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit cb1c010 (Fatima Sheikh, 2026-12-11 10:50) reduced ingest_rates page_size from 500 to 50. With 50-row pages, the rates pull needs 84 requests, which exceeds the partner API limit of 60/min. Page 61 of 84 returns HTTP 429 on every attempt, so the task fails after its retries.",
+ "summary": "ingest_rates has failed all 3 attempts in both the 12:00 and 16:00 runs, all with HTTP 429 on page 61 of 84. The cause is the page_size reduction to 50 in commit cb1c010, which pushes the pull past the partner API's 60 requests/min limit. Because ingest_rates failed, fct_revenue and mart_revenue were skipped as upstream_failed, so revenue data is stale for those runs.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36374,
+ "output_tokens": 430,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

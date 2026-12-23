@@ -1,0 +1,21 @@
+{
+ "incident": "inc-10",
+ "fault": "renamed_column",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The source began sending shipment rows with hub = None (the upstream column is now 'origin_hub', which the loader ignores as an unmapped column). Because COLUMNS in load_shipments.py maps only 'hub', raw_shipments gets a NULL hub. fct_revenue joins raw_rates on zone = p.hub, so NULL-hub shipments match no rate rows and drop out. mart_revenue then aggregates an empty set, while every task still reports success.",
+ "summary": "mart_revenue is empty for the 16:00 and 20:00 runs because fct_revenue returned 0 rows: the shipments in raw_shipments for those runs have hub = None, so the join on zone = hub finds no rates. The cause is the upstream source renaming the hub column to 'origin_hub'; the loader silently ignores it, and the run still reports success. The 12:00 run is healthy, which fits a change between 12:00 and 16:00, though the logs don't show the exact start time and the 16:00 fct_revenue row count (0) matches this pattern.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35335,
+ "output_tokens": 474,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

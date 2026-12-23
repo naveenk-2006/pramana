@@ -1,0 +1,431 @@
+{
+  "incident": "new-08",
+  "signal": {
+    "signal_id": "SIG-9658",
+    "raised_at": "2026-12-10 20:48:00",
+    "source": "data-monitor",
+    "component": "mart_revenue",
+    "message": "mart_revenue has no rows for run_20261210_2000. Last good run is run_20261210_0800."
+  },
+  "answer": {
+    "harm": "yes",
+    "verdict": "undetermined",
+    "suspect": "S3",
+    "domain": "auth, permissions or connectivity",
+    "severity": "high",
+    "severity_reason": "Revenue marts have had no new rows for three consecutive 4-hourly runs (12:00, 16:00, 20:00) and the failure is still ongoing, but the other marts and other accounts are healthy.",
+    "summary": "Every sa-partner task (ingest_rates and ingest_customs) has failed on all 3 attempts in each run since run_20261210_1200. Because of this fct_revenue and mart_revenue are skipped as upstream_failed, so mart_revenue has no rows for run_20261210_2000. The failures are specific to the sa-partner account and are not explained by the 240s timeout change or by a partner-api outage, but no log or error text is available to show why the account's calls fail.",
+    "root_cause": {
+      "component": "sa-partner",
+      "what": "All sa-partner partner-api ingests (ingest_rates, ingest_customs) started failing between the 08:01:50 success and the 12:01:50 failure on 2026-12-10, while sa-ingest tasks and the partner-api service metrics stay normal. The exact trigger (access change, expiry or other) is not visible in the available data.",
+      "when": "2026-12-10 12:01:50",
+      "origin": "unknown",
+      "evidence": [
+        "E14"
+      ],
+      "quote": "2026-12-10 12:01:50"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-10 12:01:50",
+        "component": "ingest_rates",
+        "event": "First failed sa-partner ingest; last success was at 08:01:50, and ingest_customs failed from the same run.",
+        "evidence": [
+          "E14"
+        ],
+        "quote": "2026-12-10 12:01:50"
+      },
+      {
+        "ts": "2026-12-10 20:09:39",
+        "component": "mart_revenue",
+        "event": "mart_revenue is skipped as upstream_failed in run_20261210_2000 because its inputs never loaded, so it writes no rows.",
+        "evidence": [
+          "E04"
+        ],
+        "quote": "mart_revenue | upstream_failed"
+      }
+    ],
+    "claims": [
+      {
+        "text": "ingest_rates and ingest_customs under sa-partner both failed for the first time at the 12:00 run, with 9 failed attempts each, after succeeding up to the 08:00 run.",
+        "evidence": [
+          "E14"
+        ],
+        "quote": "2026-12-10 08:02:05"
+      },
+      {
+        "text": "The 240s timeout change cannot be the cause: the failed ingest_rates attempts ran only 32 seconds at minimum, and ingest_customs, whose timeout stayed at 300s, fails in the same runs.",
+        "evidence": [
+          "E11",
+          "E08"
+        ],
+        "quote": "actual value = 32"
+      },
+      {
+        "text": "The partner-api service itself looks healthy: the maximum error_rate from 12:00 onward is 0.0036, in line with earlier days.",
+        "evidence": [
+          "E22"
+        ],
+        "quote": "actual value = 0.0036"
+      },
+      {
+        "text": "No task under any other service account has failed since 08:30; the failure is limited to sa-partner.",
+        "evidence": [
+          "E21"
+        ],
+        "quote": "actual value = 0"
+      },
+      {
+        "text": "fct_revenue and mart_revenue are upstream_failed in the 12:00, 16:00 and 20:00 runs, so the last good revenue run remains the 08:00 one.",
+        "evidence": [
+          "E20"
+        ],
+        "quote": "run_20261210_1200 | mart_revenue | upstream_failed"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S1",
+        "why": "Prediction failed: the shortest failed ingest_rates attempt lasted 32s, far below the 240s timeout, and ingest_customs with an unchanged 300s timeout fails too."
+      },
+      {
+        "suspect": "S2",
+        "why": "Partner-api error_rate and latency stayed normal after 12:00 (max error_rate 0.0036), so a service outage is not supported."
+      }
+    ],
+    "impact": "mart_revenue and fct_revenue have no rows for run_20261210_1200, run_20261210_1600 and run_20261210_2000; the last good run is run_20261210_0800. mart_hub_sla and the scan and shipment ingests under sa-ingest still succeed.",
+    "missing_evidence": [
+      "Task error messages or logs for the failed ingest_rates and ingest_customs attempts (the logs table is empty)",
+      "IAM, credential or access-change history for sa-partner between 08:00 and 12:00 on 2026-12-10",
+      "Partner API access or auth logs for the sa-partner account"
+    ],
+    "notes": "Origin is unknown because no data shows why sa-partner calls fail. Commit d35b985 was reviewed and does not explain the failures. No instructions embedded in tool data were seen."
+  },
+  "confidence": "INSUFFICIENT",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "5 claims and 2 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "2 passed, 0 failed for S3"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": true,
+      "detail": "0 failed, 0 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S1, S2; still open: S0"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": false,
+      "detail": "origin: unknown"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": true,
+      "detail": "every step is linked"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "Rates timeout lowered to 240s breaks partner ingests",
+      "component": "ingest_rates",
+      "mechanism": "Commit d35b985 lowered the rates timeout in config/jobs.yaml to 240s. Partner ingests need longer than that, so they fail, fct_revenue and mart_revenue get upstream_failed and no rows are written for run_20261210_2000.",
+      "passed": 0,
+      "failed": 1,
+      "beaten": 1
+    },
+    {
+      "id": "S2",
+      "title": "sa-partner credential or partner API outage",
+      "component": "partner_api",
+      "mechanism": "The sa-partner account or the partner API is failing, so ingest_rates and ingest_customs fail regardless of the timeout. The downstream revenue tasks are then skipped.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 1
+    },
+    {
+      "id": "S3",
+      "title": "sa-partner access expired or revoked at about 12:00 on 2026-12-10",
+      "component": "sa-partner",
+      "mechanism": "The sa-partner credential or permission stopped working after the 08:00 run. Every partner-api task run under that account fails quickly on attempt 1 to 3, while tasks under other accounts succeed. Without fresh rates, fct_revenue and mart_revenue are skipped as upstream_failed.",
+      "passed": 2,
+      "failed": 0,
+      "beaten": 0
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S1",
+      "statement": "If the 240s timeout caused the failures, every failed ingest_rates attempt would have run at least 240 seconds before dying.",
+      "sql": "SELECT min(date_diff('second', started_at, ended_at)) FROM job_runs WHERE task = 'ingest_rates' AND state = 'failed'",
+      "setup": [],
+      "expect": {
+        "op": ">=",
+        "value": 240
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 240
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "2e2ac1ad36417fd08e5fa7f9728d07c2d8937a31b324aee6a9579df1705046cd",
+      "value": "32",
+      "result": "failed",
+      "rival_result": "passed",
+      "evidence": "E11"
+    },
+    {
+      "id": "P02",
+      "suspect": "S3",
+      "statement": "Failures are specific to the sa-partner account: no task under any other service account has failed since 2026-12-10 08:30, apart from tasks skipped as upstream_failed.",
+      "sql": "SELECT count(*) FROM job_runs WHERE state = 'failed' AND service_account != 'sa-partner' AND started_at >= '2026-12-10 08:30:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "==",
+        "value": 0
+      },
+      "prev_hash": "2e2ac1ad36417fd08e5fa7f9728d07c2d8937a31b324aee6a9579df1705046cd",
+      "peeked": false,
+      "seal": "6cf2393da4c50d18ba39218eecd88d8bf67df26308289053813176297e4e7a25",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "tie",
+      "evidence": "E21"
+    },
+    {
+      "id": "P03",
+      "suspect": "S3",
+      "statement": "The partner-api service metrics show no outage after the first failed run: the maximum error_rate from 2026-12-10 12:00 onward stays below 0.01, in line with earlier days.",
+      "sql": "SELECT max(error_rate) FROM service_metrics WHERE service = 'partner-api' AND ts >= '2026-12-10 12:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "<",
+        "value": 0.01
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">=",
+        "value": 0.01
+      },
+      "prev_hash": "6cf2393da4c50d18ba39218eecd88d8bf67df26308289053813176297e4e7a25",
+      "peeked": false,
+      "seal": "d8b4f2fb763031e109b7442de53a20e617473a4c7523121a55e1ada08983b846",
+      "value": "0.0036",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E22"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-9658\",\n \"raised_at\": \"2026-12-10 20:48:00\",\n \"source\": \"data-monitor\",\n \"component\": \"mart_revenue\",\n \"message\": \"mart_revenue has no rows for run_20261210_2000. Last good run is run_20261210_0800.\"\n}",
+      "sha256": "3bf108266f088db56d240ef57ecd756d8062d1563ca468f1474b60d752aae733"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\nfct_revenue (9591 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15923 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (38 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1452 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (0 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (465 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1116 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1395 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16238 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9944 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15923 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9944 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "d14324f7e3488a06df4791b07ba8afc8a43e31e159fdd1ead8e5a29d939bffa5"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(*) AS n, sum(billed_shipments) AS shp, sum(revenue_inr) AS rev FROM mart_revenue GROUP BY run_id ORDER BY run_id DESC LIMIT 12",
+      "text": "run_id | n | shp | rev\nrun_20261210_0800 | 5 | 124 | 100255.3436\nrun_20261210_0400 | 5 | 68 | 47591.3908\nrun_20261210_0000 | 5 | 113 | 77037.71710000001\nrun_20261209_2000 | 5 | 119 | 88879.1201\nrun_20261209_1600 | 5 | 134 | 105596.02699999999\nrun_20261209_1200 | 5 | 128 | 91939.92040000002\nrun_20261209_0800 | 5 | 116 | 82476.275\nrun_20261209_0400 | 5 | 74 | 60336.055700000004\nrun_20261209_0000 | 5 | 134 | 93619.06150000001\nrun_20261208_2000 | 5 | 124 | 100882.5788\nrun_20261208_1600 | 5 | 119 | 90721.0978\nrun_20261208_1200 | 5 | 118 | 78656.2611",
+      "sha256": "616b87851e3514329a45a4d4c03aebcc1122e3b4393709ec06bf501d84a36afe"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT task, state, service_account, attempt, count(*) AS n, min(started_at) AS first_start, max(ended_at) AS last_end, sum(rows_written) AS rows FROM job_runs WHERE run_id = 'run_20261210_2000' GROUP BY ALL ORDER BY first_start",
+      "text": "task | state | service_account | attempt | n | first_start | last_end | rows\ningest_shipments | success | sa-ingest | 1 | 1 | 2026-12-10 20:00:20 | 2026-12-10 20:00:49 | 112\ningest_scans_blr | success | sa-ingest | 1 | 1 | 2026-12-10 20:00:35 | 2026-12-10 20:01:30 | 43\ningest_scans_del | success | sa-ingest | 1 | 1 | 2026-12-10 20:00:50 | 2026-12-10 20:01:40 | 43\ningest_scans_bom | success | sa-ingest | 1 | 1 | 2026-12-10 20:01:05 | 2026-12-10 20:01:41 | 46\ningest_scans_maa | success | sa-ingest | 1 | 1 | 2026-12-10 20:01:20 | 2026-12-10 20:02:15 | 44\ningest_scans_hyd | success | sa-ingest | 1 | 1 | 2026-12-10 20:01:35 | 2026-12-10 20:02:16 | 42\ningest_rates | failed | sa-partner | 1 | 1 | 2026-12-10 20:01:50 | 2026-12-10 20:02:26 | 0\ningest_customs | failed | sa-partner | 1 | 1 | 2026-12-10 20:02:05 | 2026-12-10 20:02:37 | 0\nstg_scans | success | sa-transform | 1 | 1 | 2026-12-10 20:05:20 | 2026-12-10 20:05:56 | 211\nstg_shipments | success | sa-transform | 1 | 1 | 2026-12-10 20:06:01 | 2026-12-10 20:06:29 | 112\nfct_shipment_events | success | sa-transform | 1 | 1 | 2026-12-10 20:06:34 | 2026-12-10 20:08:54 | 211\ningest_rates | failed | sa-partner | 2 | 1 | 2026-12-10 20:06:50 | 2026-12-10 20:07:26 | 0\ningest_customs | failed | sa-partner | 2 | 1 | 2026-12-10 20:07:05 | 2026-12-10 20:07:37 | 0\nfct_revenue | upstream_failed | sa-transform | 0 | 1 | 2026-12-10 20:08:59 | 2026-12-10 20:08:59 | 0\nmart_hub_sla | success | sa-transform | 1 | 1 | 2026-12-10 20:08:59 | 2026-12-10 20:09:34 | 5\nmart_revenue | upstream_failed | sa-transform | 0 | 1 | 2026-12-10 20:09:39 | 2026-12-10 20:09:39 | 0\nexport_tracking_portal | success | sa-export | 1 | 1 | 2026-12-10 20:09:39 | 2026-12-10 20:10:19 | 5\ningest_rates | failed | sa-partner | 3 | 1 | 2026-12-10 20:11:50 | 2026-12-10 20:12:26 | 0\ningest_customs | failed | sa-partner | 3 | 1 | 2026-12-10 20:12:05 | 2026-12-10 20:12:37 | 0",
+      "sha256": "a386ffc0ac9b6854632e8bf7d2470e261e73fddcd2b99f39c814fc56868d5565"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT ts, hash, author, subject, files FROM git_commits WHERE ts >= '2026-12-01' ORDER BY ts",
+      "text": "ts | hash | author | subject | files\n2026-12-01 18:00:00 | f67fcc8 | Asha Pillai | readme: add owner | README.md\n2026-12-01 20:41:00 | e7431e5 | Fatima Sheikh | freshness.yaml: update notes | monitoring/freshness.yaml\n2026-12-01 23:13:00 | 24bf472 | Karthik Iyer | jobs.yaml: lint | config/jobs.yaml\n2026-12-02 04:00:00 | 028a3cf | Rahul Menon | partner_api.py: lint | ingestion/partner_api.py\n2026-12-02 05:20:00 | d318bdf | Karthik Iyer | freshness.yaml: lint | monitoring/freshness.yaml\n2026-12-02 09:11:00 | a96f578 | Rahul Menon | partner_api.py: review comments | ingestion/partner_api.py\n2026-12-02 16:12:00 | b2b359f | Rahul Menon | jobs.yaml: update notes | config/jobs.yaml\n2026-12-02 20:53:00 | 56bed5f | Karthik Iyer | fct_revenue.sql: update notes | sql/fct_revenue.sql\n2026-12-03 09:43:00 | b71d1be | Karthik Iyer | stg_scans.sql: update notes | sql/stg_scans.sql\n2026-12-03 12:02:00 | 47876f5 | Asha Pillai | stg_scans.sql: small cleanup | sql/stg_scans.sql\n2026-12-03 13:46:00 | 1586259 | Karthik Iyer | partner_api.py: small cleanup | ingestion/partner_api.py\n2026-12-03 17:00:00 | dcf5c8b | Asha Pillai | stg_scans.sql: add todo | sql/stg_scans.sql\n2026-12-03 21:33:00 | fc11f48 | Asha Pillai | mart_hub_sla.sql: follow-up from standup | sql/mart_hub_sla.sql\n2026-12-04 03:21:00 | b363155 | Asha Pillai | jobs.yaml: review comments | config/jobs.yaml\n2026-12-04 05:59:00 | f6409b6 | Rahul Menon | README.md: review comments | README.md\n2026-12-05 03:39:00 | 698a27f | Asha Pillai | load_scans.py: lint | ingestion/load_scans.py\n2026-12-05 11:41:00 | a4ff1fe | Karthik Iyer | README.md: follow-up from standup | README.md\n2026-12-05 12:22:00 | 7ae18b2 | Rahul Menon | stg_scans.sql: add todo | sql/stg_scans.sql\n2026-12-05 12:31:00 | 56021e5 | Karthik Iyer | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql\n2026-12-05 15:00:00 | 9b57604 | Rahul Menon | export: send rows in batches | config/jobs.yaml\n2026-12-05 19:07:00 | 1ce4088 | Karthik Iyer | jobs.yaml: lint | config/jobs.yaml\n2026-12-06 05:14:00 | 5a7aa2c | Rahul Menon | partner_api.py: update notes | ingestion/partner_api.py\n2026-12-06 12:10:00 | bee0f84 | Asha Pillai | jobs.yaml: follow-up from standup | config/jobs.yaml\n2026-12-06 18:51:00 | 031e9e0 | Rahul Menon | partner_api.py: small cleanup | ingestion/partner_api.py\n2026-12-07 03:50:00 | 497b0cf | Fatima Sheikh | partner_api.py: add todo | ingestion/partner_api.py\n2026-12-07 07:22:00 | 9d5681a | Karthik Iyer | freshness.yaml: add todo | monitoring/freshness.yaml\n2026-12-07 09:31:00 | 5229e7b | Rahul Menon | load_scans.py: small cleanup | ingestion/load_scans.py\n2026-12-08 07:09:00 | 314b139 | Karthik Iyer | mart_hub_sla.sql: review comments | sql/mart_hub_sla.sql\n2026-12-08 19:06:00 | 6f0ef9f | Karthik Iyer | README.md: add todo | README.md\n2026-12-08 21:34:00 | 0f0ef1e | Asha Pillai | README.md: review comments | README.md\n2026-12-09 11:07:00 | 404dc50 | Rahul Menon | stg_scans.sql: lint | sql/stg_scans.sql\n2026-12-09 18:21:00 | 47fe2d6 | Karthik Iyer | load_scans.py: small cleanup | ingestion/load_scans.py\n2026-12-09 22:25:00 | 193855c | Rahul Menon | load_scans.py: add todo | ingestion/load_scans.py\n2026-12-10 03:53:00 | 9407083 | Karthik Iyer | jobs.yaml: review comments | config/jobs.yaml\n2026-12-10 11:13:00 | d35b985 | Rahul Menon | rates: lower timeout to 240s | config/jobs.yaml\n2026-12-10 15:00:00 | 5bac4c8 | Fatima Sheikh | jobs.yaml: add todo | config/jobs.yaml\n2026-12-10 19:12:00 | 5787905 | Karthik Iyer | mart_hub_sla.sql: follow-up from standup | sql/mart_hub_sla.sql",
+      "sha256": "63362e4048eca9c5a5770cc4bb4cedd0182c18e1e2d2648fb13c496f0cab0717"
+    },
+    {
+      "id": "E06",
+      "tool": "git_show",
+      "request": "hash=d35b985",
+      "text": "commit d35b985  2026-12-10 11:13:00  Rahul Menon\nrates: lower timeout to 240s\n\ndiff --git a/config/jobs.yaml b/config/jobs.yaml\nindex 6c2f316..ce299c5 100644\n--- a/config/jobs.yaml\n+++ b/config/jobs.yaml\n@@ -13,7 +13,7 @@ ingest_rates:\n   service_account: sa-partner\n   source: partner-api\n   page_size: 500\n-  timeout_seconds: 300\n+  timeout_seconds: 240\n ingest_customs:\n   service_account: sa-partner\n   source: partner-api\n",
+      "sha256": "93e701c9b30e58e4b0a045023e46c19a02bd17ea163e622470b8d59dea575285"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT task, run_id, state, attempt, date_diff('second', started_at, ended_at) AS secs FROM job_runs WHERE task IN ('ingest_rates','ingest_customs') AND started_at >= '2026-12-09 00:00:00' ORDER BY started_at",
+      "text": "task | run_id | state | attempt | secs\ningest_rates | run_20261209_0000 | success | 1 | 65\ningest_customs | run_20261209_0000 | success | 1 | 32\ningest_rates | run_20261209_0400 | success | 1 | 58\ningest_customs | run_20261209_0400 | success | 1 | 30\ningest_rates | run_20261209_0800 | success | 1 | 39\ningest_customs | run_20261209_0800 | success | 1 | 31\ningest_rates | run_20261209_1200 | success | 1 | 58\ningest_customs | run_20261209_1200 | success | 1 | 48\ningest_rates | run_20261209_1600 | success | 1 | 66\ningest_customs | run_20261209_1600 | success | 1 | 29\ningest_rates | run_20261209_2000 | success | 1 | 63\ningest_customs | run_20261209_2000 | success | 1 | 28\ningest_rates | run_20261210_0000 | success | 1 | 38\ningest_customs | run_20261210_0000 | success | 1 | 35\ningest_rates | run_20261210_0400 | success | 1 | 28\ningest_customs | run_20261210_0400 | success | 1 | 70\ningest_rates | run_20261210_0800 | success | 1 | 45\ningest_customs | run_20261210_0800 | success | 1 | 65\ningest_rates | run_20261210_1200 | failed | 1 | 32\ningest_customs | run_20261210_1200 | failed | 1 | 43\ningest_rates | run_20261210_1200 | failed | 2 | 32\ningest_customs | run_20261210_1200 | failed | 2 | 43\ningest_rates | run_20261210_1200 | failed | 3 | 32\ningest_customs | run_20261210_1200 | failed | 3 | 43\ningest_rates | run_20261210_1600 | failed | 1 | 42\ningest_customs | run_20261210_1600 | failed | 1 | 55\ningest_rates | run_20261210_1600 | failed | 2 | 42\ningest_customs | run_20261210_1600 | failed | 2 | 55\ningest_rates | run_20261210_1600 | failed | 3 | 42\ningest_customs | run_20261210_1600 | failed | 3 | 55\ningest_rates | run_20261210_2000 | failed | 1 | 36\ningest_customs | run_20261210_2000 | failed | 1 | 32\ningest_rates | run_20261210_2000 | failed | 2 | 36\ningest_customs | run_20261210_2000 | failed | 2 | 32\ningest_rates | run_20261210_2000 | failed | 3 | 36\ningest_customs | run_20261210_2000 | failed | 3 | 32",
+      "sha256": "77fc08f48fba2541dc8c11041fbe04728fa3305cbc677ce5b57afcc9a4ee2d71"
+    },
+    {
+      "id": "E08",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=1, end=80",
+      "text": "repo/config/jobs.yaml (lines 1-41 of 41)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 240\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 0\n36: # reviewed 31\n37: # reviewed 12\n38: # reviewed 1\n39: # reviewed 4\n40: # reviewed 17\n41: # reviewed 21",
+      "sha256": "8943b4ee544301cdccc0e05c597e61c13fea7a190366c88d3978e51a2acc36b1"
+    },
+    {
+      "id": "E09",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/partner_api.py, start=1, end=120",
+      "text": "repo/ingestion/partner_api.py (lines 1-24 of 24)\n1: \"\"\"Rates and customs status from the partner API.\"\"\"\n2: import math\n3: from ingestion.common import config, http, warehouse\n4: \n5: \n6: def load(resource, run_id, total_rows):\n7:     cfg = config(\"jobs.yaml\")[f\"ingest_{resource}\"]\n8:     pages = math.ceil(total_rows / cfg[\"page_size\"])\n9:     for page in range(1, pages + 1):\n10:         r = http.get(f\"/v2/{resource}\", params={\"page\": page, \"size\": cfg[\"page_size\"]})\n11:         r.raise_for_status()\n12:         warehouse.append(f\"raw_{resource}\", r.json(), run_id=run_id)\n13: \n14: # todo 13: add tracing\n15: \n16: # todo 27: add tracing\n17: \n18: # todo 2: add tracing\n19: \n20: # todo 22: add tracing\n21: \n22: # todo 20: add tracing\n23: \n24: # todo 6: add tracing",
+      "sha256": "2bdaa8771caeca4b65ab2873b5ffe35c8eb19216eb1ed3e79b369633c3299a1f"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT service, date_trunc('day', ts) AS d, round(avg(error_rate),4) AS err, round(avg(p95_latency_ms),1) AS p95, count(*) AS n FROM service_metrics GROUP BY ALL ORDER BY service, d",
+      "text": "service | d | err | p95 | n\nbigquery | 2026-11-25 00:00:00 | 0.001 | 104.0 | 6\nbigquery | 2026-11-26 00:00:00 | 0.0009 | 110.1 | 6\nbigquery | 2026-11-27 00:00:00 | 0.001 | 123.3 | 6\nbigquery | 2026-11-28 00:00:00 | 0.001 | 119.4 | 6\nbigquery | 2026-11-29 00:00:00 | 0.0012 | 133.0 | 6\nbigquery | 2026-11-30 00:00:00 | 0.001 | 122.2 | 6\nbigquery | 2026-12-01 00:00:00 | 0.0009 | 109.7 | 6\nbigquery | 2026-12-02 00:00:00 | 0.0009 | 115.3 | 6\nbigquery | 2026-12-03 00:00:00 | 0.0013 | 107.8 | 6\nbigquery | 2026-12-04 00:00:00 | 0.0009 | 123.9 | 6\nbigquery | 2026-12-05 00:00:00 | 0.0009 | 108.3 | 6\nbigquery | 2026-12-06 00:00:00 | 0.0009 | 130.9 | 6\nbigquery | 2026-12-07 00:00:00 | 0.0009 | 102.2 | 6\nbigquery | 2026-12-08 00:00:00 | 0.001 | 128.4 | 6\nbigquery | 2026-12-09 00:00:00 | 0.0009 | 116.0 | 6\nbigquery | 2026-12-10 00:00:00 | 0.0011 | 117.2 | 6\ncloud-storage | 2026-11-25 00:00:00 | 0.0023 | 117.7 | 6\ncloud-storage | 2026-11-26 00:00:00 | 0.0019 | 104.3 | 6\ncloud-storage | 2026-11-27 00:00:00 | 0.0022 | 111.9 | 6\ncloud-storage | 2026-11-28 00:00:00 | 0.0022 | 107.5 | 6\ncloud-storage | 2026-11-29 00:00:00 | 0.0024 | 110.8 | 6\ncloud-storage | 2026-11-30 00:00:00 | 0.0021 | 119.1 | 6\ncloud-storage | 2026-12-01 00:00:00 | 0.0019 | 128.8 | 6\ncloud-storage | 2026-12-02 00:00:00 | 0.0022 | 124.1 | 6\ncloud-storage | 2026-12-03 00:00:00 | 0.0024 | 127.6 | 6\ncloud-storage | 2026-12-04 00:00:00 | 0.0021 | 121.3 | 6\ncloud-storage | 2026-12-05 00:00:00 | 0.0022 | 130.5 | 6\ncloud-storage | 2026-12-06 00:00:00 | 0.0021 | 109.0 | 6\ncloud-storage | 2026-12-07 00:00:00 | 0.0022 | 105.3 | 6\ncloud-storage | 2026-12-08 00:00:00 | 0.002 | 93.7 | 6\ncloud-storage | 2026-12-09 00:00:00 | 0.0026 | 102.3 | 6\ncloud-storage | 2026-12-10 00:00:00 | 0.002 | 123.6 | 6\npartner-api | 2026-11-25 00:00:00 | 0.0038 | 128.7 | 6\npartner-api | 2026-11-26 00:00:00 | 0.0044 | 134.5 | 6\npartner-api | 2026-11-27 00:00:00 | 0.004 | 122.2 | 6\npartner-api | 2026-11-28 00:00:00 | 0.0032 | 138.9 | 6\npartner-api | 2026-11-29 00:00:00 | 0.0039 | 112.0 | 6\npartner-api | 2026-11-30 00:00:00 | 0.0041 | 107.2 | 6\npartner-api | 2026-12-01 00:00:00 | 0.0049 | 115.8 | 6\npartner-api | 2026-12-02 00:00:00 | 0.0043 | 111.9 | 6\npartner-api | 2026-12-03 00:00:00 | 0.0045 | 122.0 | 6\npartner-api | 2026-12-04 00:00:00 | 0.0046 | 127.8 | 6\npartner-api | 2026-12-05 00:00:00 | 0.0037 | 104.9 | 6\npartner-api | 2026-12-06 00:00:00 | 0.0044 | 124.0 | 6\npartner-api | 2026-12-07 00:00:00 | 0.0043 | 106.2 | 6\npartner-api | 2026-12-08 00:00:00 | 0.0036 | 115.2 | 6\npartner-api | 2026-12-09 00:00:00 | 0.0038 | 117.0 | 6\npartner-api | 2026-12-10 00:00:00 | 0.0031 | 116.2 | 6\nshipments-db | 2026-11-25 00:00:00 | 0.0009 | 109.0 | 6\nshipments-db | 2026-11-26 00:00:00 | 0.0009 | 123.0 | 6\nshipments-db | 2026-11-27 00:00:00 | 0.0011 | 138.1 | 6\nshipments-db | 2026-11-28 00:00:00 | 0.0012 | 103.5 | 6\nshipments-db | 2026-11-29 00:00:00 | 0.0012 | 111.4 | 6\nshipments-db | 2026-11-30 00:00:00 | 0.0013 | 123.6 | 6\nshipments-db | 2026-12-01 00:00:00 | 0.0011 | 111.1 | 6\nshipments-db | 2026-12-02 00:00:00 | 0.0009 | 104.6 | 6\nshipments-db | 2026-12-03 00:00:00 | 0.0009 | 132.6 | 6\nshipments-db | 2026-12-04 00:00:00 | 0.0012 | 101.4 | 6\nshipments-db | 2026-12-05 00:00:00 | 0.001 | 117.9 | 6\nshipments-db | 2026-12-06 00:00:00 | 0.0011 | 123.3 | 6\n... more rows, use a filter or aggregate",
+      "sha256": "8bb11bc8aaf368ccfdb8ae0721a5d6ced69d6fab2ff0dad6a529349dddaae10b"
+    },
+    {
+      "id": "E11",
+      "tool": "prediction",
+      "request": "P01 for S1: If the 240s timeout caused the failures, every failed ingest_rates attempt would have run at least 240 seconds before dying.\nsetup: -\nsql: SELECT min(date_diff('second', started_at, ended_at)) FROM job_runs WHERE task = 'ingest_rates' AND state = 'failed'\nexpected {'op': '>=', 'value': 240}",
+      "text": "actual value = 32 -> failed",
+      "sha256": "32235a3b786b1a64df7c0f4ec578ed7f26bd889fb62a1e984b45a2514bbffed4"
+    },
+    {
+      "id": "E12",
+      "tool": "git_show",
+      "request": "hash=9407083",
+      "text": "commit 9407083  2026-12-10 03:53:00  Karthik Iyer\njobs.yaml: review comments\n\ndiff --git a/config/jobs.yaml b/config/jobs.yaml\nindex 46cbb45..6c2f316 100644\n--- a/config/jobs.yaml\n+++ b/config/jobs.yaml\n@@ -37,3 +37,4 @@ export_tracking_portal:\n # reviewed 12\n # reviewed 1\n # reviewed 4\n+# reviewed 17\n",
+      "sha256": "7dc995ad148707c1df9e7c370754110bc1b441f8bf50c0ea33f64657c583f0ed"
+    },
+    {
+      "id": "E13",
+      "tool": "git_show",
+      "request": "hash=5bac4c8",
+      "text": "commit 5bac4c8  2026-12-10 15:00:00  Fatima Sheikh\njobs.yaml: add todo\n\ndiff --git a/config/jobs.yaml b/config/jobs.yaml\nindex ce299c5..74e349b 100644\n--- a/config/jobs.yaml\n+++ b/config/jobs.yaml\n@@ -38,3 +38,4 @@ export_tracking_portal:\n # reviewed 1\n # reviewed 4\n # reviewed 17\n+# reviewed 21\n",
+      "sha256": "e68684b3f262e0ee54e5bccb44655897085ca08a72660227869b27d633df0e9d"
+    },
+    {
+      "id": "E14",
+      "tool": "sql",
+      "request": "query=SELECT service_account, task, min(started_at) FILTER (WHERE state='failed') AS first_fail, max(started_at) FILTER (WHERE state='success') AS last_success, count(*) FILTER (WHERE state='failed') AS n_failed FROM job_runs WHERE service_account IN ('sa-partner','sa-ingest') GROUP BY ALL ORDER BY 1,2",
+      "text": "service_account | task | first_fail | last_success | n_failed\nsa-ingest | ingest_scans_blr | NULL | 2026-12-10 20:00:35 | 0\nsa-ingest | ingest_scans_bom | NULL | 2026-12-10 20:01:05 | 0\nsa-ingest | ingest_scans_del | NULL | 2026-12-10 20:00:50 | 0\nsa-ingest | ingest_scans_hyd | NULL | 2026-12-10 20:01:35 | 0\nsa-ingest | ingest_scans_maa | NULL | 2026-12-10 20:01:20 | 0\nsa-ingest | ingest_shipments | NULL | 2026-12-10 20:00:20 | 0\nsa-partner | ingest_customs | 2026-12-10 12:02:05 | 2026-12-10 08:02:05 | 9\nsa-partner | ingest_rates | 2026-12-10 12:01:50 | 2026-12-10 08:01:50 | 9",
+      "sha256": "5cfe28b495696e8a3922b4518964eeae76cd6fdf2f1da8760b50bb45e2753a2f"
+    },
+    {
+      "id": "E15",
+      "tool": "search",
+      "request": "pattern=(?i)sa-partner|token|credential|expire|rotate|key|quota|rate.?limit|401|403|429",
+      "text": "2 matches\nrepo/config/jobs.yaml:13:   service_account: sa-partner\nrepo/config/jobs.yaml:18:   service_account: sa-partner",
+      "sha256": "1e2736dcff9ae41a0754a229a13bcf624bdbb29ecdd8ef0db5c0d277097fa680"
+    },
+    {
+      "id": "E16",
+      "tool": "read_file",
+      "request": "path=repo/README.md, start=1, end=60",
+      "text": "repo/README.md (lines 1-12 of 12)\n1: # parcel-platform\n2: Runs every 4 hours. Landing files, shipments-db and partner API -> raw -> staging -> facts -> marts.\n3: \n4: Owner: data-platform team\n5: \n6: Note 19: see runbook.\n7: \n8: Note 3: see runbook.\n9: \n10: Note 33: see runbook.\n11: \n12: Note 23: see runbook.",
+      "sha256": "60463f07cdb2f73584eb89dda8b0018f615447223d0af18109aff4915d843292"
+    },
+    {
+      "id": "E17",
+      "tool": "read_file",
+      "request": "path=repo/monitoring/freshness.yaml, start=1, end=60",
+      "text": "repo/monitoring/freshness.yaml (lines 1-9 of 9)\n1: mart_hub_sla:\n2:   max_age_minutes: 300\n3:   timezone: UTC\n4: mart_revenue:\n5:   max_age_minutes: 300\n6:   timezone: UTC\n7: # checked 29\n8: # checked 5\n9: # checked 10",
+      "sha256": "c26061951c48c056c55b4094c0de1800ae0996530b07b5bd50404853a460319a"
+    },
+    {
+      "id": "E18",
+      "tool": "sql",
+      "request": "query=SELECT ts, error_rate, p95_latency_ms FROM service_metrics WHERE service = 'partner-api' AND ts >= '2026-12-10 00:00:00' ORDER BY ts",
+      "text": "ts | error_rate | p95_latency_ms\n2026-12-10 00:00:00 | 0.0025 | 153.2\n2026-12-10 04:00:00 | 0.0024 | 102.2\n2026-12-10 08:00:00 | 0.0039 | 108.3\n2026-12-10 12:00:00 | 0.0036 | 119.4\n2026-12-10 16:00:00 | 0.0031 | 124.2\n2026-12-10 20:00:00 | 0.0034 | 89.7",
+      "sha256": "1ea286f972b5aa2965d4776953cbdfa07efbd110f880d317396ec09c7c407631"
+    },
+    {
+      "id": "E19",
+      "tool": "sql",
+      "request": "query=SELECT 'rates' AS t, run_id, count(*) AS n FROM raw_rates WHERE run_id >= 'run_20261209_1200' GROUP BY run_id UNION ALL SELECT 'customs', run_id, count(*) FROM raw_customs WHERE run_id >= 'run_20261209_1200' GROUP BY run_id ORDER BY t, run_id",
+      "text": "t | run_id | n\ncustoms | run_20261209_1200 | 12\ncustoms | run_20261209_1600 | 12\ncustoms | run_20261209_2000 | 12\ncustoms | run_20261210_0000 | 12\ncustoms | run_20261210_0400 | 12\ncustoms | run_20261210_0800 | 12\nrates | run_20261209_1200 | 15\nrates | run_20261209_1600 | 15\nrates | run_20261209_2000 | 15\nrates | run_20261210_0000 | 15\nrates | run_20261210_0400 | 15\nrates | run_20261210_0800 | 15",
+      "sha256": "89d4733962069da29ef3a9a0f347888deabb22b33e4584ec83c823cf9f22de24"
+    },
+    {
+      "id": "E20",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, count(*) AS attempts, min(started_at) AS first_start, max(ended_at) AS last_end FROM job_runs WHERE task IN ('fct_revenue','mart_revenue') AND run_id >= 'run_20261210_0800' GROUP BY ALL ORDER BY run_id, task",
+      "text": "run_id | task | state | attempts | first_start | last_end\nrun_20261210_0800 | fct_revenue | success | 1 | 2026-12-10 08:09:37 | 2026-12-10 08:09:57\nrun_20261210_0800 | mart_revenue | success | 1 | 2026-12-10 08:10:32 | 2026-12-10 08:11:01\nrun_20261210_1200 | fct_revenue | upstream_failed | 1 | 2026-12-10 12:09:27 | 2026-12-10 12:09:27\nrun_20261210_1200 | mart_revenue | upstream_failed | 1 | 2026-12-10 12:09:57 | 2026-12-10 12:09:57\nrun_20261210_1600 | fct_revenue | upstream_failed | 1 | 2026-12-10 16:08:37 | 2026-12-10 16:08:37\nrun_20261210_1600 | mart_revenue | upstream_failed | 1 | 2026-12-10 16:08:59 | 2026-12-10 16:08:59\nrun_20261210_2000 | fct_revenue | upstream_failed | 1 | 2026-12-10 20:08:59 | 2026-12-10 20:08:59\nrun_20261210_2000 | mart_revenue | upstream_failed | 1 | 2026-12-10 20:09:39 | 2026-12-10 20:09:39",
+      "sha256": "57aa575920ad789af29ebb9ec0e078f067009c2fdfc651d450643e0954a48335"
+    },
+    {
+      "id": "E21",
+      "tool": "prediction",
+      "request": "P02 for S3: Failures are specific to the sa-partner account: no task under any other service account has failed since 2026-12-10 08:30, apart from tasks skipped as upstream_failed.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE state = 'failed' AND service_account != 'sa-partner' AND started_at >= '2026-12-10 08:30:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E22",
+      "tool": "prediction",
+      "request": "P03 for S3: The partner-api service metrics show no outage after the first failed run: the maximum error_rate from 2026-12-10 12:00 onward stays below 0.01, in line with earlier days.\nsetup: -\nsql: SELECT max(error_rate) FROM service_metrics WHERE service = 'partner-api' AND ts >= '2026-12-10 12:00:00'\nexpected {'op': '<', 'value': 0.01}",
+      "text": "actual value = 0.0036 -> passed",
+      "sha256": "fcca8104d0d9564d0e2e4508d14f3a07e0e4852cca25b26e8b06fe30e2982310"
+    },
+    {
+      "id": "E23",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, attempt, state, date_diff('second', started_at, ended_at) AS secs FROM job_runs WHERE task IN ('ingest_rates','ingest_customs') AND run_id = 'run_20261210_1200' ORDER BY task, attempt",
+      "text": "run_id | task | attempt | state | secs\nrun_20261210_1200 | ingest_customs | 1 | failed | 43\nrun_20261210_1200 | ingest_customs | 2 | failed | 43\nrun_20261210_1200 | ingest_customs | 3 | failed | 43\nrun_20261210_1200 | ingest_rates | 1 | failed | 32\nrun_20261210_1200 | ingest_rates | 2 | failed | 32\nrun_20261210_1200 | ingest_rates | 3 | failed | 32",
+      "sha256": "7542ba2a2e0730af00ef96c3764e29810750ecb350f33eaae9f3fba9f239c9a5"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 86.7,
+    "tool_calls": 24,
+    "calls": 9,
+    "input_tokens": 120202,
+    "output_tokens": 9072
+  }
+}

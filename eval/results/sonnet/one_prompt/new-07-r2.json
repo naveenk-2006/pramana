@@ -1,0 +1,21 @@
+{
+ "incident": "new-07",
+ "fault": "shifted_clock",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "The HYD feed's scanned_at values are shifted about +5h30m (an IST/UTC timezone offset error at the source or in ingestion). Every HYD-feed row in run_20261209_2000 is dated 21:35 to 01:17, while the other feeds (MAA, BLR, BOM, DEL) fall between 16:00 and 19:59. The run loaded these rows at about 20:01-20:08, so many HYD scans are timestamped after the run that loaded them, up to 2026-12-10 01:17.",
+ "summary": "The signal is real. In run_20261209_2000 every HYD scan has a scanned_at roughly 5.5 hours later than the other hubs' scans, putting many of them after the run's load time. The values are already shifted in raw_scans and unchanged in stg_scans and fct_shipment_events, so the fault is at the HYD feed or its ingestion, not in the transforms. The recent commits are comment-only, and the audit event, service metrics and job states show nothing related. I only have the latest run, so I can't tell when the offset started or whether earlier HYD data is also affected. Check earlier runs' HYD scans and the feed's timezone handling.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 35757,
+ "output_tokens": 1244,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

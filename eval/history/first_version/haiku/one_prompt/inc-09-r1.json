@@ -1,0 +1,21 @@
+{
+ "incident": "inc-09",
+ "fault": "firewall_rule",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "ingest_shipments failed on all three attempts with TCP connection timeouts to shipments-db. This happened right after audit event 2026-12-10 19:05 patched compute.firewalls rule 'allow-composer-sql' to drop port 5432 for targets 10.20.0.0/16 (only 3306 left). The failed ingest left raw_shipments without a run_20261210_2000 load, so stg_shipments and every downstream task (fct_shipment_events, fct_revenue, mart_hub_sla, mart_revenue, export_tracking_portal) was marked upstream_failed.",
+ "summary": "This is a real incident. The run_20261210_2000 shipments chain was skipped because ingest_shipments could not reach shipments-db on port 5432 after all three retries. The audit log shows a firewall patch 55 minutes earlier that removed port 5432 from the allow-composer-sql rule, which is the most likely cause, though the audit log does not directly prove the causal link and the rule's targets may not cover the ingest path. Recommend confirming the firewall change with the change author and restoring 5432 for the ingest path, then backfilling run_20261210_2000.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36176,
+ "output_tokens": 542,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

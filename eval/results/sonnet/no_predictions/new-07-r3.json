@@ -1,0 +1,21 @@
+{
+ "incident": "new-07",
+ "fault": "shifted_clock",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "MEDIUM",
+ "root_cause": "From run_20261208_0800 the hyd handheld scan feed began sending scanned_at values about 311-329 minutes later than the loading run. Nothing in our code or config changed beforehand.",
+ "summary": "Starting with run_20261208_0800, every scan from the hyd feed arrives in raw_scans with a scanned_at about 5 hours ahead of the run that loaded it. This is already present in raw_scans, so it comes from the source and not from our SQL or loader code, and it has carried through stg_scans into fct_shipment_events. No commit before the onset touches timestamp handling, and the other four feeds are clean.",
+ "model": "claude-sonnet-5-5",
+ "calls": 7,
+ "input_tokens": 74755,
+ "output_tokens": 8991,
+ "seconds": 73.4,
+ "tool_calls": 23,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

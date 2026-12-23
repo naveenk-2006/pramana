@@ -1,0 +1,21 @@
+{
+ "incident": "new-08",
+ "fault": "silent_auth_failure",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 1,
+ "expected": "undetermined",
+ "verdict": "undetermined",
+ "right": true,
+ "confidence": "INSUFFICIENT",
+ "root_cause": "Both sa-partner tasks (ingest_rates and ingest_customs) began failing fast on every attempt from run_20261210_1200 after succeeding at 08:00. The cause of the shared failure is not visible in the available data.",
+ "summary": "ingest_rates and ingest_customs, both run as sa-partner against partner-api, have failed on every attempt since the 12:00 run. fct_revenue and mart_revenue were then skipped as upstream_failed, so mart_revenue has no rows after run_20261210_0800. The lowered rates timeout (240s) is ruled out. The logs table is empty and nothing shows why the shared partner access fails, so the origin is unknown.",
+ "model": "claude-sonnet-5-5",
+ "calls": 10,
+ "input_tokens": 132882,
+ "output_tokens": 10484,
+ "seconds": 103.2,
+ "tool_calls": 29,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "new-09",
+ "fault": "disabled_secret",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The ingest_shipments task fails with 'Permission denied reading secret shipments-db-password/versions/7: state is DISABLED'. The audit log shows secret version 8 was added on 2026-12-07 21:54 and version 7 was disabled on 2026-12-08 02:54 by principal [EMAIL-2ba2]. The ingest task still reads version 7, so shipments ingestion has failed on every attempt since then. Downstream tasks stg_shipments, fct_shipment_events, fct_revenue, mart_hub_sla, mart_revenue and export_tracking_portal are all upstream_failed. The last successful mart_hub_sla write was run_20261208_0000.",
+ "summary": "The operations dashboard is stale because ingest_shipments cannot read shipments-db-password version 7, which was disabled on 2026-12-08 at 02:54 after version 8 was added. Every ingest attempt fails, so stg_shipments, the fct tables and mart_hub_sla are skipped for each run since then, and the last mart_hub_sla data is from run_20261208_0000. The fix is to point the ingest job at version 8 (or re-enable version 7 if that was unintended), then rerun from run_20261209_1600. The recent commits touch only tracing TODOs, review comments and a freshness.yaml comment, so they are not the cause.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36703,
+ "output_tokens": 634,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

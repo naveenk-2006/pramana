@@ -1,0 +1,21 @@
+{
+ "incident": "inc-06",
+ "fault": "page_size",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "Commit cb1c010 (Fatima Sheikh, 'rates: smaller pages to save memory') changed page_size for ingest_rates in config/jobs.yaml from 500 to 50, so each run requests the partner API in many more pages against the partner rate limit.",
+ "summary": "The ingest_rates job has failed all attempts in the 12:00 and 16:00 UTC runs on 2026-12-11. Commit cb1c010 at 10:50 changed page_size from 500 to 50, so each run requests the partner API in many more pages and hits the rate limit on page 61. Reverting page_size to 500 in config/jobs.yaml is the fix for an engineer to consider.",
+ "model": "claude-haiku-5-5",
+ "calls": 17,
+ "input_tokens": 255221,
+ "output_tokens": 11134,
+ "seconds": 79.0,
+ "tool_calls": 33,
+ "removed_claims": 1,
+ "files_unchanged": true
+}

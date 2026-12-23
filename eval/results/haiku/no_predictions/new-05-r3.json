@@ -1,0 +1,21 @@
+{
+ "incident": "new-05",
+ "fault": "having_filter",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 0bbe51c 'mart_hub_sla: hide tiny groups' added HAVING count(*) >= 40 to sql/mart_hub_sla.sql",
+ "summary": "Since commit 0bbe51c added HAVING count(*) >= 40 to mart_hub_sla.sql on 2026-12-14, the mart drops any hub whose per-run scan-event count is under 40. Normal hub volume is about 31 to 37 events per run, so most hubs now disappear, and the mart listed only 1 to 4 hubs per run in the latest runs. Raw and staged scans are complete, so the data is lost in the mart filter, not upstream.",
+ "model": "claude-haiku-5-5",
+ "calls": 14,
+ "input_tokens": 232462,
+ "output_tokens": 21787,
+ "seconds": 119.8,
+ "tool_calls": 51,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

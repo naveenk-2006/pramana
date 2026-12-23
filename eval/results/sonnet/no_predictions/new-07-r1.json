@@ -1,0 +1,21 @@
+{
+ "incident": "new-07",
+ "fault": "shifted_clock",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "The hyd feed started delivering scanned_at about 5h30m ahead (the shift looks like IST local time labelled as UTC) from run_20261208_0800. Scans from 04:04 to 09:33 are missing, and the following scans start at 09:34.",
+ "summary": "Since run_20261208_0800 the hyd scan feed delivers scanned_at about 5.5 hours later than real time, so its scans land after the run that loaded them. The other four hubs are normal. No commit in the repo changes timestamp handling, so the shift comes from what the source sends.",
+ "model": "claude-sonnet-5-5",
+ "calls": 7,
+ "input_tokens": 80699,
+ "output_tokens": 7707,
+ "seconds": 66.2,
+ "tool_calls": 24,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

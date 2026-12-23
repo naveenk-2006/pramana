@@ -1,0 +1,21 @@
+{
+ "incident": "new-02",
+ "fault": "moved_landing_path",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "Commit 72abb83 changed the landing path from scans/{feed}/ to scans/{feed[:2]}/, so each hub file is looked up under a two-letter folder and reported as 'not found, treated as empty file'.",
+ "summary": "Scan files for all five hubs have been treated as empty since run_20261216_1200, so no scan events reached the warehouse. Commit 72abb83 changed the landing path in load_scans.py from feed to feed[:2], which points lookups at two-letter folders while the hubs deliver under their full feed names. Fixing the path and re-running the scan ingest and downstream tasks for the affected windows should restore the data.",
+ "model": "claude-haiku-5-5",
+ "calls": 14,
+ "input_tokens": 250673,
+ "output_tokens": 14837,
+ "seconds": 85.4,
+ "tool_calls": 32,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

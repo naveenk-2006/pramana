@@ -1,0 +1,6 @@
+mart_hub_sla:
+  max_age_minutes: 300
+  timezone: UTC
+mart_revenue:
+  max_age_minutes: 300
+  timezone: UTC

@@ -1,0 +1,389 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>inc-01 diagnosis</title><style>
+:root{--ink:#1d2433;--soft:#5b6476;--line:#dfe3ea;--bg:#f5f6f9;--card:#fff;--main:#4d148c;--ok:#1a7f4b;--bad:#b3261e;--warn:#9a6200}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:1060px;margin:0 auto;padding:28px 20px 60px}h1{font-size:26px;margin:4px 0 6px}h2{font-size:18px;margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;margin:16px 0;overflow-x:auto}
+.soft{color:var(--soft)}.tags span{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:3px 10px;margin:6px 6px 0 0;background:#fff}
+.HIGH,.passed{color:var(--ok)}.MEDIUM,.LOW,.error{color:var(--warn)}.INSUFFICIENT,.failed{color:var(--bad)}
+b.HIGH,b.MEDIUM,b.LOW,b.INSUFFICIENT{font-weight:700}
+.cause{font-size:18px;font-weight:600;color:var(--main);margin:10px 0 4px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600;font-size:13px}
+ol.chain{list-style:none;margin:0;padding:0}ol.chain li{position:relative;padding:0 0 16px 26px}
+ol.chain li:before{content:"";position:absolute;left:4px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--main)}
+ol.chain li:not(:last-child):after{content:"";position:absolute;left:8px;top:19px;bottom:-5px;width:2px;background:var(--line)}
+code,pre{font-family:Consolas,Menlo,monospace;font-size:13px}pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);padding:12px;border-radius:6px;margin:8px 0;max-height:360px;overflow:auto}
+a{color:var(--main)}details{border-bottom:1px solid var(--line);padding:7px 0}summary{cursor:pointer}details:target{background:#f3ecfa}
+ul{margin:0;padding-left:20px}.check{list-style:none;padding:0}
+</style></head><body><main>
+<div class="soft">Pramana / inc-01 / waiting for engineer</div><h1>Not enough evidence</h1>
+<div class="soft">Signal: billed_shipments is 220 in run_20261218_2000, same slot yesterday was 127.</div>
+<div class="tags"><span>Confidence <b class="INSUFFICIENT">INSUFFICIENT</b></span><span>Severity <b>high</b></span><span>data pipeline</span></div>
+<section><h2>Diagnosis</h2><p>The 20:00 run on 2026-12-18 loaded 220 raw_shipments rows for only 110 distinct shipment_ids, so mart_revenue overcounts that slot about two times. The 20:00 ingest_shipments log shows an ack failure followed by a retry, and commit f588490 removed the per-run DELETE before the append, which makes a retry append duplicates. The retry is the likely origin, but the logs do not directly show the same window was re-written.</p><p><b>Impact:</b> mart_revenue.billed_shipments is 220 for run_20261218_2000 against 110 distinct shipments, about 2x overcount across BLR, BOM, DEL, HYD and MAA; revenue_inr is inflated by the same factor.</p></section><section><h2>Why this confidence</h2><ul class='check'><li><b class='passed'>Yes</b> &nbsp;Claims are backed by retrieved evidence <span class='soft'>(5 claims and 4 chain steps verified)</span></li><li><b class='passed'>Yes</b> &nbsp;At least two sealed predictions came true <span class='soft'>(2 passed, 1 failed for S1)</span></li><li><b class='failed'>No</b> &nbsp;No sealed prediction failed <span class='soft'>(1 failed, 4 lost against a rival)</span></li><li><b class='failed'>No</b> &nbsp;The main rival explanation was refuted <span class='soft'>(refuted: none; still open: S0, S2)</span></li><li><b class='passed'>Yes</b> &nbsp;The event that started it is known <span class='soft'>(origin: change)</span></li><li><b class='passed'>Yes</b> &nbsp;The cause comes before its effects <span class='soft'>(time of the first step is in its evidence and the steps are in order)</span></li><li><b class='passed'>Yes</b> &nbsp;A dependency path joins cause and symptom <span class='soft'>(every step is linked)</span></li></ul></section><section><h2>Causal chain</h2><ol class='chain'><li><span class='soft'>2026-12-18 07:20:00</span> <code>ingest_shipments</code><br>Commit f588490 drops the per-run DELETE before the append in load_shipments. <a href="#E23">E23</a></li><li><span class='soft'>2026-12-18 20:00:29</span> <code>ingest_shipments</code><br>Ack fails with connection reset and the load is retried 2/3. <a href="#E15">E15</a></li><li><span class='soft'>2026-12-18 20:01:07</span> <code>raw_shipments</code><br>Retry finishes with rows_written=220 for run_20261218_2000. <a href="#E15">E15</a></li><li><span class='soft'>2026-12-18 20:10:25</span> <code>mart_revenue</code><br>mart_revenue counts 220 billed_shipments for run_20261218_2000 against 110 distinct ids. <a href="#E24">E24</a> <a href="#E26">E26</a></li></ol></section><section><h2>Suspects</h2><table><tr><th></th><th>Suspect</th><th>Passed</th><th>Failed</th><th>Lost to a rival</th></tr><tr><td>S0</td><td>Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule</td><td class='passed'>0</td><td class='failed'>0</td><td>0</td></tr><tr><td>S1</td><td><b>Load retry appended shipments twice</b></td><td class='passed'>2</td><td class='failed'>1</td><td>4</td></tr><tr><td>S2</td><td>Source feed sent duplicate shipment records</td><td class='passed'>3</td><td class='failed'>0</td><td>0</td></tr></table></section>
+<section><h2>Sealed predictions</h2><table><tr><th></th><th>For</th><th>Prediction, sealed before the query ran</th><th>Expected</th><th>Got</th><th>Result</th></tr><tr><td><a href="#E08">E08</a></td><td>S1</td><td>If a retried ingest appended duplicates, the 20:00 shipment_ids are a repeat of the 16:00 run&#x27;s shipment_ids, so the count of 20:00 ids also present in the 16:00 run is above zero.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(DISTINCT a.shipment_id) FROM raw_shipments a JOIN raw_shipments b ON a.shipment_id = b.shipment_id WHERE a.run_id = &#x27;run_20261218_2000&#x27; AND b.run_id = &#x27;run_20261218_1600&#x27;
+
+seal 59f97b73551868b502036e40</pre></details></td><td>&gt; 0</td><td>0</td><td class='failed'>failed<br><span class=soft>rival S2: passed</span></td></tr><tr><td><a href="#E10">E10</a></td><td>S2</td><td>If the partner feed sent each record twice, the 20:00 run&#x27;s duplicate shipment_ids all have a matching pair with identical payload, so the count of ids whose copies differ in payload is zero.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM (SELECT shipment_id FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27; GROUP BY shipment_id HAVING COUNT(DISTINCT hub || &#x27;|&#x27; || service || &#x27;|&#x27; || CAST(weight_kg AS VARCHAR) || &#x27;|&#x27; || CAST(booked_at AS VARCHAR)) &gt; 1)
+
+seal f753268e85e9f1981cfcddf0</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S1: failed</span></td></tr><tr><td><a href="#E12">E12</a></td><td>S2</td><td>If the duplicates come from the partner feed and are not added by the transform, stg_shipments for run_20261218_2000 holds the same 110 distinct ids as raw_shipments, so its distinct count equals the raw distinct count.<details><summary class='soft'>query and seal</summary><pre>SELECT (SELECT COUNT(DISTINCT shipment_id) FROM stg_shipments WHERE run_id = &#x27;run_20261218_2000&#x27;) - (SELECT COUNT(DISTINCT shipment_id) FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27;)
+
+seal d16024deff0a1baf2267e5b1</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S1: failed</span></td></tr><tr><td><a href="#E16">E16</a></td><td>S2</td><td>If the partner feed resent each record, every duplicated shipment_id in the 20:00 run has two rows with the same booked_at, so the count of ids whose copies differ in booked_at is zero.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM (SELECT shipment_id FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27; GROUP BY shipment_id HAVING COUNT(DISTINCT booked_at) &gt; 1)
+
+seal ee6275001254d886529e254d</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S1: failed</span></td></tr><tr><td><a href="#E25">E25</a></td><td>S1</td><td>If the missing DELETE in f588490 let a retry append duplicates, only run_20261218_2000 has rows above distinct ids. Across all other runs of 2026-12-18 and 2026-12-17, the count of runs with more rows than distinct ids is zero.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM (SELECT run_id FROM raw_shipments WHERE run_id NOT IN (&#x27;run_20261218_2000&#x27;) GROUP BY run_id HAVING COUNT(*) &gt; COUNT(DISTINCT shipment_id))
+
+seal c088dba6bb3963e80999d3a4</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: tie</span></td></tr><tr><td><a href="#E28">E28</a></td><td>S1</td><td>If the 20:00 duplicates come from a loader retry that re-wrote the same window, every duplicated shipment_id in run_20261218_2000 was written by the same ingest_shipments attempt, so the number of distinct ids whose two rows share an ingest file or line is not recoverable; instead the check is that the 20:00 window holds no ids booked after 19:56, which a resend of the same window would also show, so this predicts 0 ids booked after 19:56 and the rival predicts 0 too.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27; AND booked_at &gt; &#x27;2026-12-18 19:56:00&#x27;
+
+seal e91c7c868f5ebec800886a0a</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: tie</span></td></tr></table></section><section><h2>Claims and their evidence</h2><table><tr><th>Claim</th><th>Exact quote</th><th>Evidence</th></tr><tr><td>run_20261218_2000 has 220 raw_shipments rows and the mart&#x27;s billed_total for that run is 220.</td><td><code>220 | 220</code></td><td><a href="#E24">E24</a></td></tr><tr><td>run_20261218_1600 has 127 rows and 127 distinct shipment_ids, so the 16:00 run shows no doubling.</td><td><code>run_20261218_1600 | 127 | 127</code></td><td><a href="#E26">E26</a></td></tr><tr><td>The 20:00 retry log shows an ack failure followed by a retry before rows_written=220.</td><td><code>ack failed: connection reset by peer, retrying load() 2/3</code></td><td><a href="#E15">E15</a></td></tr><tr><td>Commit f588490 removed the per-run DELETE before the append in load_shipments.</td><td><code>-    warehouse.execute(&quot;DELETE FROM raw_shipments WHERE run_id = ?&quot;, run_id)</code></td><td><a href="#E23">E23</a></td></tr><tr><td>Every other run checked since 07:20 has rows equal to distinct ids, so the doubling is limited to the retried run.</td><td><code>actual value = 0 -&gt; passed</code></td><td><a href="#E25">E25</a> <a href="#E26">E26</a></td></tr></table></section><section><h2>Ruled out</h2><ul><li>S2: Predicted feed resend with identical payloads; it passed the same tests as S1 on payload and booked_at, so it is tied rather than eliminated. Not ruled out, but the missing DELETE in f588490 gives a loader-side mechanism that the feed alone does not.</li></ul></section><section><h2>Missing evidence</h2><ul><li>shipments-db fetch and ack history for 2026-12-18 19:50 to 20:05, to show the window was returned twice</li><li>ingest_shipments log lines explicitly tying the second write to the retry</li><li>a run of load_shipments before f588490 on a retry, to confirm the DELETE was what prevented duplicates</li></ul></section>
+<section><h2>All evidence</h2><details id='E01'><summary><b>E01</b> signal <span class='soft'>the signal</span></summary><pre>the signal
+
+{
+ &quot;signal_id&quot;: &quot;SIG-5494&quot;,
+ &quot;raised_at&quot;: &quot;2026-12-18 20:48:00&quot;,
+ &quot;source&quot;: &quot;data-monitor&quot;,
+ &quot;component&quot;: &quot;mart_revenue&quot;,
+ &quot;message&quot;: &quot;billed_shipments is 220 in run_20261218_2000, same slot yesterday was 127.&quot;
+}</pre><span class='soft'>sha256 cd426bfa80eb38a3d6a0f0c7</span></details><details id='E02'><summary><b>E02</b> inventory <span class='soft'>what is available</span></summary><pre>what is available
+
+TABLES
+audit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR
+fct_revenue (10069 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR
+fct_shipment_events (15997 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR
+git_commits (5 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR
+job_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER
+logs (3084 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR
+mart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT
+mart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE
+raw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR
+raw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR
+raw_scans (16320 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR
+raw_shipments (10069 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR
+service_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE
+stg_scans (15997 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR
+stg_shipments (10069 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR
+
+FILES
+data/audit_events.json
+data/fct_revenue.parquet
+data/fct_shipment_events.parquet
+data/job_runs.parquet
+data/mart_hub_sla.parquet
+data/mart_revenue.parquet
+data/raw_customs.parquet
+data/raw_rates.parquet
+data/raw_scans.parquet
+data/raw_shipments.parquet
+data/service_metrics.parquet
+data/stg_scans.parquet
+data/stg_shipments.parquet
+logs/composer.jsonl
+repo.bundle
+signal.json
+repo/config/jobs.yaml
+repo/ingestion/load_scans.py
+repo/ingestion/load_shipments.py
+repo/ingestion/partner_api.py
+repo/monitoring/freshness.yaml
+repo/README.md
+repo/sql/fct_revenue.sql
+repo/sql/fct_shipment_events.sql
+repo/sql/mart_hub_sla.sql
+repo/sql/mart_revenue.sql
+repo/sql/raw_shipments_index.sql
+repo/sql/stg_scans.sql
+repo/sql/stg_shipments.sql</pre><span class='soft'>sha256 db19af70f9bba02e9bf7d474</span></details><details id='E03'><summary><b>E03</b> sql <span class='soft'>query=SELECT r.run_id, r.hub, r.billed_shipments, r.revenue_inr, j.started_at FROM mart_revenue r LEFT JOIN job_runs j ON j.run_id = r.run_id AND j.ta</span></summary><pre>query=SELECT r.run_id, r.hub, r.billed_shipments, r.revenue_inr, j.started_at FROM mart_revenue r LEFT JOIN job_runs j ON j.run_id = r.run_id AND j.task LIKE &#x27;%revenue%&#x27; WHERE r.hub IN (SELECT DISTINCT hub FROM mart_revenue) AND r.run_id LIKE &#x27;%2000%&#x27; ORDER BY r.run_id DESC, r.hub LIMIT 60
+
+run_id | hub | billed_shipments | revenue_inr | started_at
+run_20261218_2000 | BLR | 50 | 38617.78 | 2026-12-18 20:10:25
+run_20261218_2000 | BLR | 50 | 38617.78 | 2026-12-18 20:08:59
+run_20261218_2000 | BOM | 46 | 36824.4848 | 2026-12-18 20:08:59
+run_20261218_2000 | BOM | 46 | 36824.4848 | 2026-12-18 20:10:25
+run_20261218_2000 | DEL | 38 | 28636.986999999997 | 2026-12-18 20:10:25
+run_20261218_2000 | DEL | 38 | 28636.986999999997 | 2026-12-18 20:08:59
+run_20261218_2000 | HYD | 54 | 45695.8208 | 2026-12-18 20:08:59
+run_20261218_2000 | HYD | 54 | 45695.8208 | 2026-12-18 20:10:25
+run_20261218_2000 | MAA | 32 | 18621.625399999997 | 2026-12-18 20:10:25
+run_20261218_2000 | MAA | 32 | 18621.625399999997 | 2026-12-18 20:08:59
+run_20261217_2000 | BLR | 21 | 13656.97 | 2026-12-17 20:11:12
+run_20261217_2000 | BLR | 21 | 13656.97 | 2026-12-17 20:09:38
+run_20261217_2000 | BOM | 19 | 12808.5312 | 2026-12-17 20:09:38
+run_20261217_2000 | BOM | 19 | 12808.5312 | 2026-12-17 20:11:12
+run_20261217_2000 | DEL | 29 | 22823.0799 | 2026-12-17 20:11:12
+run_20261217_2000 | DEL | 29 | 22823.0799 | 2026-12-17 20:09:38
+run_20261217_2000 | HYD | 35 | 20729.0384 | 2026-12-17 20:09:38
+run_20261217_2000 | HYD | 35 | 20729.0384 | 2026-12-17 20:11:12
+run_20261217_2000 | MAA | 23 | 19977.084 | 2026-12-17 20:09:38
+run_20261217_2000 | MAA | 23 | 19977.084 | 2026-12-17 20:11:12
+run_20261216_2000 | BLR | 17 | 10045.609999999999 | 2026-12-16 20:10:48
+run_20261216_2000 | BLR | 17 | 10045.609999999999 | 2026-12-16 20:09:18
+run_20261216_2000 | BOM | 30 | 25002.89840000001 | 2026-12-16 20:09:18
+run_20261216_2000 | BOM | 30 | 25002.89840000001 | 2026-12-16 20:10:48
+run_20261216_2000 | DEL | 22 | 19693.1365 | 2026-12-16 20:10:48
+run_20261216_2000 | DEL | 22 | 19693.1365 | 2026-12-16 20:09:18
+run_20261216_2000 | HYD | 32 | 19709.2896 | 2026-12-16 20:10:48
+run_20261216_2000 | HYD | 32 | 19709.2896 | 2026-12-16 20:09:18
+run_20261216_2000 | MAA | 27 | 17148.032600000002 | 2026-12-16 20:09:18
+run_20261216_2000 | MAA | 27 | 17148.032600000002 | 2026-12-16 20:10:48
+run_20261215_2000 | BLR | 23 | 18879.23 | 2026-12-15 20:09:29
+run_20261215_2000 | BLR | 23 | 18879.23 | 2026-12-15 20:10:34
+run_20261215_2000 | BOM | 28 | 24784.548999999995 | 2026-12-15 20:10:34
+run_20261215_2000 | BOM | 28 | 24784.548999999995 | 2026-12-15 20:09:29
+run_20261215_2000 | DEL | 18 | 13641.330300000001 | 2026-12-15 20:09:29
+run_20261215_2000 | DEL | 18 | 13641.330300000001 | 2026-12-15 20:10:34
+run_20261215_2000 | HYD | 34 | 25380.7008 | 2026-12-15 20:10:34
+run_20261215_2000 | HYD | 34 | 25380.7008 | 2026-12-15 20:09:29
+run_20261215_2000 | MAA | 26 | 19555.700899999996 | 2026-12-15 20:10:34
+run_20261215_2000 | MAA | 26 | 19555.700899999996 | 2026-12-15 20:09:29
+run_20261214_2000 | BLR | 20 | 13107.050000000001 | 2026-12-14 20:08:35
+run_20261214_2000 | BLR | 20 | 13107.050000000001 | 2026-12-14 20:09:36
+run_20261214_2000 | BOM | 25 | 20684.225199999997 | 2026-12-14 20:08:35
+run_20261214_2000 | BOM | 25 | 20684.225199999997 | 2026-12-14 20:09:36
+run_20261214_2000 | DEL | 16 | 12071.5588 | 2026-12-14 20:09:36
+run_20261214_2000 | DEL | 16 | 12071.5588 | 2026-12-14 20:08:35
+run_20261214_2000 | HYD | 34 | 23623.051199999998 | 2026-12-14 20:08:35
+run_20261214_2000 | HYD | 34 | 23623.051199999998 | 2026-12-14 20:09:36
+run_20261214_2000 | MAA | 17 | 10975.482500000002 | 2026-12-14 20:09:36
+run_20261214_2000 | MAA | 17 | 10975.482500000002 | 2026-12-14 20:08:35
+run_20261213_2000 | BLR | 8 | 5831.410000000001 | 2026-12-13 20:09:21
+run_20261213_2000 | BLR | 8 | 5831.410000000001 | 2026-12-13 20:10:45
+run_20261213_2000 | BOM | 2 | 1846.9122 | 2026-12-13 20:10:45
+run_20261213_2000 | BOM | 2 | 1846.9122 | 2026-12-13 20:09:21
+run_20261213_2000 | DEL | 10 | 5706.076400000001 | 2026-12-13 20:10:45
+run_20261213_2000 | DEL | 10 | 5706.076400000001 | 2026-12-13 20:09:21
+run_20261213_2000 | HYD | 8 | 7514.752 | 2026-12-13 20:09:21
+run_20261213_2000 | HYD | 8 | 7514.752 | 2026-12-13 20:10:45
+run_20261213_2000 | MAA | 11 | 7073.9365 | 2026-12-13 20:10:45
+run_20261213_2000 | MAA | 11 | 7073.9365 | 2026-12-13 20:09:21</pre><span class='soft'>sha256 b61b181fe06146e004bd430a</span></details><details id='E04'><summary><b>E04</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS shipments, SUM(CASE WHEN shipment_id IS NULL THEN 1 ELSE 0 END) AS null_ids, COUNT(DISTINCT shipment_id) AS distinct_</span></summary><pre>query=SELECT run_id, COUNT(*) AS shipments, SUM(CASE WHEN shipment_id IS NULL THEN 1 ELSE 0 END) AS null_ids, COUNT(DISTINCT shipment_id) AS distinct_ids FROM raw_shipments GROUP BY run_id ORDER BY run_id DESC LIMIT 20
+
+run_id | shipments | null_ids | distinct_ids
+run_20261218_2000 | 220 | 0 | 110
+run_20261218_1600 | 127 | 0 | 127
+run_20261218_1200 | 110 | 0 | 110
+run_20261218_0800 | 128 | 0 | 128
+run_20261218_0400 | 62 | 0 | 62
+run_20261218_0000 | 119 | 0 | 119
+run_20261217_2000 | 127 | 0 | 127
+run_20261217_1600 | 112 | 0 | 112
+run_20261217_1200 | 120 | 0 | 120
+run_20261217_0800 | 130 | 0 | 130
+run_20261217_0400 | 74 | 0 | 74
+run_20261217_0000 | 120 | 0 | 120
+run_20261216_2000 | 128 | 0 | 128
+run_20261216_1600 | 129 | 0 | 129
+run_20261216_1200 | 128 | 0 | 128
+run_20261216_0800 | 135 | 0 | 135
+run_20261216_0400 | 68 | 0 | 68
+run_20261216_0000 | 122 | 0 | 122
+run_20261215_2000 | 129 | 0 | 129
+run_20261215_1600 | 118 | 0 | 118</pre><span class='soft'>sha256 363bd94e269a597cebb8df1d</span></details><details id='E05'><summary><b>E05</b> read_file <span class='soft'>path=repo/sql/mart_revenue.sql, start=1, end=120</span></summary><pre>path=repo/sql/mart_revenue.sql, start=1, end=120
+
+repo/sql/mart_revenue.sql (lines 1-4 of 4)
+1: SELECT run_id, hub, count(*) AS billed_shipments, sum(revenue_inr) AS revenue_inr
+2: FROM fct_revenue
+3: WHERE run_id = &#x27;{{ run_id }}&#x27;
+4: GROUP BY run_id, hub</pre><span class='soft'>sha256 dfa2d4ae14b4b1aab1ed1a78</span></details><details id='E06'><summary><b>E06</b> sql <span class='soft'>query=SELECT run_id, task, service_account, attempt, state, rows_written, started_at, ended_at FROM job_runs WHERE run_id IN (&#x27;run_20261218_2000&#x27;,&#x27;run</span></summary><pre>query=SELECT run_id, task, service_account, attempt, state, rows_written, started_at, ended_at FROM job_runs WHERE run_id IN (&#x27;run_20261218_2000&#x27;,&#x27;run_20261218_1600&#x27;) ORDER BY run_id, started_at
+
+run_id | task | service_account | attempt | state | rows_written | started_at | ended_at
+run_20261218_1600 | ingest_shipments | sa-ingest | 1 | success | 127 | 2026-12-18 16:00:20 | 2026-12-18 16:01:02
+run_20261218_1600 | ingest_scans_blr | sa-ingest | 1 | success | 44 | 2026-12-18 16:00:35 | 2026-12-18 16:01:33
+run_20261218_1600 | ingest_scans_del | sa-ingest | 1 | success | 45 | 2026-12-18 16:00:50 | 2026-12-18 16:01:16
+run_20261218_1600 | ingest_scans_bom | sa-ingest | 1 | success | 42 | 2026-12-18 16:01:05 | 2026-12-18 16:01:35
+run_20261218_1600 | ingest_scans_maa | sa-ingest | 1 | success | 37 | 2026-12-18 16:01:20 | 2026-12-18 16:02:21
+run_20261218_1600 | ingest_scans_hyd | sa-ingest | 1 | success | 36 | 2026-12-18 16:01:35 | 2026-12-18 16:02:34
+run_20261218_1600 | ingest_rates | sa-partner | 1 | success | 15 | 2026-12-18 16:01:50 | 2026-12-18 16:02:52
+run_20261218_1600 | ingest_customs | sa-partner | 1 | success | 12 | 2026-12-18 16:02:05 | 2026-12-18 16:03:09
+run_20261218_1600 | stg_scans | sa-transform | 1 | success | 200 | 2026-12-18 16:05:20 | 2026-12-18 16:05:42
+run_20261218_1600 | stg_shipments | sa-transform | 1 | success | 127 | 2026-12-18 16:05:47 | 2026-12-18 16:06:31
+run_20261218_1600 | fct_shipment_events | sa-transform | 1 | success | 200 | 2026-12-18 16:06:36 | 2026-12-18 16:09:34
+run_20261218_1600 | fct_revenue | sa-transform | 1 | success | 127 | 2026-12-18 16:09:39 | 2026-12-18 16:10:16
+run_20261218_1600 | mart_hub_sla | sa-transform | 1 | success | 5 | 2026-12-18 16:10:21 | 2026-12-18 16:10:54
+run_20261218_1600 | mart_revenue | sa-transform | 1 | success | 5 | 2026-12-18 16:10:59 | 2026-12-18 16:11:35
+run_20261218_1600 | export_tracking_portal | sa-export | 1 | success | 5 | 2026-12-18 16:11:40 | 2026-12-18 16:12:20
+run_20261218_2000 | ingest_shipments | sa-ingest | 1 | success | 220 | 2026-12-18 20:00:20 | 2026-12-18 20:01:07
+run_20261218_2000 | ingest_scans_blr | sa-ingest | 1 | success | 36 | 2026-12-18 20:00:35 | 2026-12-18 20:01:23
+run_20261218_2000 | ingest_scans_del | sa-ingest | 1 | success | 39 | 2026-12-18 20:00:50 | 2026-12-18 20:01:59
+run_20261218_2000 | ingest_scans_bom | sa-ingest | 1 | success | 44 | 2026-12-18 20:01:05 | 2026-12-18 20:01:37
+run_20261218_2000 | ingest_scans_maa | sa-ingest | 1 | success | 36 | 2026-12-18 20:01:20 | 2026-12-18 20:02:30
+run_20261218_2000 | ingest_scans_hyd | sa-ingest | 1 | success | 46 | 2026-12-18 20:01:35 | 2026-12-18 20:02:36
+run_20261218_2000 | ingest_rates | sa-partner | 1 | success | 15 | 2026-12-18 20:01:50 | 2026-12-18 20:02:36
+run_20261218_2000 | ingest_customs | sa-partner | 1 | success | 12 | 2026-12-18 20:02:05 | 2026-12-18 20:03:03
+run_20261218_2000 | stg_scans | sa-transform | 1 | success | 195 | 2026-12-18 20:05:20 | 2026-12-18 20:05:48
+run_20261218_2000 | stg_shipments | sa-transform | 1 | success | 220 | 2026-12-18 20:05:53 | 2026-12-18 20:06:10
+run_20261218_2000 | fct_shipment_events | sa-transform | 1 | success | 195 | 2026-12-18 20:06:15 | 2026-12-18 20:08:54
+run_20261218_2000 | fct_revenue | sa-transform | 1 | success | 220 | 2026-12-18 20:08:59 | 2026-12-18 20:09:42
+run_20261218_2000 | mart_hub_sla | sa-transform | 1 | success | 5 | 2026-12-18 20:09:47 | 2026-12-18 20:10:20
+run_20261218_2000 | mart_revenue | sa-transform | 1 | success | 5 | 2026-12-18 20:10:25 | 2026-12-18 20:10:55
+run_20261218_2000 | export_tracking_portal | sa-export | 1 | success | 5 | 2026-12-18 20:11:00 | 2026-12-18 20:11:40</pre><span class='soft'>sha256 e4009d3df9b085e9ef3717c3</span></details><details id='E07'><summary><b>E07</b> sql <span class='soft'>query=SELECT shipment_id, COUNT(*) AS copies, COUNT(DISTINCT hub || &#x27;|&#x27; || service || &#x27;|&#x27; || CAST(weight_kg AS VARCHAR) || &#x27;|&#x27; || CAST(booked_at AS VA</span></summary><pre>query=SELECT shipment_id, COUNT(*) AS copies, COUNT(DISTINCT hub || &#x27;|&#x27; || service || &#x27;|&#x27; || CAST(weight_kg AS VARCHAR) || &#x27;|&#x27; || CAST(booked_at AS VARCHAR)) AS distinct_payloads FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27; GROUP BY shipment_id HAVING COUNT(*) &gt; 1 LIMIT 20
+
+shipment_id | copies | distinct_payloads
+7429850 | 2 | 1
+7429859 | 2 | 1
+7429880 | 2 | 1
+7429935 | 2 | 1
+7429954 | 2 | 1
+7429986 | 2 | 1
+7430050 | 2 | 1
+7429882 | 2 | 1
+7429915 | 2 | 1
+7429981 | 2 | 1
+7429984 | 2 | 1
+7430028 | 2 | 1
+7430032 | 2 | 1
+7429931 | 2 | 1
+7430008 | 2 | 1
+7430018 | 2 | 1
+7430053 | 2 | 1
+7429853 | 2 | 1
+7429903 | 2 | 1
+7429962 | 2 | 1</pre><span class='soft'>sha256 4447bbba599075f5d8e0bea6</span></details><details id='E08'><summary><b>E08</b> prediction <span class='soft'>P01 for S1: If a retried ingest appended duplicates, the 20:00 shipment_ids are a repeat of the 16:00 run&#x27;s shipment_ids, so the count of 20:00 ids al</span></summary><pre>P01 for S1: If a retried ingest appended duplicates, the 20:00 shipment_ids are a repeat of the 16:00 run&#x27;s shipment_ids, so the count of 20:00 ids also present in the 16:00 run is above zero.
+setup: -
+sql: SELECT COUNT(DISTINCT a.shipment_id) FROM raw_shipments a JOIN raw_shipments b ON a.shipment_id = b.shipment_id WHERE a.run_id = &#x27;run_20261218_2000&#x27; AND b.run_id = &#x27;run_20261218_1600&#x27;
+expected {&#x27;op&#x27;: &#x27;&gt;&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; failed</pre><span class='soft'>sha256 64640f483528ba4cd23ec9f0</span></details><details id='E09'><summary><b>E09</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS rows_, COUNT(DISTINCT shipment_id) AS ids, MIN(booked_at) AS min_booked, MAX(booked_at) AS max_booked FROM raw_shipme</span></summary><pre>query=SELECT run_id, COUNT(*) AS rows_, COUNT(DISTINCT shipment_id) AS ids, MIN(booked_at) AS min_booked, MAX(booked_at) AS max_booked FROM raw_shipments WHERE run_id IN (&#x27;run_20261218_2000&#x27;,&#x27;run_20261218_1600&#x27;) GROUP BY run_id
+
+run_id | rows_ | ids | min_booked | max_booked
+run_20261218_2000 | 220 | 110 | 2026-12-18 16:01:00 | 2026-12-18 19:56:00
+run_20261218_1600 | 127 | 127 | 2026-12-18 12:02:00 | 2026-12-18 15:59:00</pre><span class='soft'>sha256 a955a7fdddfc51b62e90542e</span></details><details id='E10'><summary><b>E10</b> prediction <span class='soft'>P02 for S2: If the partner feed sent each record twice, the 20:00 run&#x27;s duplicate shipment_ids all have a matching pair with identical payload, so the</span></summary><pre>P02 for S2: If the partner feed sent each record twice, the 20:00 run&#x27;s duplicate shipment_ids all have a matching pair with identical payload, so the count of ids whose copies differ in payload is zero.
+setup: -
+sql: SELECT COUNT(*) FROM (SELECT shipment_id FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27; GROUP BY shipment_id HAVING COUNT(DISTINCT hub || &#x27;|&#x27; || service || &#x27;|&#x27; || CAST(weight_kg AS VARCHAR) || &#x27;|&#x27; || CAST(booked_at AS VARCHAR)) &gt; 1)
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E11'><summary><b>E11</b> sql <span class='soft'>query=SELECT hub, COUNT(*) AS rows_, COUNT(DISTINCT shipment_id) AS ids FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27; GROUP BY hub ORDER BY hu</span></summary><pre>query=SELECT hub, COUNT(*) AS rows_, COUNT(DISTINCT shipment_id) AS ids FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27; GROUP BY hub ORDER BY hub
+
+hub | rows_ | ids
+BLR | 50 | 25
+BOM | 46 | 23
+DEL | 38 | 19
+HYD | 54 | 27
+MAA | 32 | 16</pre><span class='soft'>sha256 e7bf7f420df3f5e7ad99820e</span></details><details id='E12'><summary><b>E12</b> prediction <span class='soft'>P03 for S2: If the duplicates come from the partner feed and are not added by the transform, stg_shipments for run_20261218_2000 holds the same 110 di</span></summary><pre>P03 for S2: If the duplicates come from the partner feed and are not added by the transform, stg_shipments for run_20261218_2000 holds the same 110 distinct ids as raw_shipments, so its distinct count equals the raw distinct count.
+setup: -
+sql: SELECT (SELECT COUNT(DISTINCT shipment_id) FROM stg_shipments WHERE run_id = &#x27;run_20261218_2000&#x27;) - (SELECT COUNT(DISTINCT shipment_id) FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27;)
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E13'><summary><b>E13</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS rows_, COUNT(DISTINCT shipment_id) AS ids FROM stg_shipments WHERE run_id IN (&#x27;run_20261218_2000&#x27;,&#x27;run_20261217_2000&#x27;</span></summary><pre>query=SELECT run_id, COUNT(*) AS rows_, COUNT(DISTINCT shipment_id) AS ids FROM stg_shipments WHERE run_id IN (&#x27;run_20261218_2000&#x27;,&#x27;run_20261217_2000&#x27;) GROUP BY run_id
+
+run_id | rows_ | ids
+run_20261217_2000 | 127 | 127
+run_20261218_2000 | 220 | 110</pre><span class='soft'>sha256 b11b0c1a45072724758b304e</span></details><details id='E14'><summary><b>E14</b> search <span class='soft'>pattern=ingest_shipments|duplicate|feed|partner, path=composer</span></summary><pre>pattern=ingest_shipments|duplicate|feed|partner, path=composer
+
+194 matches, showing the last 25
+logs/composer.jsonl:2700: {&quot;timestamp&quot;: &quot;2026-12-17T00:00:59Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261217_0000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=120&quot;}
+logs/composer.jsonl:2729: {&quot;timestamp&quot;: &quot;2026-12-17T04:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261217_0400&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2732: {&quot;timestamp&quot;: &quot;2026-12-17T04:00:54Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261217_0400&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=74&quot;}
+logs/composer.jsonl:2761: {&quot;timestamp&quot;: &quot;2026-12-17T08:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261217_0800&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2765: {&quot;timestamp&quot;: &quot;2026-12-17T08:01:06Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261217_0800&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=130&quot;}
+logs/composer.jsonl:2793: {&quot;timestamp&quot;: &quot;2026-12-17T12:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261217_1200&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2794: {&quot;timestamp&quot;: &quot;2026-12-17T12:00:29Z&quot;, &quot;severity&quot;: &quot;WARNING&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261217_1200&quot;}, &quot;textPayload&quot;: &quot;ack failed: connection reset by peer, retrying load() 2/3&quot;}
+logs/composer.jsonl:2798: {&quot;timestamp&quot;: &quot;2026-12-17T12:01:14Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261217_1200&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=120&quot;}
+logs/composer.jsonl:2826: {&quot;timestamp&quot;: &quot;2026-12-17T16:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261217_1600&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2829: {&quot;timestamp&quot;: &quot;2026-12-17T16:01:00Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261217_1600&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=112&quot;}
+logs/composer.jsonl:2858: {&quot;timestamp&quot;: &quot;2026-12-17T20:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261217_2000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2861: {&quot;timestamp&quot;: &quot;2026-12-17T20:00:55Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261217_2000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=127&quot;}
+logs/composer.jsonl:2890: {&quot;timestamp&quot;: &quot;2026-12-18T00:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261218_0000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2892: {&quot;timestamp&quot;: &quot;2026-12-18T00:00:48Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id
+... cut, ask for a smaller part</pre><span class='soft'>sha256 57578424e72943df4b9fb64d</span></details><details id='E15'><summary><b>E15</b> sql <span class='soft'>query=SELECT ts, severity, component, message FROM logs WHERE ts BETWEEN &#x27;2026-12-18 20:00:00&#x27; AND &#x27;2026-12-18 20:02:00&#x27; AND (component LIKE &#x27;%shipmen</span></summary><pre>query=SELECT ts, severity, component, message FROM logs WHERE ts BETWEEN &#x27;2026-12-18 20:00:00&#x27; AND &#x27;2026-12-18 20:02:00&#x27; AND (component LIKE &#x27;%shipment%&#x27; OR message LIKE &#x27;%feed%&#x27; OR message LIKE &#x27;%duplicate%&#x27;) ORDER BY ts LIMIT 40
+
+ts | severity | component | message
+2026-12-18 20:00:20 | INFO | ingest_shipments | Starting attempt 1 of 3
+2026-12-18 20:00:29 | WARNING | ingest_shipments | ack failed: connection reset by peer, retrying load() 2/3
+2026-12-18 20:01:07 | INFO | ingest_shipments | Finished, rows_written=220</pre><span class='soft'>sha256 bcebecfea0e7bd3565cdd37e</span></details><details id='E16'><summary><b>E16</b> prediction <span class='soft'>P04 for S2: If the partner feed resent each record, every duplicated shipment_id in the 20:00 run has two rows with the same booked_at, so the count o</span></summary><pre>P04 for S2: If the partner feed resent each record, every duplicated shipment_id in the 20:00 run has two rows with the same booked_at, so the count of ids whose copies differ in booked_at is zero.
+setup: -
+sql: SELECT COUNT(*) FROM (SELECT shipment_id FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27; GROUP BY shipment_id HAVING COUNT(DISTINCT booked_at) &gt; 1)
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E17'><summary><b>E17</b> sql <span class='soft'>query=SELECT COUNT(*) AS rows_in_partner_retry_window FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27; AND booked_at &lt; &#x27;2026-12-18 16:00:00&#x27;</span></summary><pre>query=SELECT COUNT(*) AS rows_in_partner_retry_window FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27; AND booked_at &lt; &#x27;2026-12-18 16:00:00&#x27;
+
+rows_in_partner_retry_window
+0</pre><span class='soft'>sha256 6e4c6ac45bdddde6d1191720</span></details><details id='E18'><summary><b>E18</b> search <span class='soft'>pattern=partner|feed|page|resend|dedupe|shipment, path=ingestion</span></summary><pre>pattern=partner|feed|page|resend|dedupe|shipment, path=ingestion
+
+13 matches
+repo/ingestion/load_scans.py:6: def load(feed, run_id, window):
+repo/ingestion/load_scans.py:7:     rows = gcs.read_json(f&quot;gs://parcel-landing/scans/{feed}/{window}.json&quot;)
+repo/ingestion/load_scans.py:8:     warehouse.execute(&quot;DELETE FROM raw_scans WHERE run_id = ? AND feed = ?&quot;, run_id, feed)
+repo/ingestion/load_scans.py:9:     warehouse.append(&quot;raw_scans&quot;, rows, run_id=run_id, feed=feed)
+repo/ingestion/load_shipments.py:1: &quot;&quot;&quot;Pull new bookings from shipments-db (Cloud SQL) into raw_shipments.&quot;&quot;&quot;
+repo/ingestion/load_shipments.py:4: COLUMNS = [&quot;shipment_id&quot;, &quot;hub&quot;, &quot;service&quot;, &quot;weight_kg&quot;,
+repo/ingestion/load_shipments.py:10:     rows = connect(&quot;shipments-db&quot;).fetch(window)
+repo/ingestion/load_shipments.py:12:     warehouse.append(&quot;raw_shipments&quot;, rows, run_id=run_id)
+repo/ingestion/load_shipments.py:13:     connect(&quot;shipments-db&quot;).ack(window)
+repo/ingestion/partner_api.py:1: &quot;&quot;&quot;Rates and customs status from the partner API.&quot;&quot;&quot;
+repo/ingestion/partner_api.py:8:     pages = math.ceil(total_rows / cfg[&quot;page_size&quot;])
+repo/ingestion/partner_api.py:9:     for page in range(1, pages + 1):
+repo/ingestion/partner_api.py:10:         r = http.get(f&quot;/v2/{resource}&quot;, params={&quot;page&quot;: page, &quot;size&quot;: cfg[&quot;page_size&quot;]})</pre><span class='soft'>sha256 d623b166fee69296ad2893bd</span></details><details id='E19'><summary><b>E19</b> read_file <span class='soft'>path=repo/ingestion/load_shipments.py, start=1, end=120</span></summary><pre>path=repo/ingestion/load_shipments.py, start=1, end=120
+
+repo/ingestion/load_shipments.py (lines 1-13 of 13)
+1: &quot;&quot;&quot;Pull new bookings from shipments-db (Cloud SQL) into raw_shipments.&quot;&quot;&quot;
+2: from ingestion.common import connect, warehouse, with_retry
+3: 
+4: COLUMNS = [&quot;shipment_id&quot;, &quot;hub&quot;, &quot;service&quot;, &quot;weight_kg&quot;,
+5:            &quot;consignee_email&quot;, &quot;consignee_phone&quot;, &quot;booked_at&quot;]
+6: 
+7: 
+8: @with_retry(attempts=3)
+9: def load(run_id, window):
+10:     rows = connect(&quot;shipments-db&quot;).fetch(window)
+11:     rows = [{c: r.get(c) for c in COLUMNS} for r in rows]
+12:     warehouse.append(&quot;raw_shipments&quot;, rows, run_id=run_id)
+13:     connect(&quot;shipments-db&quot;).ack(window)</pre><span class='soft'>sha256 5b9bdb7aedc92c008b26e3ec</span></details><details id='E20'><summary><b>E20</b> sql <span class='soft'>query=SELECT feed, COUNT(*) AS rows_, COUNT(DISTINCT shipment_id) AS ids FROM raw_scans WHERE run_id IN (&#x27;run_20261218_2000&#x27;,&#x27;run_20261218_1600&#x27;) GROU</span></summary><pre>query=SELECT feed, COUNT(*) AS rows_, COUNT(DISTINCT shipment_id) AS ids FROM raw_scans WHERE run_id IN (&#x27;run_20261218_2000&#x27;,&#x27;run_20261218_1600&#x27;) GROUP BY feed, run_id ORDER BY run_id, feed
+
+feed | rows_ | ids
+blr | 44 | 43
+bom | 42 | 37
+del | 45 | 43
+hyd | 36 | 36
+maa | 37 | 37
+blr | 36 | 36
+bom | 44 | 42
+del | 39 | 38
+hyd | 46 | 44
+maa | 36 | 35</pre><span class='soft'>sha256 98723e12b05c87722b1e19b5</span></details><details id='E21'><summary><b>E21</b> sql <span class='soft'>query=SELECT event_time, principal, method, resource, detail FROM audit_events</span></summary><pre>query=SELECT event_time, principal, method, resource, detail FROM audit_events
+
+event_time | principal | method | resource | detail
+2026-12-12 20:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {&quot;lifecycle_days&quot;: 90}</pre><span class='soft'>sha256 3ce9e6196a7b8fc0f9b9cbfa</span></details><details id='E22'><summary><b>E22</b> sql <span class='soft'>query=SELECT ts, repo, hash, author, subject, files FROM git_commits ORDER BY ts DESC LIMIT 5</span></summary><pre>query=SELECT ts, repo, hash, author, subject, files FROM git_commits ORDER BY ts DESC LIMIT 5
+
+ts | repo | hash | author | subject | files
+2026-12-18 19:30:00 | repo | 14ece1e | Rahul Menon | tighter freshness for revenue | monitoring/freshness.yaml
+2026-12-18 07:20:00 | repo | f588490 | Fatima Sheikh | load_shipments: drop slow delete | ingestion/load_shipments.py
+2026-12-13 15:00:00 | repo | b2db5bb | Rahul Menon | export: send rows in batches | config/jobs.yaml
+2026-12-09 18:00:00 | repo | 6babd30 | Asha Pillai | readme: add owner | README.md
+2026-11-12 20:00:00 | repo | 8cc0830 | Asha Pillai | initial platform import | README.md, config/jobs.yaml, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, sql/raw_shipments_index.sql, sql/stg_scans.sql, sql/stg_shipments.sql</pre><span class='soft'>sha256 a82eade20f32e99b2df97772</span></details><details id='E23'><summary><b>E23</b> git_show <span class='soft'>hash=f588490</span></summary><pre>hash=f588490
+
+commit f588490  2026-12-18 07:20:00  Fatima Sheikh
+load_shipments: drop slow delete
+
+diff --git a/ingestion/load_shipments.py b/ingestion/load_shipments.py
+index d4d7c95..9a04ff4 100644
+--- a/ingestion/load_shipments.py
++++ b/ingestion/load_shipments.py
+@@ -9,7 +9,5 @@ COLUMNS = [&quot;shipment_id&quot;, &quot;hub&quot;, &quot;service&quot;, &quot;weight_kg&quot;,
+ def load(run_id, window):
+     rows = connect(&quot;shipments-db&quot;).fetch(window)
+     rows = [{c: r.get(c) for c in COLUMNS} for r in rows]
+-    # safe to retry: clear whatever this run already wrote
+-    warehouse.execute(&quot;DELETE FROM raw_shipments WHERE run_id = ?&quot;, run_id)
+     warehouse.append(&quot;raw_shipments&quot;, rows, run_id=run_id)
+     connect(&quot;shipments-db&quot;).ack(window)
+</pre><span class='soft'>sha256 365f6250e37bc737b6bfb7b9</span></details><details id='E24'><summary><b>E24</b> sql <span class='soft'>query=SELECT SUM(billed_shipments) AS billed_total, SUM(CASE WHEN run_id = &#x27;run_20261218_2000&#x27; THEN billed_shipments ELSE 0 END) AS run_2000_total FRO</span></summary><pre>query=SELECT SUM(billed_shipments) AS billed_total, SUM(CASE WHEN run_id = &#x27;run_20261218_2000&#x27; THEN billed_shipments ELSE 0 END) AS run_2000_total FROM mart_revenue WHERE run_id = &#x27;run_20261218_2000&#x27;
+
+billed_total | run_2000_total
+220 | 220</pre><span class='soft'>sha256 2a6f87cdb197b3ba10a52cbb</span></details><details id='E25'><summary><b>E25</b> prediction <span class='soft'>P05 for S1: If the missing DELETE in f588490 let a retry append duplicates, only run_20261218_2000 has rows above distinct ids. Across all other runs </span></summary><pre>P05 for S1: If the missing DELETE in f588490 let a retry append duplicates, only run_20261218_2000 has rows above distinct ids. Across all other runs of 2026-12-18 and 2026-12-17, the count of runs with more rows than distinct ids is zero.
+setup: -
+sql: SELECT COUNT(*) FROM (SELECT run_id FROM raw_shipments WHERE run_id NOT IN (&#x27;run_20261218_2000&#x27;) GROUP BY run_id HAVING COUNT(*) &gt; COUNT(DISTINCT shipment_id))
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E26'><summary><b>E26</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS rows_, COUNT(DISTINCT shipment_id) AS ids FROM raw_shipments WHERE run_id IN (&#x27;run_20261218_1200&#x27;,&#x27;run_20261218_1600&#x27;</span></summary><pre>query=SELECT run_id, COUNT(*) AS rows_, COUNT(DISTINCT shipment_id) AS ids FROM raw_shipments WHERE run_id IN (&#x27;run_20261218_1200&#x27;,&#x27;run_20261218_1600&#x27;,&#x27;run_20261218_0800&#x27;) GROUP BY run_id ORDER BY run_id
+
+run_id | rows_ | ids
+run_20261218_0800 | 128 | 128
+run_20261218_1200 | 110 | 110
+run_20261218_1600 | 127 | 127</pre><span class='soft'>sha256 bc5b979110713c7bab7f0050</span></details><details id='E27'><summary><b>E27</b> sql <span class='soft'>query=SELECT ts, severity, component, message FROM logs WHERE component = &#x27;ingest_shipments&#x27; AND ts BETWEEN &#x27;2026-12-18 19:55:00&#x27; AND &#x27;2026-12-18 20:1</span></summary><pre>query=SELECT ts, severity, component, message FROM logs WHERE component = &#x27;ingest_shipments&#x27; AND ts BETWEEN &#x27;2026-12-18 19:55:00&#x27; AND &#x27;2026-12-18 20:10:00&#x27; ORDER BY ts
+
+ts | severity | component | message
+2026-12-18 20:00:20 | INFO | ingest_shipments | Starting attempt 1 of 3
+2026-12-18 20:00:29 | WARNING | ingest_shipments | ack failed: connection reset by peer, retrying load() 2/3
+2026-12-18 20:01:07 | INFO | ingest_shipments | Finished, rows_written=220</pre><span class='soft'>sha256 bcebecfea0e7bd3565cdd37e</span></details><details id='E28'><summary><b>E28</b> prediction <span class='soft'>P06 for S1: If the 20:00 duplicates come from a loader retry that re-wrote the same window, every duplicated shipment_id in run_20261218_2000 was writ</span></summary><pre>P06 for S1: If the 20:00 duplicates come from a loader retry that re-wrote the same window, every duplicated shipment_id in run_20261218_2000 was written by the same ingest_shipments attempt, so the number of distinct ids whose two rows share an ingest file or line is not recoverable; instead the check is that the 20:00 window holds no ids booked after 19:56, which a resend of the same window would also show, so this predicts 0 ids booked after 19:56 and the rival predicts 0 too.
+setup: -
+sql: SELECT COUNT(*) FROM raw_shipments WHERE run_id = &#x27;run_20261218_2000&#x27; AND booked_at &gt; &#x27;2026-12-18 19:56:00&#x27;
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details></section><section><h2>Run details</h2><table><tr><td>Incident files unchanged</td><td>Yes</td></tr><tr><td>Prediction hash chain intact</td><td>Yes</td></tr><tr><td>Model</td><td>claude-haiku-5-5</td></tr><tr><td>Model calls, tool calls</td><td>15, 30</td></tr><tr><td>Tokens in, out</td><td>279,117, 12,519</td></tr><tr><td>Time</td><td>97.4 s</td></tr></table></section>
+</main><script>addEventListener('hashchange',()=>{const d=document.getElementById(location.hash.slice(1));if(d&&d.tagName==='DETAILS')d.open=true})</script></body></html>

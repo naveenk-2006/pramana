@@ -1,0 +1,21 @@
+{
+ "incident": "inc-06",
+ "fault": "page_size",
+ "split": "held_out",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "LOW",
+ "root_cause": "config/jobs.yaml page_size for ingest_rates was lowered in commit cb1c010 (rates: smaller pages to save memory), which raised the request count per run against a 60/min partner limit",
+ "summary": "Commit cb1c010 by Fatima Sheikh at 10:50 on 2026-12-11 changed ingest_rates page_size in config/jobs.yaml to a smaller value. The 12:01 and 16:01 runs then needed 84 pages instead of 9, hit the partner's 60/min limit on page 61, and failed all three retries. Rates have not been refreshed since 08:02, and fct_revenue and mart_revenue were skipped for those runs.",
+ "model": "claude-haiku-5-5",
+ "calls": 9,
+ "input_tokens": 111791,
+ "output_tokens": 18860,
+ "seconds": 87.9,
+ "tool_calls": 18,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

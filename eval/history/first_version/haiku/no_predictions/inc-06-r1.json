@@ -1,0 +1,21 @@
+{
+ "incident": "inc-06",
+ "fault": "page_size",
+ "split": "held_out",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit cb1c010 by Fatima Sheikh changed config/jobs.yaml ingest_rates page_size from 500 to 50, deployed at 10:52 UTC. Partner-api enforces X-RateLimit-Limit 60/min, which the job exceeds mid-run.",
+ "summary": "ingest_rates has failed on runs run_20261211_1200 and run_20261211_1600, each after 3 of 3 attempts. The cause is commit cb1c010 (10:50 UTC), which cut page_size from 500 to 50, so each run makes 84 requests instead of 9 and partner-api returns HTTP 429 on page 61 of 84. As a result raw_rates has no rows for either failed run, and fct_revenue and mart_revenue have none either.",
+ "model": "claude-haiku-5-5",
+ "calls": 11,
+ "input_tokens": 204780,
+ "output_tokens": 17841,
+ "seconds": 95.7,
+ "tool_calls": 33,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

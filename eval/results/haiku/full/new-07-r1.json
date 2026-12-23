@@ -1,0 +1,21 @@
+{
+ "incident": "new-07",
+ "fault": "shifted_clock",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "HIGH",
+ "root_cause": "hyd feed scanned_at values arrive later than the run end, starting with run_20261208_0800 (scans from 09:34:00 to 13:29:00 against ended_at 08:02:11)",
+ "summary": "Since the hyd batch run_20261208_0800, every hyd scan has a scanned_at later than the end of the run that loaded it, and the 5,775 affected rows are all from hyd. Non-hyd feeds are unaffected, and our load code did not change for that batch, so the timestamps appear to come from the hyd source. The downstream mart_hub_sla also reads these rows, but its numbers were not checked.",
+ "model": "claude-haiku-5-5",
+ "calls": 10,
+ "input_tokens": 135953,
+ "output_tokens": 19368,
+ "seconds": 106.5,
+ "tool_calls": 22,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

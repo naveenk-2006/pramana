@@ -1,0 +1,21 @@
+{
+ "incident": "new-09",
+ "fault": "disabled_secret",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "secretmanager.versions.disable on shipments-db-password version 7 by principal [EMAIL-2ba2], while version 8 was added at 2026-12-07 21:54:00; ingest_shipments reads version 7",
+ "summary": "Secret shipments-db-password version 7 was disabled at 2026-12-08 02:54:00, and every ingest_shipments attempt since has failed with 'state is DISABLED'. Shipments stopped loading after run_20261208_0000, so stg_shipments, fct_shipment_events and mart_hub_sla were skipped or upstream_failed from run_20261209_1600 onward. The scan and partner ingests kept succeeding.",
+ "model": "claude-haiku-5-5",
+ "calls": 16,
+ "input_tokens": 251276,
+ "output_tokens": 23906,
+ "seconds": 128.9,
+ "tool_calls": 38,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

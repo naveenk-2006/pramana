@@ -1,0 +1,21 @@
+{
+ "incident": "inc-02",
+ "fault": "storage_degraded",
+ "split": "held_out",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "undetermined",
+ "right": false,
+ "confidence": "LOW",
+ "root_cause": "cloud-storage in asia-south1 returned 503 Service Unavailable backendError to all ingest_scans_* reads for run_20261210_1600, with error_rate 0.5654 and p95 3231.5 ms at 16:00",
+ "summary": "The 16:00 run failed because all five ingest_scans_* tasks got 503 backendError from cloud-storage in asia-south1 on every attempt, which stopped stg_scans and mart_hub_sla from running. Storage error rate was 0.5654 at 16:00 against about 0.001 to 0.003 at other hours, and other regional services were normal. The data has no samples after 16:00, so whether the outage ended, and whether the landing files exist, cannot be confirmed.",
+ "model": "claude-haiku-5-5",
+ "calls": 18,
+ "input_tokens": 450762,
+ "output_tokens": 18424,
+ "seconds": 113.3,
+ "tool_calls": 63,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

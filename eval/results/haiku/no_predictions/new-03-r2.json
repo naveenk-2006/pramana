@@ -1,0 +1,21 @@
+{
+ "incident": "new-03",
+ "fault": "quiet_sunday_busy",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "Alert baseline is the previous day's slot (Saturday), so each Sunday 20:00 total (38 to 43) is compared with a Saturday total (120 to 135)",
+ "summary": "The SIG-9078 alert for run_20261213_2000 compares Sunday billed_shipments (38) with the previous day's value (135, Saturday). Sunday 20:00 totals were 40, 43 and 38 on the last three Sundays, and raw, staging, fact and mart counts all agree at 38 for 2026-12-13. The data is healthy and the alert's previous-day baseline is the cause of the false alarm.",
+ "model": "claude-haiku-5-5",
+ "calls": 16,
+ "input_tokens": 233335,
+ "output_tokens": 20158,
+ "seconds": 116.6,
+ "tool_calls": 44,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

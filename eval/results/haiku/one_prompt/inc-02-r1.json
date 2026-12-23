@@ -1,0 +1,21 @@
+{
+ "incident": "inc-02",
+ "fault": "storage_degraded",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Every scan ingestion task failed on all three attempts with 503 Service Unavailable (backendError) from storage.googleapis.com. service_metrics shows cloud-storage error_rate jumping to 0.5654 with p95 latency 3231.5 ms at 2026-12-10 16:00, versus roughly 0.001 to 0.003 and about 100 to 150 ms in earlier windows. Because stg_scans depends on raw_scans for this run, it was skipped with upstream_failed, which cascaded to fct_shipment_events and mart_hub_sla.",
+ "summary": "The signal is real: stg_scans and everything downstream of it (fct_shipment_events, mart_hub_sla) did not run in run_20261210_1600, so the hub dashboard is stale. The root cause is a Google Cloud Storage outage or degradation in asia-south1, shown by 503 backendErrors on all five scan feeds across three retries and a spike in cloud-storage error rate and latency. The recent code commits (docstring change, batch_rows config, README edit) do not touch the scan path and are not the cause. Note that fct_revenue and mart_revenue still ran because they do not depend on stg_scans. Recovery should be checked by re-running the failed ingest_scans tasks and then stg_scans, fct_shipment_events and mart_hub_sla for run_20261210_1600.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36687,
+ "output_tokens": 642,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

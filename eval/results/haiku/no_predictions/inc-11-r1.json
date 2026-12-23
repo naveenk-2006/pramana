@@ -1,0 +1,21 @@
+{
+ "incident": "inc-11",
+ "fault": "expired_key",
+ "split": "dev",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "Key k-51f0 expired: validBeforeTime 2026-12-15 07:25:00, after which partner-api returns invalid_grant.",
+ "summary": "The sa-partner service account key k-51f0 reached its validBeforeTime of 2026-12-15 07:25:00. From 08:02 onward every partner-api call from ingest_rates and ingest_customs has returned 401 invalid_grant, so raw_rates and raw_customs stopped updating. As a result fct_revenue and mart_revenue were skipped for the 16:00 run, and the latest mart_revenue run is still run_20261215_0400.",
+ "model": "claude-haiku-5-5",
+ "calls": 14,
+ "input_tokens": 239513,
+ "output_tokens": 12479,
+ "seconds": 81.1,
+ "tool_calls": 42,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

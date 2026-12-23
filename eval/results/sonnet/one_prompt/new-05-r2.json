@@ -1,0 +1,21 @@
+{
+ "incident": "new-05",
+ "fault": "having_filter",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "A fixed minimum-volume filter, HAVING count(*) >= 40, drops every hub whose scan count in a run is below 40. Scan volume varies by time of day, so low-volume hubs silently disappear from some runs. The filter reaches the dashboard through export_tracking_portal, whose rows_written equals mart_hub_sla's, so no task fails. The commit that added the clause is not in the provided window. The recent commits only append '-- reviewed' comments to the file.",
+ "summary": "mart_hub_sla row counts fell from 5 hubs per run to 1, 0, 2 and 4 hubs (runs 14 Dec 20:00, 15 Dec 00:00, 04:00, 08:00 and 12:00), while every job_runs entry shows success. Before the change, runs had all 5 hubs with scan counts as low as 6-39. After it, every surviving hub has scan_events of 40 or more, and the missing hubs (such as BOM and BLR in the 12:00 run) are the ones below the cut-off. This matches the HAVING count(*) >= 40 clause. Upstream tables, service metrics and Airflow warnings look normal and unrelated. To confirm, check the git history of mart_hub_sla.sql before 14 Dec 17:29 for the commit that added the clause, then remove or rework it and backfill the affected runs.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 35806,
+ "output_tokens": 1649,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

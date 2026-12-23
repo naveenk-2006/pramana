@@ -1,0 +1,21 @@
+{
+ "incident": "new-03",
+ "fault": "quiet_sunday_busy",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The alert compared Sunday run_20261213_2000 (38) with Saturday's same slot (135) instead of earlier Sundays. Sunday booking volume is normally about a third of weekday volume.",
+ "summary": "The drop to 38 billed shipments in run_20261213_2000 is normal Sunday volume. The earlier Sundays in the same slot were 40 and 43. The alert baseline was yesterday (a Saturday, 135), which is not comparable. All tasks succeeded and raw, staging and fact counts match.",
+ "model": "claude-sonnet-5-5",
+ "calls": 6,
+ "input_tokens": 67575,
+ "output_tokens": 5745,
+ "seconds": 56.8,
+ "tool_calls": 20,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

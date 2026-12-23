@@ -1,0 +1,282 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>inc-09 diagnosis</title><style>
+:root{--ink:#1d2433;--soft:#5b6476;--line:#dfe3ea;--bg:#f5f6f9;--card:#fff;--main:#4d148c;--ok:#1a7f4b;--bad:#b3261e;--warn:#9a6200}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:1060px;margin:0 auto;padding:28px 20px 60px}h1{font-size:26px;margin:4px 0 6px}h2{font-size:18px;margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;margin:16px 0;overflow-x:auto}
+.soft{color:var(--soft)}.tags span{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:3px 10px;margin:6px 6px 0 0;background:#fff}
+.HIGH,.passed{color:var(--ok)}.MEDIUM,.LOW,.error{color:var(--warn)}.INSUFFICIENT,.failed{color:var(--bad)}
+b.HIGH,b.MEDIUM,b.LOW,b.INSUFFICIENT{font-weight:700}
+.cause{font-size:18px;font-weight:600;color:var(--main);margin:10px 0 4px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600;font-size:13px}
+ol.chain{list-style:none;margin:0;padding:0}ol.chain li{position:relative;padding:0 0 16px 26px}
+ol.chain li:before{content:"";position:absolute;left:4px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--main)}
+ol.chain li:not(:last-child):after{content:"";position:absolute;left:8px;top:19px;bottom:-5px;width:2px;background:var(--line)}
+code,pre{font-family:Consolas,Menlo,monospace;font-size:13px}pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);padding:12px;border-radius:6px;margin:8px 0;max-height:360px;overflow:auto}
+a{color:var(--main)}details{border-bottom:1px solid var(--line);padding:7px 0}summary{cursor:pointer}details:target{background:#f3ecfa}
+ul{margin:0;padding-left:20px}.check{list-style:none;padding:0}
+</style></head><body><main>
+<div class="soft">Pramana / inc-09 / waiting for engineer</div><h1>Real incident</h1>
+<div class="soft">Signal: stg_shipments and fct_revenue were skipped in run_20261210_2000.</div>
+<div class="tags"><span>Confidence <b class="HIGH">HIGH</b></span><span>Severity <b>high</b></span><span>auth, permissions or connectivity</span></div>
+<section><h2>Diagnosis</h2><p>The 19:05 UTC change to firewall rule allow-composer-sql removed TCP 5432 for 10.20.0.0/16 and kept only 3306. ingest_shipments connects to 10.20.4.11:5432 and timed out on all three attempts from 20:00 to 20:10, so raw_shipments and stg_shipments received no rows for run_20261210_2000 and the downstream tables were marked upstream_failed. Other ingest tasks succeeded, so the block looks specific to the Postgres port.</p><p class='cause'>firewall patch changed allowed ports from [&quot;5432&quot;, &quot;3306&quot;] to [&quot;3306&quot;] for targets 10.20.0.0/16, removing TCP 5432</p><p class='soft'>Component <code>allow-composer-sql</code>, started 2026-12-10 19:05:00 UTC</p><p><b>Impact:</b> raw_shipments and stg_shipments have 0 rows for run_20261210_2000 (earlier runs 66 to 121). fct_shipment_events, fct_revenue, mart_hub_sla, mart_revenue and export_tracking_portal were also skipped. Other sources (scans, rates, customs) loaded normally.</p></section><section><h2>Why this confidence</h2><ul class='check'><li><b class='passed'>Yes</b> &nbsp;Claims are backed by retrieved evidence <span class='soft'>(4 claims and 4 chain steps verified)</span></li><li><b class='passed'>Yes</b> &nbsp;At least two sealed predictions came true <span class='soft'>(5 passed, 0 failed for S3)</span></li><li><b class='passed'>Yes</b> &nbsp;No sealed prediction failed <span class='soft'>(0 failed, 0 lost against a rival)</span></li><li><b class='passed'>Yes</b> &nbsp;The main rival explanation was refuted <span class='soft'>(refuted: S1, S2; still open: S0)</span></li><li><b class='passed'>Yes</b> &nbsp;The event that started it is known <span class='soft'>(origin: change)</span></li><li><b class='passed'>Yes</b> &nbsp;The cause comes before its effects <span class='soft'>(time of the first step is in its evidence and the steps are in order)</span></li><li><b class='passed'>Yes</b> &nbsp;A dependency path joins cause and symptom <span class='soft'>(every step is linked)</span></li></ul></section><section><h2>Causal chain</h2><ol class='chain'><li><span class='soft'>2026-12-10 19:05:00</span> <code>allow-composer-sql</code><br>firewall patch removes port 5432 for 10.20.0.0/16, changed by [EMAIL-0adc] <a href="#E08">E08</a></li><li><span class='soft'>2026-12-10 20:00:55</span> <code>ingest_shipments</code><br>attempt 1 cannot connect to 10.20.4.11 on port 5432 and times out <a href="#E09">E09</a></li><li><span class='soft'>2026-12-10 20:05:53</span> <code>stg_shipments</code><br>skipped as upstream_failed because ingest_shipments did not succeed <a href="#E09">E09</a> <a href="#E11">E11</a></li><li><span class='soft'>2026-12-10 20:05:53</span> <code>fct_revenue</code><br>skipped as upstream_failed in the same run <a href="#E11">E11</a></li></ol></section><section><h2>Suspects</h2><table><tr><th></th><th>Suspect</th><th>Passed</th><th>Failed</th><th>Lost to a rival</th></tr><tr><td>S0</td><td>Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule</td><td class='passed'>0</td><td class='failed'>0</td><td>0</td></tr><tr><td>S1</td><td>Firewall rule allow-composer-sql removed port 5432 for 10.20.0.0/16</td><td class='passed'>2</td><td class='failed'>1</td><td>1</td></tr><tr><td>S2</td><td>Source database 10.20.4.11 itself was down</td><td class='passed'>0</td><td class='failed'>0</td><td>6</td></tr><tr><td>S3</td><td><b>Firewall patch at 19:05 removed TCP 5432 from allow-composer-sql, blocking ingest_shipments</b></td><td class='passed'>5</td><td class='failed'>0</td><td>0</td></tr></table></section>
+<section><h2>Sealed predictions</h2><table><tr><th></th><th>For</th><th>Prediction, sealed before the query ran</th><th>Expected</th><th>Got</th><th>Result</th></tr><tr><td><a href="#E10">E10</a></td><td>S1</td><td>ingest_shipments runs after 19:05 on 2026-12-10 all failed, and no run before 19:05 failed.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM job_runs WHERE task = &#x27;ingest_shipments&#x27; AND started_at &gt;= &#x27;2026-12-10 19:05:00&#x27; AND state = &#x27;failed&#x27;
+
+seal 0c627b716721ce8486469eca</pre></details></td><td>&gt;= 3</td><td>3</td><td class='passed'>passed<br><span class=soft>rival S2: failed</span></td></tr><tr><td><a href="#E13">E13</a></td><td>S1</td><td>Among ingest tasks that ran after the 19:05 firewall patch, only ingest_shipments failed; the other sa-ingest tasks in the same runs succeeded.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM job_runs WHERE started_at &gt;= &#x27;2026-12-10 19:05:00&#x27; AND service_account = &#x27;sa-ingest&#x27; AND task &lt;&gt; &#x27;ingest_shipments&#x27; AND state &lt;&gt; &#x27;success&#x27;
+
+seal 593089984b11a88fb343739f</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: failed</span></td></tr><tr><td><a href="#E15">E15</a></td><td>S1</td><td>The 19:05 firewall patch is the only change to allow-composer-sql on 2026-12-10, and its after-state excludes port 5432.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM audit_events WHERE resource = &#x27;allow-composer-sql&#x27; AND event_time &gt;= &#x27;2026-12-10 00:00:00&#x27; AND detail LIKE &#x27;%&quot;after&quot;%&#x27; AND detail NOT LIKE &#x27;%5432%&#x27;
+
+seal ec4350138a77f0b70352955a</pre></details></td><td>== 1</td><td>0</td><td class='failed'>failed<br><span class=soft>rival S2: passed</span></td></tr><tr><td><a href="#E17">E17</a></td><td>S3</td><td>Every failed ingest_shipments run started at or after the 19:05 patch, and no ingest_shipments run before 19:05 on 2026-12-10 failed.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM job_runs WHERE task = &#x27;ingest_shipments&#x27; AND state = &#x27;failed&#x27; AND (started_at &lt; &#x27;2026-12-10 19:05:00&#x27; OR started_at &gt; &#x27;2026-12-10 23:59:59&#x27;)
+
+seal 25d4f652d1ee58d4e040aa22</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: failed</span></td></tr><tr><td><a href="#E19">E19</a></td><td>S3</td><td>stg_shipments has no rows for run_20261210_2000, because the ingest_shipments failure left it skipped.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM stg_shipments WHERE run_id = &#x27;run_20261210_2000&#x27;
+
+seal 76dc12bc8a39fee85bb14350</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed</td></tr><tr><td><a href="#E22">E22</a></td><td>S3</td><td>Every ingest_shipments failure on 2026-12-10 after 19:05 is a connection timeout to 10.20.4.11 on port 5432, and no failure is a different error.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM logs WHERE component = &#x27;ingest_shipments&#x27; AND ts &gt;= &#x27;2026-12-10 19:05:00&#x27; AND severity = &#x27;ERROR&#x27; AND message NOT ILIKE &#x27;%Connection timed out%&#x27;
+
+seal 20cfd021113208909708d7cc</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: failed</span></td></tr><tr><td><a href="#E24">E24</a></td><td>S3</td><td>The only ingest_shipments connection target in the job config is 10.20.4.11 on port 5432, which lies inside the firewall target 10.20.0.0/16 whose 5432 rule was removed.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM logs WHERE component = &#x27;ingest_shipments&#x27; AND message ILIKE &#x27;%10.20.4.11%&#x27; AND message ILIKE &#x27;%5432%&#x27;
+
+seal 8a73e5e9fa7dabd07b1ef1aa</pre></details></td><td>&gt;= 3</td><td>3</td><td class='passed'>passed<br><span class=soft>rival S2: failed</span></td></tr><tr><td><a href="#E27">E27</a></td><td>S3</td><td>raw_shipments has no rows for run_20261210_2000, because the ingest_shipments task that writes it failed before loading.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM raw_shipments WHERE run_id = &#x27;run_20261210_2000&#x27;
+
+seal 955cb5c13676ed37aad037b8</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: failed</span></td></tr></table></section><section><h2>Claims and their evidence</h2><table><tr><th>Claim</th><th>Exact quote</th><th>Evidence</th></tr><tr><td>The firewall patch changed the allowed ports for 10.20.0.0/16 to 3306 only, removing 5432.</td><td><code>&quot;after&quot;: {&quot;ports&quot;: [&quot;3306&quot;]}</code></td><td><a href="#E16">E16</a></td></tr><tr><td>ingest_shipments failed three times between 20:00 and 20:10 with connection timeouts to 10.20.4.11:5432.</td><td><code>Attempt 3 failed: could not connect to server: Connection timed out</code></td><td><a href="#E07">E07</a> <a href="#E18">E18</a></td></tr><tr><td>Other sa-ingest tasks in the same window succeeded, so the block is specific to ingest_shipments.</td><td><code>ingest_scans_blr | success | 1</code></td><td><a href="#E11">E11</a></td></tr><tr><td>raw_shipments and stg_shipments have zero rows for run_20261210_2000, while earlier runs show 66 to 121 rows.</td><td><code>run_20261210_1600 | 110</code></td><td><a href="#E19">E19</a> <a href="#E20">E20</a> <a href="#E27">E27</a> <a href="#E28">E28</a></td></tr></table></section><section><h2>Ruled out</h2><ul><li>S2: S2 (source database down for its own reasons) failed P01, P03, P04, P06, P07 and P08. ingest_shipments failed only on the 5432 connection after the patch, and other tasks on the same network segment succeeded.</li><li>S1: S1 was a rival formulation of the same firewall cause. P03 failed on a query-pattern error, not a contradiction, and S3 superseded it.</li></ul></section><section><h2>Missing evidence</h2><ul><li>Firewall effective rules or GCP firewall logs confirming that TCP 5432 traffic from Composer is actually dropped.</li><li>Confirmation that 10.20.4.11 is up and listening on 5432 from another network path.</li><li>The change ticket or reason for the patch by [EMAIL-0adc].</li></ul></section>
+<section><h2>All evidence</h2><details id='E01'><summary><b>E01</b> signal <span class='soft'>the signal</span></summary><pre>the signal
+
+{
+ &quot;signal_id&quot;: &quot;SIG-9564&quot;,
+ &quot;raised_at&quot;: &quot;2026-12-10 20:48:00&quot;,
+ &quot;source&quot;: &quot;composer&quot;,
+ &quot;component&quot;: &quot;stg_shipments&quot;,
+ &quot;message&quot;: &quot;stg_shipments and fct_revenue were skipped in run_20261210_2000.&quot;
+}</pre><span class='soft'>sha256 fbeb8b0a9eec72adcd6b06db</span></details><details id='E02'><summary><b>E02</b> inventory <span class='soft'>what is available</span></summary><pre>what is available
+
+TABLES
+audit_events (2 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR
+fct_revenue (9711 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR
+fct_shipment_events (15797 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR
+git_commits (4 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR
+job_runs (1442 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER
+logs (3078 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR
+mart_hub_sla (475 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT
+mart_revenue (475 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE
+raw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR
+raw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR
+raw_scans (16304 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR
+raw_shipments (9711 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR
+service_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE
+stg_scans (16002 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR
+stg_shipments (9711 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR
+
+FILES
+data/audit_events.json
+data/fct_revenue.parquet
+data/fct_shipment_events.parquet
+data/job_runs.parquet
+data/mart_hub_sla.parquet
+data/mart_revenue.parquet
+data/raw_customs.parquet
+data/raw_rates.parquet
+data/raw_scans.parquet
+data/raw_shipments.parquet
+data/service_metrics.parquet
+data/stg_scans.parquet
+data/stg_shipments.parquet
+logs/composer.jsonl
+repo.bundle
+signal.json
+repo/config/jobs.yaml
+repo/ingestion/load_scans.py
+repo/ingestion/load_shipments.py
+repo/ingestion/partner_api.py
+repo/monitoring/freshness.yaml
+repo/README.md
+repo/sql/fct_revenue.sql
+repo/sql/fct_shipment_events.sql
+repo/sql/mart_hub_sla.sql
+repo/sql/mart_revenue.sql
+repo/sql/raw_shipments_index.sql
+repo/sql/stg_scans.sql
+repo/sql/stg_shipments.sql</pre><span class='soft'>sha256 c9cb9912faad139ea69dda63</span></details><details id='E03'><summary><b>E03</b> sql <span class='soft'>query=SELECT task, service_account, started_at, ended_at, state, rows_written, attempt FROM job_runs WHERE run_id = &#x27;run_20261210_2000&#x27; ORDER BY start</span></summary><pre>query=SELECT task, service_account, started_at, ended_at, state, rows_written, attempt FROM job_runs WHERE run_id = &#x27;run_20261210_2000&#x27; ORDER BY started_at
+
+task | service_account | started_at | ended_at | state | rows_written | attempt
+ingest_shipments | sa-ingest | 2026-12-10 20:00:20 | 2026-12-10 20:00:55 | failed | 0 | 1
+ingest_scans_blr | sa-ingest | 2026-12-10 20:00:35 | 2026-12-10 20:01:01 | success | 40 | 1
+ingest_scans_del | sa-ingest | 2026-12-10 20:00:50 | 2026-12-10 20:01:45 | success | 40 | 1
+ingest_scans_bom | sa-ingest | 2026-12-10 20:01:05 | 2026-12-10 20:01:56 | success | 42 | 1
+ingest_scans_maa | sa-ingest | 2026-12-10 20:01:20 | 2026-12-10 20:02:20 | success | 42 | 1
+ingest_scans_hyd | sa-ingest | 2026-12-10 20:01:35 | 2026-12-10 20:02:07 | success | 42 | 1
+ingest_rates | sa-partner | 2026-12-10 20:01:50 | 2026-12-10 20:02:15 | success | 15 | 1
+ingest_customs | sa-partner | 2026-12-10 20:02:05 | 2026-12-10 20:02:33 | success | 12 | 1
+ingest_shipments | sa-ingest | 2026-12-10 20:05:20 | 2026-12-10 20:05:55 | failed | 0 | 2
+stg_scans | sa-transform | 2026-12-10 20:05:20 | 2026-12-10 20:05:48 | success | 205 | 1
+stg_shipments | sa-transform | 2026-12-10 20:05:53 | 2026-12-10 20:05:53 | upstream_failed | 0 | 0
+fct_shipment_events | sa-transform | 2026-12-10 20:05:53 | 2026-12-10 20:05:53 | upstream_failed | 0 | 0
+fct_revenue | sa-transform | 2026-12-10 20:05:53 | 2026-12-10 20:05:53 | upstream_failed | 0 | 0
+mart_hub_sla | sa-transform | 2026-12-10 20:05:53 | 2026-12-10 20:05:53 | upstream_failed | 0 | 0
+mart_revenue | sa-transform | 2026-12-10 20:05:53 | 2026-12-10 20:05:53 | upstream_failed | 0 | 0
+export_tracking_portal | sa-export | 2026-12-10 20:05:53 | 2026-12-10 20:05:53 | upstream_failed | 0 | 0
+ingest_shipments | sa-ingest | 2026-12-10 20:10:20 | 2026-12-10 20:10:55 | failed | 0 | 3</pre><span class='soft'>sha256 270efe6d1c57094589ee42e8</span></details><details id='E04'><summary><b>E04</b> search <span class='soft'>pattern=skip|run_20261210_2000|stg_shipments, path=composer.jsonl</span></summary><pre>pattern=skip|run_20261210_2000|stg_shipments, path=composer.jsonl
+
+219 matches, showing the last 25
+logs/composer.jsonl:3054: {&quot;timestamp&quot;: &quot;2026-12-10T20:01:01Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_scans_blr&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=40&quot;}
+logs/composer.jsonl:3055: {&quot;timestamp&quot;: &quot;2026-12-10T20:01:05Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_scans_bom&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:3056: {&quot;timestamp&quot;: &quot;2026-12-10T20:01:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_scans_maa&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:3057: {&quot;timestamp&quot;: &quot;2026-12-10T20:01:35Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_scans_hyd&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:3058: {&quot;timestamp&quot;: &quot;2026-12-10T20:01:45Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_scans_del&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=40&quot;}
+logs/composer.jsonl:3059: {&quot;timestamp&quot;: &quot;2026-12-10T20:01:50Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_rates&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:3060: {&quot;timestamp&quot;: &quot;2026-12-10T20:01:53Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_rates&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;GET /v2/rates total_rows=4200 size=500 pages=9&quot;}
+logs/composer.jsonl:3061: {&quot;timestamp&quot;: &quot;2026-12-10T20:01:56Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_scans_bom&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=42&quot;}
+logs/composer.jsonl:3062: {&quot;timestamp&quot;: &quot;2026-12-10T20:02:05Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_customs&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:3063: {&quot;timestamp&quot;: &quot;2026-12-10T20:02:07Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_scans_hyd&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=42&quot;}
+logs/composer.jsonl:3064: {&quot;timestamp&quot;: &quot;2026-12-10T20:02:08Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_customs&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;GET /v2/customs total_rows=1800 size=500 pages=4&quot;}
+logs/composer.jsonl:3065: {&quot;timestamp&quot;: &quot;2026-12-10T20:02:15Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_rates&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=15&quot;}
+logs/composer.jsonl:3066: {&quot;timestamp&quot;: &quot;2026-12-10T20:02:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_scans_maa&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=42&quot;}
+logs/composer.jsonl:3067: {&quot;timestamp&quot;: &quot;2026-12-10T20:02:33Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_customs&quot;, &quot;run_id&quot;: &quot;run_2026
+... cut, ask for a smaller part</pre><span class='soft'>sha256 c2e5f4294641778196080beb</span></details><details id='E05'><summary><b>E05</b> search <span class='soft'>pattern=ingest_shipments, path=composer.jsonl</span></summary><pre>pattern=ingest_shipments, path=composer.jsonl
+
+196 matches, showing the last 25
+logs/composer.jsonl:2734: {&quot;timestamp&quot;: &quot;2026-12-09T04:01:07Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261209_0400&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=61&quot;}
+logs/composer.jsonl:2761: {&quot;timestamp&quot;: &quot;2026-12-09T08:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261209_0800&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2764: {&quot;timestamp&quot;: &quot;2026-12-09T08:00:57Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261209_0800&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=135&quot;}
+logs/composer.jsonl:2793: {&quot;timestamp&quot;: &quot;2026-12-09T12:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261209_1200&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2795: {&quot;timestamp&quot;: &quot;2026-12-09T12:00:48Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261209_1200&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=129&quot;}
+logs/composer.jsonl:2825: {&quot;timestamp&quot;: &quot;2026-12-09T16:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261209_1600&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2827: {&quot;timestamp&quot;: &quot;2026-12-09T16:00:46Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261209_1600&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=110&quot;}
+logs/composer.jsonl:2857: {&quot;timestamp&quot;: &quot;2026-12-09T20:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261209_2000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2861: {&quot;timestamp&quot;: &quot;2026-12-09T20:01:13Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261209_2000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=128&quot;}
+logs/composer.jsonl:2889: {&quot;timestamp&quot;: &quot;2026-12-10T00:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2892: {&quot;timestamp&quot;: &quot;2026-12-10T00:01:00Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=110&quot;}
+logs/composer.jsonl:2921: {&quot;timestamp&quot;: &quot;2026-12-10T04:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0400&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2923: {&quot;timestamp&quot;: &quot;2026-12-10T04:00:48Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0400&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=66&quot;}
+logs/composer.jsonl:2953: {&quot;timestamp&quot;: &quot;2026-12-10T08:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0800&quot;}, &quot;textPaylo
+... cut, ask for a smaller part</pre><span class='soft'>sha256 2ec1207a9a1504b1d4bf5f3e</span></details><details id='E06'><summary><b>E06</b> sql <span class='soft'>query=SELECT ts, severity, component, message FROM logs WHERE message ILIKE &#x27;%shipment%&#x27; AND ts BETWEEN &#x27;2026-12-10 19:55:00&#x27; AND &#x27;2026-12-10 20:15:00</span></summary><pre>query=SELECT ts, severity, component, message FROM logs WHERE message ILIKE &#x27;%shipment%&#x27; AND ts BETWEEN &#x27;2026-12-10 19:55:00&#x27; AND &#x27;2026-12-10 20:15:00&#x27; ORDER BY ts
+
+(no rows)</pre><span class='soft'>sha256 c5718ef26c36835c2829d15e</span></details><details id='E07'><summary><b>E07</b> search <span class='soft'>pattern=ingest_shipments.*(failed|rror|denied|401|403|expired|timeout), path=composer.jsonl</span></summary><pre>pattern=ingest_shipments.*(failed|rror|denied|401|403|expired|timeout), path=composer.jsonl
+
+3 matches
+logs/composer.jsonl:3053: {&quot;timestamp&quot;: &quot;2026-12-10T20:00:55Z&quot;, &quot;severity&quot;: &quot;ERROR&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Attempt 1 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP 
+logs/composer.jsonl:3076: {&quot;timestamp&quot;: &quot;2026-12-10T20:05:55Z&quot;, &quot;severity&quot;: &quot;ERROR&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Attempt 2 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP 
+logs/composer.jsonl:3078: {&quot;timestamp&quot;: &quot;2026-12-10T20:10:55Z&quot;, &quot;severity&quot;: &quot;ERROR&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Attempt 3 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP </pre><span class='soft'>sha256 eb22984804009fce7f79cd64</span></details><details id='E08'><summary><b>E08</b> sql <span class='soft'>query=SELECT event_time, principal, method, resource, detail FROM audit_events ORDER BY event_time</span></summary><pre>query=SELECT event_time, principal, method, resource, detail FROM audit_events ORDER BY event_time
+
+event_time | principal | method | resource | detail
+2026-12-04 20:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {&quot;lifecycle_days&quot;: 90}
+2026-12-10 19:05:00 | [EMAIL-0adc] | compute.firewalls.patch | allow-composer-sql | {&quot;before&quot;: {&quot;ports&quot;: [&quot;5432&quot;, &quot;3306&quot;]}, &quot;after&quot;: {&quot;ports&quot;: [&quot;3306&quot;]}, &quot;targets&quot;: &quot;10.20.0.0/16&quot;}</pre><span class='soft'>sha256 d6b9021fce33da7eac925278</span></details><details id='E09'><summary><b>E09</b> sql <span class='soft'>query=SELECT ts, severity, component, message FROM logs WHERE ts BETWEEN &#x27;2026-12-10 19:55:00&#x27; AND &#x27;2026-12-10 20:15:00&#x27; AND (severity IN (&#x27;ERROR&#x27;,&#x27;WA</span></summary><pre>query=SELECT ts, severity, component, message FROM logs WHERE ts BETWEEN &#x27;2026-12-10 19:55:00&#x27; AND &#x27;2026-12-10 20:15:00&#x27; AND (severity IN (&#x27;ERROR&#x27;,&#x27;WARNING&#x27;) OR message ILIKE &#x27;%auth%&#x27; OR message ILIKE &#x27;%token%&#x27; OR message ILIKE &#x27;%permission%&#x27;) ORDER BY ts
+
+ts | severity | component | message
+2026-12-10 20:00:55 | ERROR | ingest_shipments | Attempt 1 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP connections on port 5432?
+2026-12-10 20:05:53 | WARNING | stg_shipments | Skipped: upstream task did not succeed
+2026-12-10 20:05:53 | WARNING | fct_shipment_events | Skipped: upstream task did not succeed
+2026-12-10 20:05:53 | WARNING | fct_revenue | Skipped: upstream task did not succeed
+2026-12-10 20:05:53 | WARNING | mart_hub_sla | Skipped: upstream task did not succeed
+2026-12-10 20:05:53 | WARNING | mart_revenue | Skipped: upstream task did not succeed
+2026-12-10 20:05:55 | ERROR | ingest_shipments | Attempt 2 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP connections on port 5432?
+2026-12-10 20:10:55 | ERROR | ingest_shipments | Attempt 3 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP connections on port 5432?</pre><span class='soft'>sha256 b7da26caa4c7fb838c57eb9a</span></details><details id='E10'><summary><b>E10</b> prediction <span class='soft'>P01 for S1: ingest_shipments runs after 19:05 on 2026-12-10 all failed, and no run before 19:05 failed.
+setup: -
+sql: SELECT COUNT(*) FROM job_runs WH</span></summary><pre>P01 for S1: ingest_shipments runs after 19:05 on 2026-12-10 all failed, and no run before 19:05 failed.
+setup: -
+sql: SELECT COUNT(*) FROM job_runs WHERE task = &#x27;ingest_shipments&#x27; AND started_at &gt;= &#x27;2026-12-10 19:05:00&#x27; AND state = &#x27;failed&#x27;
+expected {&#x27;op&#x27;: &#x27;&gt;=&#x27;, &#x27;value&#x27;: 3}
+
+actual value = 3 -&gt; passed</pre><span class='soft'>sha256 b68140a20cbb43c8edeed7ff</span></details><details id='E11'><summary><b>E11</b> sql <span class='soft'>query=SELECT task, state, COUNT(*) AS runs, MIN(started_at) AS first_run, MAX(started_at) AS last_run FROM job_runs WHERE started_at &gt;= &#x27;2026-12-10 19</span></summary><pre>query=SELECT task, state, COUNT(*) AS runs, MIN(started_at) AS first_run, MAX(started_at) AS last_run FROM job_runs WHERE started_at &gt;= &#x27;2026-12-10 19:05:00&#x27; AND started_at &lt; &#x27;2026-12-10 21:00:00&#x27; GROUP BY task, state ORDER BY task, state
+
+task | state | runs | first_run | last_run
+export_tracking_portal | upstream_failed | 1 | 2026-12-10 20:05:53 | 2026-12-10 20:05:53
+fct_revenue | upstream_failed | 1 | 2026-12-10 20:05:53 | 2026-12-10 20:05:53
+fct_shipment_events | upstream_failed | 1 | 2026-12-10 20:05:53 | 2026-12-10 20:05:53
+ingest_customs | success | 1 | 2026-12-10 20:02:05 | 2026-12-10 20:02:05
+ingest_rates | success | 1 | 2026-12-10 20:01:50 | 2026-12-10 20:01:50
+ingest_scans_blr | success | 1 | 2026-12-10 20:00:35 | 2026-12-10 20:00:35
+ingest_scans_bom | success | 1 | 2026-12-10 20:01:05 | 2026-12-10 20:01:05
+ingest_scans_del | success | 1 | 2026-12-10 20:00:50 | 2026-12-10 20:00:50
+ingest_scans_hyd | success | 1 | 2026-12-10 20:01:35 | 2026-12-10 20:01:35
+ingest_scans_maa | success | 1 | 2026-12-10 20:01:20 | 2026-12-10 20:01:20
+ingest_shipments | failed | 3 | 2026-12-10 20:00:20 | 2026-12-10 20:10:20
+mart_hub_sla | upstream_failed | 1 | 2026-12-10 20:05:53 | 2026-12-10 20:05:53
+mart_revenue | upstream_failed | 1 | 2026-12-10 20:05:53 | 2026-12-10 20:05:53
+stg_scans | success | 1 | 2026-12-10 20:05:20 | 2026-12-10 20:05:20
+stg_shipments | upstream_failed | 1 | 2026-12-10 20:05:53 | 2026-12-10 20:05:53</pre><span class='soft'>sha256 ceb5a01f1633fe1d8a1a2a08</span></details><details id='E12'><summary><b>E12</b> search <span class='soft'>pattern=10\.20\.|5432|allow-composer-sql, path=config</span></summary><pre>pattern=10\.20\.|5432|allow-composer-sql, path=config
+
+2 matches
+repo/config/jobs.yaml:9:   host: 10.20.4.11
+repo/config/jobs.yaml:10:   port: 5432</pre><span class='soft'>sha256 622574f5eb85cc4a5364aec6</span></details><details id='E13'><summary><b>E13</b> prediction <span class='soft'>P02 for S1: Among ingest tasks that ran after the 19:05 firewall patch, only ingest_shipments failed; the other sa-ingest tasks in the same runs succe</span></summary><pre>P02 for S1: Among ingest tasks that ran after the 19:05 firewall patch, only ingest_shipments failed; the other sa-ingest tasks in the same runs succeeded.
+setup: -
+sql: SELECT COUNT(*) FROM job_runs WHERE started_at &gt;= &#x27;2026-12-10 19:05:00&#x27; AND service_account = &#x27;sa-ingest&#x27; AND task &lt;&gt; &#x27;ingest_shipments&#x27; AND state &lt;&gt; &#x27;success&#x27;
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E14'><summary><b>E14</b> lineage <span class='soft'>component=stg_shipments</span></summary><pre>component=stg_shipments
+
+upstream of stg_shipments: raw_shipments
+downstream of stg_shipments: fct_revenue, mart_revenue</pre><span class='soft'>sha256 6f9aaf3ec2fbf3d26c65f364</span></details><details id='E15'><summary><b>E15</b> prediction <span class='soft'>P03 for S1: The 19:05 firewall patch is the only change to allow-composer-sql on 2026-12-10, and its after-state excludes port 5432.
+setup: -
+sql: SEL</span></summary><pre>P03 for S1: The 19:05 firewall patch is the only change to allow-composer-sql on 2026-12-10, and its after-state excludes port 5432.
+setup: -
+sql: SELECT COUNT(*) FROM audit_events WHERE resource = &#x27;allow-composer-sql&#x27; AND event_time &gt;= &#x27;2026-12-10 00:00:00&#x27; AND detail LIKE &#x27;%&quot;after&quot;%&#x27; AND detail NOT LIKE &#x27;%5432%&#x27;
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 1}
+
+actual value = 0 -&gt; failed</pre><span class='soft'>sha256 64640f483528ba4cd23ec9f0</span></details><details id='E16'><summary><b>E16</b> sql <span class='soft'>query=SELECT event_time, resource, detail, detail LIKE &#x27;%5432%&#x27; AS has_5432, detail LIKE &#x27;%after%&#x27; AS has_after FROM audit_events WHERE resource = &#x27;al</span></summary><pre>query=SELECT event_time, resource, detail, detail LIKE &#x27;%5432%&#x27; AS has_5432, detail LIKE &#x27;%after%&#x27; AS has_after FROM audit_events WHERE resource = &#x27;allow-composer-sql&#x27;
+
+event_time | resource | detail | has_5432 | has_after
+2026-12-10 19:05:00 | allow-composer-sql | {&quot;before&quot;: {&quot;ports&quot;: [&quot;5432&quot;, &quot;3306&quot;]}, &quot;after&quot;: {&quot;ports&quot;: [&quot;3306&quot;]}, &quot;targets&quot;: &quot;10.20.0.0/16&quot;} | True | True</pre><span class='soft'>sha256 aebaf90a9565feada32b6ed6</span></details><details id='E17'><summary><b>E17</b> prediction <span class='soft'>P04 for S3: Every failed ingest_shipments run started at or after the 19:05 patch, and no ingest_shipments run before 19:05 on 2026-12-10 failed.
+setu</span></summary><pre>P04 for S3: Every failed ingest_shipments run started at or after the 19:05 patch, and no ingest_shipments run before 19:05 on 2026-12-10 failed.
+setup: -
+sql: SELECT COUNT(*) FROM job_runs WHERE task = &#x27;ingest_shipments&#x27; AND state = &#x27;failed&#x27; AND (started_at &lt; &#x27;2026-12-10 19:05:00&#x27; OR started_at &gt; &#x27;2026-12-10 23:59:59&#x27;)
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E18'><summary><b>E18</b> sql <span class='soft'>query=SELECT task, service_account, state, started_at FROM job_runs WHERE task = &#x27;ingest_shipments&#x27; AND started_at BETWEEN &#x27;2026-12-10 18:00:00&#x27; AND &#x27;</span></summary><pre>query=SELECT task, service_account, state, started_at FROM job_runs WHERE task = &#x27;ingest_shipments&#x27; AND started_at BETWEEN &#x27;2026-12-10 18:00:00&#x27; AND &#x27;2026-12-10 20:30:00&#x27; ORDER BY started_at
+
+task | service_account | state | started_at
+ingest_shipments | sa-ingest | failed | 2026-12-10 20:00:20
+ingest_shipments | sa-ingest | failed | 2026-12-10 20:05:20
+ingest_shipments | sa-ingest | failed | 2026-12-10 20:10:20</pre><span class='soft'>sha256 aa2b945f0ba97fcd983653ce</span></details><details id='E19'><summary><b>E19</b> prediction <span class='soft'>P05 for S3: stg_shipments has no rows for run_20261210_2000, because the ingest_shipments failure left it skipped.
+setup: -
+sql: SELECT COUNT(*) FROM </span></summary><pre>P05 for S3: stg_shipments has no rows for run_20261210_2000, because the ingest_shipments failure left it skipped.
+setup: -
+sql: SELECT COUNT(*) FROM stg_shipments WHERE run_id = &#x27;run_20261210_2000&#x27;
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E20'><summary><b>E20</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS stg_shipments_rows FROM stg_shipments GROUP BY run_id ORDER BY run_id DESC LIMIT 5</span></summary><pre>query=SELECT run_id, COUNT(*) AS stg_shipments_rows FROM stg_shipments GROUP BY run_id ORDER BY run_id DESC LIMIT 5
+
+run_id | stg_shipments_rows
+run_20261210_1600 | 110
+run_20261210_1200 | 121
+run_20261210_0800 | 111
+run_20261210_0400 | 66
+run_20261210_0000 | 110</pre><span class='soft'>sha256 ac9e5eb81fb72e1aea573bdc</span></details><details id='E21'><summary><b>E21</b> search <span class='soft'>pattern=Attempt [0-9] failed.*10\.20\.4\.11.*5432, path=composer.jsonl</span></summary><pre>pattern=Attempt [0-9] failed.*10\.20\.4\.11.*5432, path=composer.jsonl
+
+3 matches
+logs/composer.jsonl:3053: {&quot;timestamp&quot;: &quot;2026-12-10T20:00:55Z&quot;, &quot;severity&quot;: &quot;ERROR&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Attempt 1 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP 
+logs/composer.jsonl:3076: {&quot;timestamp&quot;: &quot;2026-12-10T20:05:55Z&quot;, &quot;severity&quot;: &quot;ERROR&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Attempt 2 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP 
+logs/composer.jsonl:3078: {&quot;timestamp&quot;: &quot;2026-12-10T20:10:55Z&quot;, &quot;severity&quot;: &quot;ERROR&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Attempt 3 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP </pre><span class='soft'>sha256 eb22984804009fce7f79cd64</span></details><details id='E22'><summary><b>E22</b> prediction <span class='soft'>P06 for S3: Every ingest_shipments failure on 2026-12-10 after 19:05 is a connection timeout to 10.20.4.11 on port 5432, and no failure is a different</span></summary><pre>P06 for S3: Every ingest_shipments failure on 2026-12-10 after 19:05 is a connection timeout to 10.20.4.11 on port 5432, and no failure is a different error.
+setup: -
+sql: SELECT COUNT(*) FROM logs WHERE component = &#x27;ingest_shipments&#x27; AND ts &gt;= &#x27;2026-12-10 19:05:00&#x27; AND severity = &#x27;ERROR&#x27; AND message NOT ILIKE &#x27;%Connection timed out%&#x27;
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E23'><summary><b>E23</b> search <span class='soft'>pattern=allow-composer-sql|10\.20\.0\.0/16|ingest_shipments, path=repo</span></summary><pre>pattern=allow-composer-sql|10\.20\.0\.0/16|ingest_shipments, path=repo
+
+1 matches
+repo/config/jobs.yaml:6: ingest_shipments:</pre><span class='soft'>sha256 ffec44729ae061145107f469</span></details><details id='E24'><summary><b>E24</b> prediction <span class='soft'>P07 for S3: The only ingest_shipments connection target in the job config is 10.20.4.11 on port 5432, which lies inside the firewall target 10.20.0.0/</span></summary><pre>P07 for S3: The only ingest_shipments connection target in the job config is 10.20.4.11 on port 5432, which lies inside the firewall target 10.20.0.0/16 whose 5432 rule was removed.
+setup: -
+sql: SELECT COUNT(*) FROM logs WHERE component = &#x27;ingest_shipments&#x27; AND message ILIKE &#x27;%10.20.4.11%&#x27; AND message ILIKE &#x27;%5432%&#x27;
+expected {&#x27;op&#x27;: &#x27;&gt;=&#x27;, &#x27;value&#x27;: 3}
+
+actual value = 3 -&gt; passed</pre><span class='soft'>sha256 b68140a20cbb43c8edeed7ff</span></details><details id='E25'><summary><b>E25</b> search <span class='soft'>pattern=raw_shipments|5432|10\.20\.0\.0, path=repo/ingestion/load_shipments.py</span></summary><pre>pattern=raw_shipments|5432|10\.20\.0\.0, path=repo/ingestion/load_shipments.py
+
+3 matches
+repo/ingestion/load_shipments.py:1: &quot;&quot;&quot;Pull all new bookings from shipments-db (Cloud SQL) into raw_shipments.&quot;&quot;&quot;
+repo/ingestion/load_shipments.py:13:     warehouse.execute(&quot;DELETE FROM raw_shipments WHERE run_id = ?&quot;, run_id)
+repo/ingestion/load_shipments.py:14:     warehouse.append(&quot;raw_shipments&quot;, rows, run_id=run_id)</pre><span class='soft'>sha256 bfac879d9833a7fa9083dc2b</span></details><details id='E26'><summary><b>E26</b> lineage <span class='soft'>component=raw_shipments</span></summary><pre>component=raw_shipments
+
+upstream of raw_shipments: (none known)
+downstream of raw_shipments: fct_revenue, fct_shipment_events, mart_hub_sla, mart_revenue, raw_shipments_index, stg_shipments</pre><span class='soft'>sha256 a277054b0305ce9b36f779cb</span></details><details id='E27'><summary><b>E27</b> prediction <span class='soft'>P08 for S3: raw_shipments has no rows for run_20261210_2000, because the ingest_shipments task that writes it failed before loading.
+setup: -
+sql: SEL</span></summary><pre>P08 for S3: raw_shipments has no rows for run_20261210_2000, because the ingest_shipments task that writes it failed before loading.
+setup: -
+sql: SELECT COUNT(*) FROM raw_shipments WHERE run_id = &#x27;run_20261210_2000&#x27;
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E28'><summary><b>E28</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS raw_shipments_rows FROM raw_shipments GROUP BY run_id ORDER BY run_id DESC LIMIT 5</span></summary><pre>query=SELECT run_id, COUNT(*) AS raw_shipments_rows FROM raw_shipments GROUP BY run_id ORDER BY run_id DESC LIMIT 5
+
+run_id | raw_shipments_rows
+run_20261210_1600 | 110
+run_20261210_1200 | 121
+run_20261210_0800 | 111
+run_20261210_0400 | 66
+run_20261210_0000 | 110</pre><span class='soft'>sha256 ebb82d3f0654fbecfa775162</span></details></section><section><h2>Run details</h2><table><tr><td>Incident files unchanged</td><td>Yes</td></tr><tr><td>Prediction hash chain intact</td><td>Yes</td></tr><tr><td>Model</td><td>claude-haiku-5-5</td></tr><tr><td>Model calls, tool calls</td><td>15, 29</td></tr><tr><td>Tokens in, out</td><td>231,657, 10,703</td></tr><tr><td>Time</td><td>78.0 s</td></tr></table></section>
+</main><script>addEventListener('hashchange',()=>{const d=document.getElementById(location.hash.slice(1));if(d&&d.tagName==='DETAILS')d.open=true})</script></body></html>

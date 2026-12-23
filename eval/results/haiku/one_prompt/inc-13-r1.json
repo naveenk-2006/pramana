@@ -1,0 +1,21 @@
+{
+ "incident": "inc-13",
+ "fault": "fanout_join",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The join to raw_rates dropped the condition r.zone = p.hub, so each stg_shipments row now matches all five zone rates for its service. Each shipment is duplicated about five times, which inflates billed_shipments and revenue_inr in mart_revenue.",
+ "summary": "The 12:00 run's fct_revenue row count (555) is about 5 times the 111 staged shipments, and each shipment is repeated once per hub rate for its service. This matches the removed zone = hub join condition in commit 8d05320, which is the only change to the revenue path since the earlier clean runs. mart_revenue for run_20261218_1200 (billed_shipments 130/105/85/110/125 vs roughly 20-30 earlier) therefore overstates billing and revenue. The fix is to restore r.zone = p.hub and rerun fct_revenue and mart_revenue for run_20261218_1200 and later runs.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35812,
+ "output_tokens": 469,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

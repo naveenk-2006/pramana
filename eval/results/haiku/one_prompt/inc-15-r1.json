@@ -1,0 +1,21 @@
+{
+ "incident": "inc-15",
+ "fault": "role_removed",
+ "split": "held_out",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The sa-export service account lost bigquery.dataViewer on the marts dataset (SetIamPolicy REMOVE by [EMAIL-7129]), so every export attempt fails with 403 Access Denied reading marts.mart_hub_sla. The export has not delivered since its last successful run at 08:11, so the portal is serving stale data. The 1000-row batch change in commit 1ded165 is not the cause, since the failures are permission errors, not timeouts or batch problems.",
+ "summary": "The customer-facing tracking portal export has failed on all three retries in run_20261217_1200 with a 403 on parcel-prod:marts.mart_hub_sla. The audit log shows the sa-export dataViewer role was removed from the marts dataset at 10:40 UTC, which explains the failures and the data going stale since the 08:00 run. The 2000 to 1000 batch_rows change (1ded165) is a red herring here, and the upstream pipeline ran successfully, so the fix is to restore the IAM binding for sa-export and then rerun the export.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35909,
+ "output_tokens": 505,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

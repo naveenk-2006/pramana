@@ -1,0 +1,21 @@
+{
+ "incident": "new-02",
+ "fault": "moved_landing_path",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "undetermined",
+ "right": false,
+ "confidence": "LOW",
+ "root_cause": "The evidence is not enough to name a root cause. Scan data for run_20261217_1200 is absent from the mart, but ingest_scans_* tasks report success with rows_written = 0, and the most recent raw_scans rows are from run_20261216_0800. The recent commit 72abb83 changed load_scans.py to read gs://parcel-landing/scans/{feed[:2]}/ instead of {feed}/, which would point at the wrong folder and would plausibly produce zero rows, but no run log or GCS listing confirms this link.",
+ "summary": "Airflow shows all tasks green, but every ingest_scans_* task wrote 0 rows across the 12:00 run and the earlier runs, so the mart_hub_sla output has no scan events for run_20261217_1200. The commit that changed the scan feed path to feed[:2] (72abb83) is the leading suspect, but the data shows only the symptom, with no source-listing, task log, or path-resolution evidence to confirm it. Next step: check the ingest_scans task logs and the gs://parcel-landing/scans/ folder listing for the 12:00 run, and check whether the feed value is truncated to two characters (e.g. 'ma' or 'hy') when building the path.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35886,
+ "output_tokens": 547,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

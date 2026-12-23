@@ -1,0 +1,21 @@
+{
+ "incident": "new-05",
+ "fault": "having_filter",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 0bbe51c (Fatima Sheikh) added 'HAVING count(*) >= 40' to sql/mart_hub_sla.sql. Any hub with fewer than 40 scan events in a run is dropped from the mart.",
+ "summary": "Commit 0bbe51c ('hide tiny groups') added HAVING count(*) >= 40 to mart_hub_sla.sql on 2026-12-14 15:23. Per-hub scan counts in a 4-hour run are typically 33-45, so most hubs now fall under the threshold and vanish from mart_hub_sla. Upstream data is complete and every task succeeds, which is why nothing alerted.",
+ "model": "claude-sonnet-5-5",
+ "calls": 5,
+ "input_tokens": 46741,
+ "output_tokens": 7700,
+ "seconds": 61.8,
+ "tool_calls": 12,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

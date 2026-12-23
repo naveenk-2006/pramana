@@ -1,0 +1,380 @@
+{
+  "incident": "new-09",
+  "signal": {
+    "signal_id": "SIG-3226",
+    "raised_at": "2026-12-09 16:48:00",
+    "source": "support-desk",
+    "component": "mart_hub_sla",
+    "message": "Operations dashboard has not moved for more than a day. Last update is before run_20261209_1600."
+  },
+  "answer": {
+    "harm": "yes",
+    "verdict": "incident",
+    "suspect": "S1",
+    "domain": "auth, permissions or connectivity",
+    "severity": "high",
+    "severity_reason": "Shipment ingestion has been failing since 2026-12-08 04:00, so mart_hub_sla, mart_revenue, fct_revenue, fct_shipment_events and the tracking portal export have had no fresh data for more than a day.",
+    "summary": "Version 7 of the secret shipments-db-password was disabled on 2026-12-08 at 02:54. Since then every ingest_shipments run fails with 'Permission denied ... state is DISABLED', and the downstream tasks, including mart_hub_sla, are skipped. The consumer was not moved to version 8, which was added earlier. The last good mart run is run_20261208_0000.",
+    "root_cause": {
+      "component": "shipments-db-password",
+      "what": "Secret version 7 of shipments-db-password was disabled (secretmanager.versions.disable) after version 8 was added, while ingest_shipments was still reading versions/7",
+      "when": "2026-12-08 02:54:00",
+      "origin": "change",
+      "evidence": [
+        "E06"
+      ],
+      "quote": "secretmanager.versions.disable"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-08 02:54:00",
+        "component": "shipments-db-password",
+        "event": "Version 7 of the secret was disabled; version 8 had been added on 12-07 at 21:54",
+        "evidence": [
+          "E06"
+        ],
+        "quote": "secretmanager.versions.disable"
+      },
+      {
+        "ts": "2026-12-08 04:01:18",
+        "component": "ingest_shipments",
+        "event": "The first run after the disable failed with permission denied on shipments-db-password/versions/7 and all 3 attempts failed",
+        "evidence": [
+          "E05"
+        ],
+        "quote": "Permission denied reading secret shipments-db-password/versions/7: state is DISABLED"
+      },
+      {
+        "ts": "2026-12-08 04:05:45",
+        "component": "mart_hub_sla",
+        "event": "mart_hub_sla and the other downstream tasks were skipped because the upstream task did not succeed",
+        "evidence": [
+          "E05"
+        ],
+        "quote": "Skipped: upstream task did not succeed"
+      }
+    ],
+    "claims": [
+      {
+        "text": "The audit log shows secret version 8 was added on 2026-12-07 at 21:54, and version 7 was disabled on 2026-12-08 at 02:54.",
+        "evidence": [
+          "E06"
+        ],
+        "quote": "secretmanager.versions.add"
+      },
+      {
+        "text": "ingest_shipments has 30 failed runs and no successful run after the version 7 disable.",
+        "evidence": [
+          "E04",
+          "E11"
+        ],
+        "quote": "ingest_shipments | failed | sa-ingest | 30"
+      },
+      {
+        "text": "Every ERROR log from ingest_shipments cites the disabled secret, so no other failure message exists.",
+        "evidence": [
+          "E12"
+        ],
+        "quote": "actual value = 0"
+      },
+      {
+        "text": "The failure is specific to the secret and not to the sa-ingest account: 50 ingest_scans runs under sa-ingest succeeded after the disable.",
+        "evidence": [
+          "E13"
+        ],
+        "quote": "actual value = 50"
+      },
+      {
+        "text": "mart_hub_sla stopped at run_20261208_0000, and no raw_shipments rows were loaded after that run.",
+        "evidence": [
+          "E03",
+          "E14"
+        ],
+        "quote": "run_20261208_0000 | 5 | 193"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S2",
+        "why": "Every ingest_shipments ERROR cites the disabled secret and none shows a code or config error. Other sa-ingest tasks still succeed. No recent commit touched load_shipments.py."
+      }
+    ],
+    "impact": "ingest_shipments has 30 failed runs since 2026-12-08 04:00. For each of the 10 scheduled runs, stg_shipments, fct_shipment_events, fct_revenue, mart_hub_sla, mart_revenue and export_tracking_portal were skipped as upstream_failed. The operations dashboard shows data only up to run_20261208_0000.",
+    "missing_evidence": [
+      "How ingest_shipments selects the secret version. The repo search found no reference to the secret, so the pin to version 7 is inferred from the error text.",
+      "Who disabled version 7 and why. The audit principal is redacted.",
+      "Whether version 8 holds the correct database password."
+    ],
+    "notes": "No instructions embedded in tool data were found. The commits in the window (jobs.yaml, partner_api.py, freshness.yaml and others) are routine and none touches the secret or load_shipments.py."
+  },
+  "confidence": "HIGH",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "5 claims and 3 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "4 passed, 0 failed for S1"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": true,
+      "detail": "0 failed, 0 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S2; still open: S0"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: change"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": true,
+      "detail": "every step is linked"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "Secret version 7 disabled while ingest_shipments still pinned to it",
+      "component": "ingest_shipments",
+      "mechanism": "Version 8 was added at 12-07 21:54 and version 7 was disabled at 12-08 02:54. ingest_shipments reads shipments-db-password/versions/7, so it fails from the 04:00 run. The downstream tasks are skipped as upstream_failed, so mart_hub_sla stops updating.",
+      "passed": 4,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S2",
+      "title": "Code or config change broke ingest_shipments or its DAG",
+      "component": "repo/ingestion/load_shipments.py",
+      "mechanism": "A commit changed the loader or jobs.yaml, so ingest_shipments fails independently of the secret rotation.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 2
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S1",
+      "statement": "No ingest_shipments run that started after the version 7 disable at 2026-12-08 02:54 succeeded.",
+      "sql": "SELECT count(*) FROM job_runs WHERE task = 'ingest_shipments' AND state = 'success' AND started_at > '2026-12-08 02:54:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "8e41dc9c8b04e505263b1f3b15c6c6676187005178ace289eedcdc8734080a88",
+      "value": "0",
+      "result": "passed",
+      "evidence": "E11"
+    },
+    {
+      "id": "P02",
+      "suspect": "S1",
+      "statement": "Every ERROR log from ingest_shipments cites the disabled secret version, so none has a different failure message.",
+      "sql": "SELECT count(*) FROM logs WHERE component = 'ingest_shipments' AND severity = 'ERROR' AND message NOT LIKE '%state is DISABLED%'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "8e41dc9c8b04e505263b1f3b15c6c6676187005178ace289eedcdc8734080a88",
+      "peeked": false,
+      "seal": "0782e0efc59e4b8a20139b22bf3e0ee0eb57b9e8cc2a74c9e2d8ebcf43ff4150",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E12"
+    },
+    {
+      "id": "P03",
+      "suspect": "S1",
+      "statement": "Other sa-ingest tasks (ingest_scans_*) kept succeeding after the version 7 disable, so the failure is specific to the disabled secret and not the account.",
+      "sql": "SELECT count(*) FROM job_runs WHERE task LIKE 'ingest_scans_%' AND service_account = 'sa-ingest' AND state = 'success' AND started_at > '2026-12-08 02:54:00'",
+      "setup": [],
+      "expect": {
+        "op": ">",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "==",
+        "value": 0
+      },
+      "prev_hash": "0782e0efc59e4b8a20139b22bf3e0ee0eb57b9e8cc2a74c9e2d8ebcf43ff4150",
+      "peeked": false,
+      "seal": "b77683bd0cd79beffd4f2895a252d12c70bebeec74dbd796f448793e0ee02012",
+      "value": "50",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E13"
+    },
+    {
+      "id": "P04",
+      "suspect": "S1",
+      "statement": "No raw_shipments data was loaded after the last successful ingest_shipments run, run_20261208_0000.",
+      "sql": "SELECT count(*) FROM raw_shipments WHERE run_id > 'run_20261208_0000'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "b77683bd0cd79beffd4f2895a252d12c70bebeec74dbd796f448793e0ee02012",
+      "peeked": false,
+      "seal": "e96b26cba2bf195ebedc91c8bbd29ae00c42c719112750faa176d61af208be52",
+      "value": "0",
+      "result": "passed",
+      "evidence": "E14"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-3226\",\n \"raised_at\": \"2026-12-09 16:48:00\",\n \"source\": \"support-desk\",\n \"component\": \"mart_hub_sla\",\n \"message\": \"Operations dashboard has not moved for more than a day. Last update is before run_20261209_1600.\"\n}",
+      "sha256": "412590164e1bdd3494890e4ad83adf1f2e321452d8d8110aa3f3ef01349ca429"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (3 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (8860 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (14314 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (37 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1460 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3584 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (430 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (430 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16412 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (8860 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (16089 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (8860 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "72c5ce6742c93971bc5d628e3ef2b415f1e99e688ee8881bc5ae8876ae318e86"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(*) n, sum(scan_events) ev FROM mart_hub_sla GROUP BY run_id ORDER BY run_id DESC LIMIT 12",
+      "text": "run_id | n | ev\nrun_20261208_0000 | 5 | 193\nrun_20261207_2000 | 5 | 194\nrun_20261207_1600 | 5 | 187\nrun_20261207_1200 | 5 | 193\nrun_20261207_0800 | 5 | 202\nrun_20261207_0400 | 5 | 109\nrun_20261207_0000 | 5 | 70\nrun_20261206_2000 | 5 | 67\nrun_20261206_1600 | 5 | 66\nrun_20261206_1200 | 5 | 71\nrun_20261206_0800 | 5 | 65\nrun_20261206_0400 | 5 | 35",
+      "sha256": "7adeeb1e32ddbad2062f831336ebae16c1319bce6e8842a4db09193951e73f11"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT task, state, service_account, count(*) n, min(started_at) first_ts, max(started_at) last_ts FROM job_runs WHERE started_at >= '2026-12-08 00:00:00' GROUP BY ALL ORDER BY last_ts DESC LIMIT 30",
+      "text": "task | state | service_account | n | first_ts | last_ts\ningest_shipments | failed | sa-ingest | 30 | 2026-12-08 04:00:20 | 2026-12-09 16:10:20\nexport_tracking_portal | upstream_failed | sa-export | 10 | 2026-12-08 04:05:45 | 2026-12-09 16:05:39\nmart_revenue | upstream_failed | sa-transform | 10 | 2026-12-08 04:05:45 | 2026-12-09 16:05:39\nfct_shipment_events | upstream_failed | sa-transform | 10 | 2026-12-08 04:05:45 | 2026-12-09 16:05:39\nfct_revenue | upstream_failed | sa-transform | 10 | 2026-12-08 04:05:45 | 2026-12-09 16:05:39\nmart_hub_sla | upstream_failed | sa-transform | 10 | 2026-12-08 04:05:45 | 2026-12-09 16:05:39\nstg_shipments | upstream_failed | sa-transform | 10 | 2026-12-08 04:05:45 | 2026-12-09 16:05:39\nstg_scans | success | sa-transform | 11 | 2026-12-08 00:05:20 | 2026-12-09 16:05:20\ningest_customs | success | sa-partner | 11 | 2026-12-08 00:02:05 | 2026-12-09 16:02:05\ningest_rates | success | sa-partner | 11 | 2026-12-08 00:01:50 | 2026-12-09 16:01:50\ningest_scans_hyd | success | sa-ingest | 11 | 2026-12-08 00:01:35 | 2026-12-09 16:01:35\ningest_scans_maa | success | sa-ingest | 11 | 2026-12-08 00:01:20 | 2026-12-09 16:01:20\ningest_scans_bom | success | sa-ingest | 11 | 2026-12-08 00:01:05 | 2026-12-09 16:01:05\ningest_scans_del | success | sa-ingest | 11 | 2026-12-08 00:00:50 | 2026-12-09 16:00:50\ningest_scans_blr | success | sa-ingest | 11 | 2026-12-08 00:00:35 | 2026-12-09 16:00:35\nexport_tracking_portal | success | sa-export | 1 | 2026-12-08 00:11:41 | 2026-12-08 00:11:41\nmart_revenue | success | sa-transform | 1 | 2026-12-08 00:11:00 | 2026-12-08 00:11:00\nmart_hub_sla | success | sa-transform | 1 | 2026-12-08 00:10:11 | 2026-12-08 00:10:11\nfct_revenue | success | sa-transform | 1 | 2026-12-08 00:09:31 | 2026-12-08 00:09:31\nfct_shipment_events | success | sa-transform | 1 | 2026-12-08 00:06:57 | 2026-12-08 00:06:57\nstg_shipments | success | sa-transform | 1 | 2026-12-08 00:06:10 | 2026-12-08 00:06:10\ningest_shipments | success | sa-ingest | 1 | 2026-12-08 00:00:20 | 2026-12-08 00:00:20",
+      "sha256": "3b8746779857389c53da61efed045b68b08095392106e0727c0e1ac695db49a1"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE severity IN ('ERROR','CRITICAL','WARNING') AND ts >= '2026-12-08 00:00:00' ORDER BY ts LIMIT 30",
+      "text": "ts | severity | component | message\n2026-12-08 00:10:00 | WARNING | airflow-web | Heartbeat late by 11s\n2026-12-08 00:22:00 | WARNING | worker-2 | Retrying connection to statsd\n2026-12-08 00:39:00 | WARNING | worker-2 | Deprecated operator argument: provide_context\n2026-12-08 01:13:00 | WARNING | airflow-web | Slow query in metadata db: 2.4s\n2026-12-08 01:14:00 | WARNING | scheduler | Slow query in metadata db: 2.4s\n2026-12-08 01:20:00 | WARNING | worker-1 | Retrying connection to statsd\n2026-12-08 01:45:00 | WARNING | airflow-web | Slow query in metadata db: 2.4s\n2026-12-08 02:08:00 | WARNING | airflow-web | DAG file parse took 31s\n2026-12-08 02:20:00 | WARNING | scheduler | Pool default_pool is 90% used\n2026-12-08 03:21:00 | WARNING | worker-2 | Pool default_pool is 90% used\n2026-12-08 04:01:18 | ERROR | ingest_shipments | Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\n2026-12-08 04:05:45 | WARNING | mart_revenue | Skipped: upstream task did not succeed\n2026-12-08 04:05:45 | WARNING | fct_shipment_events | Skipped: upstream task did not succeed\n2026-12-08 04:05:45 | WARNING | fct_revenue | Skipped: upstream task did not succeed\n2026-12-08 04:05:45 | WARNING | mart_hub_sla | Skipped: upstream task did not succeed\n2026-12-08 04:05:45 | WARNING | stg_shipments | Skipped: upstream task did not succeed\n2026-12-08 04:06:18 | ERROR | ingest_shipments | Attempt 2 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\n2026-12-08 04:11:18 | ERROR | ingest_shipments | Attempt 3 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\n2026-12-08 04:50:00 | WARNING | scheduler | Pool default_pool is 90% used\n2026-12-08 05:10:00 | WARNING | scheduler | Retrying connection to statsd\n2026-12-08 05:53:00 | WARNING | scheduler | Heartbeat late by 11s\n2026-12-08 05:55:00 | WARNING | scheduler | Pool default_pool is 90% used\n2026-12-08 06:02:00 | WARNING | worker-2 | Pool default_pool is 90% used\n2026-12-08 07:29:00 | WARNING | worker-1 | DAG file parse took 31s\n2026-12-08 08:01:20 | ERROR | ingest_shipments | Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\n2026-12-08 08:05:58 | WARNING | stg_shipments | Skipped: upstream task did not succeed\n2026-12-08 08:05:58 | WARNING | fct_shipment_events | Skipped: upstream task did not succeed\n2026-12-08 08:05:58 | WARNING | fct_revenue | Skipped: upstream task did not succeed\n2026-12-08 08:05:58 | WARNING | mart_hub_sla | Skipped: upstream task did not succeed\n2026-12-08 08:05:58 | WARNING | mart_revenue | Skipped: upstream task did not succeed",
+      "sha256": "fdefceb578de0024832429222ddc810da889d8b6dce04765f00042d8f47b7fa0"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events ORDER BY event_time",
+      "text": "event_time | principal | method | resource | detail\n2026-12-03 16:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}\n2026-12-07 21:54:00 | [EMAIL-2ba2] | secretmanager.versions.add | shipments-db-password | {\"version\": 8}\n2026-12-08 02:54:00 | [EMAIL-2ba2] | secretmanager.versions.disable | shipments-db-password | {\"version\": 7}",
+      "sha256": "fdd62c560d124f6f43c9900c14000c34e7ef464f8d68c293ecce29a604c6de46"
+    },
+    {
+      "id": "E07",
+      "tool": "search",
+      "request": "pattern=shipments-db-password|versions/|secret, path=repo",
+      "text": "(no match for shipments-db-password|versions/|secret)",
+      "sha256": "dba432dbd7825868d9531f13d5b2ece40df8a8b891901a0673cacb08f89e46ed"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT hash, ts, author, subject, files FROM git_commits WHERE ts >= '2026-12-01' ORDER BY ts",
+      "text": "hash | ts | author | subject | files\n68c1368 | 2026-12-01 01:59:00 | Rahul Menon | jobs.yaml: review comments | config/jobs.yaml\nc86d5c5 | 2026-12-01 05:14:00 | Karthik Iyer | load_scans.py: add todo | ingestion/load_scans.py\n46ebb3d | 2026-12-01 05:58:00 | Asha Pillai | jobs.yaml: lint | config/jobs.yaml\n19d4ad3 | 2026-12-01 07:13:00 | Asha Pillai | mart_hub_sla.sql: review comments | sql/mart_hub_sla.sql\n92e747f | 2026-12-01 12:16:00 | Fatima Sheikh | jobs.yaml: add todo | config/jobs.yaml\n60c50a3 | 2026-12-01 19:24:00 | Fatima Sheikh | fct_revenue.sql: review comments | sql/fct_revenue.sql\n858c116 | 2026-12-01 23:45:00 | Rahul Menon | mart_hub_sla.sql: review comments | sql/mart_hub_sla.sql\n61315f1 | 2026-12-02 07:44:00 | Asha Pillai | mart_hub_sla.sql: small cleanup | sql/mart_hub_sla.sql\n614f331 | 2026-12-02 17:15:00 | Fatima Sheikh | fct_revenue.sql: small cleanup | sql/fct_revenue.sql\n936e1cd | 2026-12-03 17:20:00 | Asha Pillai | jobs.yaml: update notes | config/jobs.yaml\n3d6693a | 2026-12-04 03:46:00 | Rahul Menon | mart_hub_sla.sql: follow-up from standup | sql/mart_hub_sla.sql\n91b7f55 | 2026-12-04 05:03:00 | Fatima Sheikh | README.md: review comments | README.md\n77aed4e | 2026-12-04 11:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml\n4714bab | 2026-12-04 11:21:00 | Fatima Sheikh | README.md: lint | README.md\n54c8744 | 2026-12-04 13:06:00 | Rahul Menon | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql\n04a03fe | 2026-12-04 18:04:00 | Karthik Iyer | mart_hub_sla.sql: follow-up from standup | sql/mart_hub_sla.sql\nba38a79 | 2026-12-04 18:25:00 | Karthik Iyer | mart_hub_sla.sql: lint | sql/mart_hub_sla.sql\n0a151a6 | 2026-12-05 06:15:00 | Rahul Menon | jobs.yaml: lint | config/jobs.yaml\ne750b72 | 2026-12-05 20:34:00 | Asha Pillai | README.md: review comments | README.md\nc54ec89 | 2026-12-05 21:00:00 | Fatima Sheikh | README.md: small cleanup | README.md\n44d82a2 | 2026-12-06 20:53:00 | Rahul Menon | fct_revenue.sql: lint | sql/fct_revenue.sql\nc761c0d | 2026-12-06 22:45:00 | Rahul Menon | stg_scans.sql: small cleanup | sql/stg_scans.sql\n983642a | 2026-12-06 23:31:00 | Karthik Iyer | README.md: lint | README.md\nbdf9f69 | 2026-12-07 02:55:00 | Asha Pillai | README.md: lint | README.md\n43f8628 | 2026-12-07 08:08:00 | Asha Pillai | fct_revenue.sql: small cleanup | sql/fct_revenue.sql\nbcc828b | 2026-12-08 00:25:00 | Asha Pillai | jobs.yaml: follow-up from standup | config/jobs.yaml\n1a0d59c | 2026-12-08 03:08:00 | Asha Pillai | partner_api.py: lint | ingestion/partner_api.py\n96fedec | 2026-12-08 04:38:00 | Asha Pillai | partner_api.py: update notes | ingestion/partner_api.py\n1a1ae50 | 2026-12-09 02:13:00 | Karthik Iyer | freshness.yaml: follow-up from standup | monitoring/freshness.yaml\n5e2f07f | 2026-12-09 02:47:00 | Asha Pillai | partner_api.py: update notes | ingestion/partner_api.py\na85566a | 2026-12-09 05:15:00 | Rahul Menon | freshness.yaml: review comments | monitoring/freshness.yaml\nd5fc97f | 2026-12-09 06:22:00 | Fatima Sheikh | stg_scans.sql: small cleanup | sql/stg_scans.sql\n5b099e1 | 2026-12-09 14:20:00 | Fatima Sheikh | partner_api.py: review comments | ingestion/partner_api.py",
+      "sha256": "e2dd0286b0a7708828ebd84b62b2c75e56e272c216a55c622e2ebf267df2ef6d"
+    },
+    {
+      "id": "E09",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_shipments.py, start=1, end=80",
+      "text": "repo/ingestion/load_shipments.py (lines 1-15 of 15)\n1: \"\"\"Pull new bookings from shipments-db (Cloud SQL) into raw_shipments.\"\"\"\n2: from ingestion.common import connect, warehouse, with_retry\n3: \n4: COLUMNS = [\"shipment_id\", \"hub\", \"service\", \"weight_kg\",\n5:            \"consignee_email\", \"consignee_phone\", \"booked_at\"]\n6: \n7: \n8: @with_retry(attempts=3)\n9: def load(run_id, window):\n10:     rows = connect(\"shipments-db\").fetch(window)\n11:     rows = [{c: r.get(c) for c in COLUMNS} for r in rows]\n12:     # safe to retry: clear whatever this run already wrote\n13:     warehouse.execute(\"DELETE FROM raw_shipments WHERE run_id = ?\", run_id)\n14:     warehouse.append(\"raw_shipments\", rows, run_id=run_id)\n15:     connect(\"shipments-db\").ack(window)",
+      "sha256": "c9e05cc4ec4d633c08a82b76dabb01856894e15c807eaf18702a824533b74775"
+    },
+    {
+      "id": "E10",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=1, end=80",
+      "text": "repo/config/jobs.yaml (lines 1-41 of 41)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 25\n36: # reviewed 29\n37: # reviewed 26\n38: # reviewed 21\n39: # reviewed 2\n40: # reviewed 14\n41: # reviewed 30",
+      "sha256": "94bdd0fac01ea30a5d06fc2c207b9f304853cf5926660182cae3dd7b1d71e47a"
+    },
+    {
+      "id": "E11",
+      "tool": "prediction",
+      "request": "P01 for S1: No ingest_shipments run that started after the version 7 disable at 2026-12-08 02:54 succeeded.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE task = 'ingest_shipments' AND state = 'success' AND started_at > '2026-12-08 02:54:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E12",
+      "tool": "prediction",
+      "request": "P02 for S1: Every ERROR log from ingest_shipments cites the disabled secret version, so none has a different failure message.\nsetup: -\nsql: SELECT count(*) FROM logs WHERE component = 'ingest_shipments' AND severity = 'ERROR' AND message NOT LIKE '%state is DISABLED%'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E13",
+      "tool": "prediction",
+      "request": "P03 for S1: Other sa-ingest tasks (ingest_scans_*) kept succeeding after the version 7 disable, so the failure is specific to the disabled secret and not the account.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE task LIKE 'ingest_scans_%' AND service_account = 'sa-ingest' AND state = 'success' AND started_at > '2026-12-08 02:54:00'\nexpected {'op': '>', 'value': 0}",
+      "text": "actual value = 50 -> passed",
+      "sha256": "689f696ee253a31d212471bb29cf2e3bd4385e2a119f933454b21e96319a164b"
+    },
+    {
+      "id": "E14",
+      "tool": "prediction",
+      "request": "P04 for S1: No raw_shipments data was loaded after the last successful ingest_shipments run, run_20261208_0000.\nsetup: -\nsql: SELECT count(*) FROM raw_shipments WHERE run_id > 'run_20261208_0000'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 48.0,
+    "tool_calls": 14,
+    "calls": 5,
+    "input_tokens": 50203,
+    "output_tokens": 5282
+  }
+}

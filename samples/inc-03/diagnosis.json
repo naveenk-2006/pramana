@@ -1,0 +1,482 @@
+{
+  "incident": "inc-03",
+  "signal": {
+    "signal_id": "SIG-1531",
+    "raised_at": "2026-12-17 16:48:00",
+    "source": "data-monitor",
+    "component": "mart_hub_sla",
+    "message": "scan_events for run_20261217_1600 is 162, cleaned scans for the same run is 202. All tasks report success."
+  },
+  "answer": {
+    "harm": "yes",
+    "verdict": "incident",
+    "suspect": "S3",
+    "domain": "data quality or source data",
+    "severity": "high",
+    "severity_reason": "The loss is silent: every task reports success, yet all MAA scans are dropped from the hub SLA mart in every run since 1200. It will continue until the ID format is handled.",
+    "summary": "Starting with run_20261217_1200, the maa scan feed sends 10-character zero-padded shipment_ids (e.g. 0007429163). raw_shipments holds 7-character ids (e.g. 7429182). The inner join in fct_shipment_events therefore drops every maa scan, so mart_hub_sla shows 162 scans against 202 cleaned scans. No code or config change touched the scan feed, so this looks like a change in what the source sends.",
+    "root_cause": {
+      "component": "raw_scans",
+      "what": "The maa scan feed began sending shipment_id as 10-character zero-padded values (length 10) instead of 7 characters. The first affected run is run_20261217_1200, and no other feed is affected. The join key no longer matches raw_shipments_index.",
+      "when": "2026-12-17 08:04:00",
+      "origin": "source_data",
+      "evidence": [
+        "E23"
+      ],
+      "quote": "maa | 10 | 41"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-17 08:04:00",
+        "component": "raw_scans",
+        "event": "The maa feed's first scan in run_20261217_1200 carries a 10-character shipment_id, where earlier runs had 7.",
+        "evidence": [
+          "E23"
+        ],
+        "quote": "maa | 10 | 41"
+      },
+      {
+        "ts": "2026-12-17 12:01:00",
+        "component": "stg_scans",
+        "event": "stg_scans only filters out TEST status, so the padded-id scans pass through (202 staged for run_20261217_1600).",
+        "evidence": [
+          "E03"
+        ],
+        "quote": "stg | 202"
+      },
+      {
+        "ts": "2026-12-17 12:01:00",
+        "component": "fct_shipment_events",
+        "event": "The inner join to raw_shipments_index on shipment_id silently drops the 40 maa scans in run_20261217_1200 and again in run_20261217_1600, while the task reports success.",
+        "evidence": [
+          "E05",
+          "E09"
+        ],
+        "quote": "run_20261217_1600 | 202 | 40"
+      },
+      {
+        "ts": "2026-12-17 16:48:00",
+        "component": "mart_hub_sla",
+        "event": "mart_hub_sla counts 162 scan_events against 202 cleaned scans, which raised the signal.",
+        "evidence": [
+          "E01"
+        ],
+        "quote": "scan_events for run_20261217_1600 is 162"
+      }
+    ],
+    "claims": [
+      {
+        "text": "In run_20261217_1600, 202 scans were staged but only 162 reached fct_shipment_events and mart_hub_sla.",
+        "evidence": [
+          "E03"
+        ],
+        "quote": "fct | 162"
+      },
+      {
+        "text": "All 40 lost scans come from the maa feed. The other four feeds (blr, bom, del, hyd) lose none.",
+        "evidence": [
+          "E17"
+        ],
+        "quote": "maa | 40 | 40"
+      },
+      {
+        "text": "The maa feed switched from 7-character to 10-character shipment_ids in run_20261217_1200. Earlier runs (0000, 0400, 0800) had length 7.",
+        "evidence": [
+          "E23"
+        ],
+        "quote": "run_20261217_0800 | maa | 7 | 40"
+      },
+      {
+        "text": "After stripping leading zeros, no scan in run_20261217_1600 lacks a matching shipment in raw_shipments, so the shipments exist and only the id format differs.",
+        "evidence": [
+          "E21"
+        ],
+        "quote": "actual value = 0"
+      },
+      {
+        "text": "No raw scan before the 1200 run has an id length other than 7, and no non-maa scan in the 1200 run has length 10, so the change is isolated to the maa feed.",
+        "evidence": [
+          "E22",
+          "E27"
+        ],
+        "quote": "actual value = 0"
+      },
+      {
+        "text": "The loader copies feed files unchanged, and fct_shipment_events joins on exact shipment_id equality with no normalisation. Nothing in the code handles a changed id format.",
+        "evidence": [
+          "E24",
+          "E05"
+        ],
+        "quote": "JOIN raw_shipments_index p ON s.shipment_id = p.shipment_id"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S1",
+        "why": "raw_shipments loaded normally: 133 rows for run_20261217_1600 and about 25 to 29 MAA rows per run, with no drop. Once zero-padding is stripped, every scan matches a shipment."
+      },
+      {
+        "suspect": "S2",
+        "why": "Late-arriving shipments would leave unmatched ids after normalisation. P01 found 0 unmatched, so S2 failed. The lost scans match shipments already loaded."
+      },
+      {
+        "suspect": "S0",
+        "why": "Data is genuinely missing: 40 maa scans per run are dropped from the mart in both the 1200 and 1600 runs."
+      }
+    ],
+    "impact": "The hub operations dashboard (mart_hub_sla) undercounts MAA. 40 scans are lost in run_20261217_1200 and 40 in run_20261217_1600 (162 vs 202 in the latest run). It affects 36 and 38 distinct shipments in those two runs. Every later run will lose MAA scans too until the ID format is handled.",
+    "missing_evidence": [
+      "The raw files at gs://parcel-landing/scans/maa/ and any notice from the MAA hub or scanner vendor about an ID format change",
+      "Logs from the maa feed export or a scanner firmware change around 2026-12-17 08:00",
+      "Confirmation of whether other downstream tables (e.g. fct_revenue) also rely on the scan shipment_id"
+    ],
+    "notes": "The audit event (parcel-archive lifecycle) and the mart_revenue commit are unrelated to scans. No instructions embedded in the data were found."
+  },
+  "confidence": "HIGH",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "6 claims and 4 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "3 passed, 0 failed for S3"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": true,
+      "detail": "0 failed, 0 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S2; still open: S0, S1"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: source_data"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": true,
+      "detail": "every step is linked"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "MAA shipments missing from raw_shipments load",
+      "component": "raw_shipments",
+      "mechanism": "Since the 1200 run, raw_shipments lacks shipments for MAA (partial or failed load, or a source change). Scans for them fail the inner join to raw_shipments_index in fct_shipment_events and are silently dropped, so mart_hub_sla undercounts.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S2",
+      "title": "Late-arriving shipments (normal timing)",
+      "component": "fct_shipment_events",
+      "mechanism": "Scans arrive before their shipment booking is loaded. The shipments show up in later runs, so this is normal lag and not data loss.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 1
+    },
+    {
+      "id": "S3",
+      "title": "maa scan feed started sending zero-padded 10-char shipment_ids",
+      "component": "raw_scans",
+      "mechanism": "From about the 1200 run the maa feed sends shipment_id as '000' plus the 7-digit id. The inner join in fct_shipment_events to raw_shipments_index (7-char ids) fails for those scans. Scans pass stg_scans and are silently dropped, so mart_hub_sla undercounts MAA while all tasks report success.",
+      "passed": 3,
+      "failed": 0,
+      "beaten": 0
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S3",
+      "statement": "After stripping leading zeros from stg_scans.shipment_id, every scan in run_20261217_1600 matches a shipment in raw_shipments.",
+      "sql": "SELECT COUNT(*) FROM stg_scans s WHERE s.run_id='run_20261217_1600' AND ltrim(s.shipment_id,'0') NOT IN (SELECT shipment_id FROM raw_shipments)",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "9d28ec7400a3ba4c3618b352bbdbec0aa2fe1cb02991661e58ea96cff5e67051",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E21"
+    },
+    {
+      "id": "P02",
+      "suspect": "S3",
+      "statement": "Before the 1200 run, no raw scan has a shipment_id whose length is not 7.",
+      "sql": "SELECT COUNT(*) FROM raw_scans WHERE run_id < 'run_20261217_1200' AND length(shipment_id) <> 7",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "9d28ec7400a3ba4c3618b352bbdbec0aa2fe1cb02991661e58ea96cff5e67051",
+      "peeked": false,
+      "seal": "38ba8f85d1893e64da7b6659f13e71375c14fbd10f66de4f07803f0339456efa",
+      "value": "0",
+      "result": "passed",
+      "evidence": "E22"
+    },
+    {
+      "id": "P03",
+      "suspect": "S3",
+      "statement": "In run_20261217_1200 every maa scan is 10 characters long while the other four feeds have none, so the format change is isolated to the maa feed.",
+      "sql": "SELECT COUNT(*) FROM raw_scans WHERE run_id='run_20261217_1200' AND length(shipment_id)=10 AND feed <> 'maa'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "38ba8f85d1893e64da7b6659f13e71375c14fbd10f66de4f07803f0339456efa",
+      "peeked": false,
+      "seal": "2feeae606c81fb1610bd5efd361e2d9e71e3c30560284604d5296e8dbc48eef7",
+      "value": "0",
+      "result": "passed",
+      "evidence": "E27"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-1531\",\n \"raised_at\": \"2026-12-17 16:48:00\",\n \"source\": \"data-monitor\",\n \"component\": \"mart_hub_sla\",\n \"message\": \"scan_events for run_20261217_1600 is 162, cleaned scans for the same run is 202. All tasks report success.\"\n}",
+      "sha256": "091a677de584749cb043bf7b9773230da29d05408af4fcb5dd21a7e927d6ae33"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (10007 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15955 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (4 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3081 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (478 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16331 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (10007 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (16035 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (10007 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "587c77d667ab8bd9602a147af9a9c4dcd05304633c5059ccb657e95fcdd3dd47"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT 'raw' AS stage, COUNT(*) AS n FROM raw_scans WHERE run_id='run_20261217_1600' UNION ALL SELECT 'stg', COUNT(*) FROM stg_scans WHERE run_id='run_20261217_1600' UNION ALL SELECT 'fct', COUNT(*) FROM fct_shipment_events WHERE run_id='run_20261217_1600' UNION ALL SELECT 'mart', SUM(scan_events) FROM mart_hub_sla WHERE run_id='run_20261217_1600'",
+      "text": "stage | n\nraw | 207\nstg | 202\nfct | 162\nmart | 162",
+      "sha256": "ab43ea4942ddaed2760dcf7b560c6bb8a38716f31e850bdefcd80827a48f4e4a"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT repo, hash, ts, author, subject, files FROM git_commits ORDER BY ts",
+      "text": "repo | hash | ts | author | subject | files\nrepo | 575fc23 | 2026-11-11 16:00:00 | Asha Pillai | initial platform import | README.md, config/jobs.yaml, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, sql/raw_shipments_index.sql, sql/stg_scans.sql, sql/stg_shipments.sql\nrepo | c54872c | 2026-12-08 14:00:00 | Asha Pillai | readme: add owner | README.md\nrepo | c55b9cb | 2026-12-12 11:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml\nrepo | 35cd8c8 | 2026-12-17 11:55:00 | Rahul Menon | mart_revenue: count shipment_id instead of * | sql/mart_revenue.sql",
+      "sha256": "c45f32b4b06d2a95a3213ca07dd50428cb765bae1941054568b5b56a287f4787"
+    },
+    {
+      "id": "E05",
+      "tool": "read_file",
+      "request": "path=repo/sql/fct_shipment_events.sql, start=1, end=60",
+      "text": "repo/sql/fct_shipment_events.sql (lines 1-5 of 5)\n1: -- one row per scan that belongs to a known shipment\n2: SELECT s.scan_id, s.shipment_id, s.hub, s.status, s.scanned_at, p.service, s.run_id\n3: FROM stg_scans s\n4: JOIN raw_shipments_index p ON s.shipment_id = p.shipment_id\n5: WHERE s.run_id = '{{ run_id }}'",
+      "sha256": "10bbb50f61ba604802bd41e7419bf641df716281b8b473c0b182d1cf6c88ac0d"
+    },
+    {
+      "id": "E06",
+      "tool": "read_file",
+      "request": "path=repo/sql/mart_hub_sla.sql, start=1, end=60",
+      "text": "repo/sql/mart_hub_sla.sql (lines 1-6 of 6)\n1: -- feeds the hub operations dashboard\n2: SELECT e.run_id, e.hub, count(*) AS scan_events,\n3:        count(DISTINCT e.shipment_id) AS shipments_tracked\n4: FROM fct_shipment_events e\n5: WHERE e.run_id = '{{ run_id }}'\n6: GROUP BY e.run_id, e.hub",
+      "sha256": "1c48b8ee3601ecc9afdde159575b9e4795e1c8c244a7a7c4e0541b2cc697ad24"
+    },
+    {
+      "id": "E07",
+      "tool": "read_file",
+      "request": "path=repo/sql/raw_shipments_index.sql, start=1, end=40",
+      "text": "repo/sql/raw_shipments_index.sql (lines 1-2 of 2)\n1: SELECT DISTINCT shipment_id, service\n2: FROM raw_shipments",
+      "sha256": "06e1582c79c7ce54024d2eeecb07b7205d1cc5ba0ec05818a0c8fc7b55953221"
+    },
+    {
+      "id": "E08",
+      "tool": "read_file",
+      "request": "path=repo/sql/stg_scans.sql, start=1, end=40",
+      "text": "repo/sql/stg_scans.sql (lines 1-6 of 6)\n1: -- clean scan events for one run, test scans removed\n2: -- status can be null: old handheld scanners do not send it\n3: SELECT scan_id, shipment_id, hub, status, scanned_at, feed, run_id\n4: FROM raw_scans\n5: WHERE run_id = '{{ run_id }}'\n6:   AND (status IS NULL OR status <> 'TEST')",
+      "sha256": "1714c1bdd548c7b8cf10da6d2ba79d9a44cc437e18b765bc606abd2a629984c2"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT s.run_id, COUNT(*) AS stg_n, SUM(CASE WHEN f.scan_id IS NULL THEN 1 ELSE 0 END) AS lost FROM stg_scans s LEFT JOIN fct_shipment_events f ON s.scan_id=f.scan_id AND s.run_id=f.run_id WHERE s.run_id >= 'run_20261217_0000' GROUP BY s.run_id ORDER BY s.run_id",
+      "text": "run_id | stg_n | lost\nrun_20261217_0000 | 202 | 0\nrun_20261217_0400 | 107 | 0\nrun_20261217_0800 | 202 | 0\nrun_20261217_1200 | 192 | 40\nrun_20261217_1600 | 202 | 40",
+      "sha256": "79b0503ce440858319897fbbdcc8a1e82078f7f17585284eda047e336451dfdf"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT s.hub, COUNT(*) AS lost, MIN(s.shipment_id) AS min_ship, MAX(s.shipment_id) AS max_ship FROM stg_scans s LEFT JOIN raw_shipments p ON s.shipment_id=p.shipment_id WHERE s.run_id='run_20261217_1600' AND p.shipment_id IS NULL GROUP BY s.hub",
+      "text": "hub | lost | min_ship | max_ship\nMAA | 40 | 0007429163 | 0007429882",
+      "sha256": "b758cd51605c51c58198d5a76e306154157c7aec83a79cb8931b5693cf7dc3eb"
+    },
+    {
+      "id": "E11",
+      "tool": "sql",
+      "request": "query=SELECT run_id, hub, COUNT(*) AS n FROM raw_shipments WHERE run_id >= 'run_20261216_0000' GROUP BY run_id, hub ORDER BY run_id, hub",
+      "text": "run_id | hub | n\nrun_20261216_0000 | BLR | 32\nrun_20261216_0000 | BOM | 24\nrun_20261216_0000 | DEL | 24\nrun_20261216_0000 | HYD | 18\nrun_20261216_0000 | MAA | 25\nrun_20261216_0400 | BLR | 15\nrun_20261216_0400 | BOM | 16\nrun_20261216_0400 | DEL | 12\nrun_20261216_0400 | HYD | 12\nrun_20261216_0400 | MAA | 17\nrun_20261216_0800 | BLR | 26\nrun_20261216_0800 | BOM | 25\nrun_20261216_0800 | DEL | 29\nrun_20261216_0800 | HYD | 20\nrun_20261216_0800 | MAA | 32\nrun_20261216_1200 | BLR | 24\nrun_20261216_1200 | BOM | 25\nrun_20261216_1200 | DEL | 28\nrun_20261216_1200 | HYD | 26\nrun_20261216_1200 | MAA | 22\nrun_20261216_1600 | BLR | 26\nrun_20261216_1600 | BOM | 25\nrun_20261216_1600 | DEL | 31\nrun_20261216_1600 | HYD | 19\nrun_20261216_1600 | MAA | 20\nrun_20261216_2000 | BLR | 27\nrun_20261216_2000 | BOM | 29\nrun_20261216_2000 | DEL | 15\nrun_20261216_2000 | HYD | 18\nrun_20261216_2000 | MAA | 27\nrun_20261217_0000 | BLR | 24\nrun_20261217_0000 | BOM | 25\nrun_20261217_0000 | DEL | 22\nrun_20261217_0000 | HYD | 36\nrun_20261217_0000 | MAA | 27\nrun_20261217_0400 | BLR | 19\nrun_20261217_0400 | BOM | 13\nrun_20261217_0400 | DEL | 8\nrun_20261217_0400 | HYD | 13\nrun_20261217_0400 | MAA | 12\nrun_20261217_0800 | BLR | 22\nrun_20261217_0800 | BOM | 24\nrun_20261217_0800 | DEL | 37\nrun_20261217_0800 | HYD | 17\nrun_20261217_0800 | MAA | 24\nrun_20261217_1200 | BLR | 24\nrun_20261217_1200 | BOM | 31\nrun_20261217_1200 | DEL | 28\nrun_20261217_1200 | HYD | 26\nrun_20261217_1200 | MAA | 21\nrun_20261217_1600 | BLR | 27\nrun_20261217_1600 | BOM | 24\nrun_20261217_1600 | DEL | 28\nrun_20261217_1600 | HYD | 25\nrun_20261217_1600 | MAA | 29",
+      "sha256": "178a86e60ec14e4ce4a2653b59844d8b87cb9ec5e564eac46a1031bf89661c78"
+    },
+    {
+      "id": "E12",
+      "tool": "sql",
+      "request": "query=SELECT (SELECT COUNT(*) FROM stg_scans s WHERE s.run_id='run_20261217_1600' AND s.hub='MAA' AND s.shipment_id NOT IN (SELECT shipment_id FROM raw_shipments)) AS lost_not_in_raw, (SELECT COUNT(*) FROM stg_scans s WHERE s.run_id='run_20261217_1600' AND s.hub='MAA' AND s.shipment_id NOT IN (SELECT shipment_id FROM stg_shipments)) AS lost_not_in_stg, (SELECT COUNT(*) FROM raw_shipments WHERE shipment_id BETWEEN '0007429163' AND '0007429882') AS raw_in_range",
+      "text": "lost_not_in_raw | lost_not_in_stg | raw_in_range\n40 | 40 | 0",
+      "sha256": "00c6eb6855828a1a4b56eebd6e4e32e28e56e7233bfd8a67ee47731a904acc71"
+    },
+    {
+      "id": "E13",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_shipments.py, start=1, end=80",
+      "text": "repo/ingestion/load_shipments.py (lines 1-15 of 15)\n1: \"\"\"Pull new bookings from shipments-db (Cloud SQL) into raw_shipments.\"\"\"\n2: from ingestion.common import connect, warehouse, with_retry\n3: \n4: COLUMNS = [\"shipment_id\", \"hub\", \"service\", \"weight_kg\",\n5:            \"consignee_email\", \"consignee_phone\", \"booked_at\"]\n6: \n7: \n8: @with_retry(attempts=3)\n9: def load(run_id, window):\n10:     rows = connect(\"shipments-db\").fetch(window)\n11:     rows = [{c: r.get(c) for c in COLUMNS} for r in rows]\n12:     # safe to retry: clear whatever this run already wrote\n13:     warehouse.execute(\"DELETE FROM raw_shipments WHERE run_id = ?\", run_id)\n14:     warehouse.append(\"raw_shipments\", rows, run_id=run_id)\n15:     connect(\"shipments-db\").ack(window)",
+      "sha256": "c9e05cc4ec4d633c08a82b76dabb01856894e15c807eaf18702a824533b74775"
+    },
+    {
+      "id": "E14",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/partner_api.py, start=1, end=80",
+      "text": "repo/ingestion/partner_api.py (lines 1-12 of 12)\n1: \"\"\"Rates and customs status from the partner API.\"\"\"\n2: import math\n3: from ingestion.common import config, http, warehouse\n4: \n5: \n6: def load(resource, run_id, total_rows):\n7:     cfg = config(\"jobs.yaml\")[f\"ingest_{resource}\"]\n8:     pages = math.ceil(total_rows / cfg[\"page_size\"])\n9:     for page in range(1, pages + 1):\n10:         r = http.get(f\"/v2/{resource}\", params={\"page\": page, \"size\": cfg[\"page_size\"]})\n11:         r.raise_for_status()\n12:         warehouse.append(f\"raw_{resource}\", r.json(), run_id=run_id)",
+      "sha256": "6bf9a6ac62c00fd837239ee50fc938b7b6995e6d32dd0fdd449fac032cebcb4e"
+    },
+    {
+      "id": "E15",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts >= '2026-12-17 11:00:00' AND (severity <> 'INFO' OR lower(message) LIKE '%shipment%' OR lower(message) LIKE '%maa%') ORDER BY ts LIMIT 40",
+      "text": "ts | severity | component | message\n2026-12-17 11:57:00 | INFO | cloud-build | Deployed parcel-platform: mart_revenue: count shipment_id instead of *",
+      "sha256": "026ea3d290e5600db097511201578c28e7b0c892139dce05b1b596e60c906444"
+    },
+    {
+      "id": "E16",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, rows_written, attempt FROM job_runs WHERE run_id IN ('run_20261217_0800','run_20261217_1200','run_20261217_1600') AND lower(task) LIKE '%shipment%' ORDER BY run_id, task",
+      "text": "run_id | task | state | rows_written | attempt\nrun_20261217_0800 | fct_shipment_events | success | 202 | 1\nrun_20261217_0800 | ingest_shipments | success | 124 | 1\nrun_20261217_0800 | stg_shipments | success | 124 | 1\nrun_20261217_1200 | fct_shipment_events | success | 152 | 1\nrun_20261217_1200 | ingest_shipments | success | 130 | 1\nrun_20261217_1200 | stg_shipments | success | 130 | 1\nrun_20261217_1600 | fct_shipment_events | success | 162 | 1\nrun_20261217_1600 | ingest_shipments | success | 133 | 1\nrun_20261217_1600 | stg_shipments | success | 133 | 1",
+      "sha256": "4f088db68a8fcff415c2e7bd0b9ad0c8b376bd2c4b9d8d08e03cf83b5f295c4c"
+    },
+    {
+      "id": "E17",
+      "tool": "sql",
+      "request": "query=SELECT s.feed, COUNT(*) AS n, SUM(CASE WHEN p.shipment_id IS NULL THEN 1 ELSE 0 END) AS lost FROM stg_scans s LEFT JOIN (SELECT DISTINCT shipment_id FROM raw_shipments) p ON s.shipment_id=p.shipment_id WHERE s.run_id='run_20261217_1600' GROUP BY s.feed ORDER BY s.feed",
+      "text": "feed | n | lost\nblr | 41 | 0\nbom | 41 | 0\ndel | 43 | 0\nhyd | 37 | 0\nmaa | 40 | 40",
+      "sha256": "6ad89adb6be0517e25dc8554508c868e8b2c458c0a83f67a40ea4dbcb0013c89"
+    },
+    {
+      "id": "E18",
+      "tool": "sql",
+      "request": "query=SELECT s.run_id, COUNT(*) AS lost_scans, COUNT(DISTINCT s.shipment_id) AS lost_shipments, MIN(s.scanned_at) AS first_scan, MAX(s.scanned_at) AS last_scan FROM stg_scans s LEFT JOIN (SELECT DISTINCT shipment_id FROM raw_shipments) p ON s.shipment_id=p.shipment_id WHERE p.shipment_id IS NULL GROUP BY s.run_id ORDER BY s.run_id",
+      "text": "run_id | lost_scans | lost_shipments | first_scan | last_scan\nrun_20261217_1200 | 40 | 36 | 2026-12-17 08:04:00 | 2026-12-17 11:25:00\nrun_20261217_1600 | 40 | 38 | 2026-12-17 12:01:00 | 2026-12-17 15:46:00",
+      "sha256": "52f248d5a5d07ac526ffd84259cf0ab2629ac404c6f8c27ce49434eb36a7a5e0"
+    },
+    {
+      "id": "E19",
+      "tool": "sql",
+      "request": "query=SELECT length(shipment_id) AS len, hub, COUNT(*) AS n, MIN(shipment_id) AS min_id, MAX(shipment_id) AS max_id FROM raw_shipments WHERE run_id >= 'run_20261217_0800' GROUP BY 1, 2 ORDER BY 2, 1",
+      "text": "len | hub | n | min_id | max_id\n7 | BLR | 73 | 7429182 | 7429941\n7 | BOM | 79 | 7429176 | 7429913\n7 | DEL | 93 | 7429175 | 7429932\n7 | HYD | 68 | 7429198 | 7429939\n7 | MAA | 74 | 7429183 | 7429926",
+      "sha256": "e42be359b9be737f47bf8a33d959d0138a80a2b8e84c31cb3702c0c25f38d1ef"
+    },
+    {
+      "id": "E20",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events",
+      "text": "event_time | principal | method | resource | detail\n2026-12-11 16:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}",
+      "sha256": "d8b570d6f7a366256bea37ae0903affdad39320cf5649b3e0c76493ac2232e1c"
+    },
+    {
+      "id": "E21",
+      "tool": "prediction",
+      "request": "P01 for S3: After stripping leading zeros from stg_scans.shipment_id, every scan in run_20261217_1600 matches a shipment in raw_shipments.\nsetup: -\nsql: SELECT COUNT(*) FROM stg_scans s WHERE s.run_id='run_20261217_1600' AND ltrim(s.shipment_id,'0') NOT IN (SELECT shipment_id FROM raw_shipments)\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E22",
+      "tool": "prediction",
+      "request": "P02 for S3: Before the 1200 run, no raw scan has a shipment_id whose length is not 7.\nsetup: -\nsql: SELECT COUNT(*) FROM raw_scans WHERE run_id < 'run_20261217_1200' AND length(shipment_id) <> 7\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E23",
+      "tool": "sql",
+      "request": "query=SELECT run_id, feed, length(shipment_id) AS len, COUNT(*) AS n, MIN(scanned_at) AS first_scan FROM raw_scans WHERE run_id >= 'run_20261217_0000' GROUP BY run_id, feed, length(shipment_id) HAVING feed='maa' OR length(shipment_id)<>7 ORDER BY run_id, feed, len",
+      "text": "run_id | feed | len | n | first_scan\nrun_20261217_0000 | maa | 7 | 43 | 2026-12-16 20:05:00\nrun_20261217_0400 | maa | 7 | 22 | 2026-12-17 00:01:00\nrun_20261217_0800 | maa | 7 | 40 | 2026-12-17 04:03:00\nrun_20261217_1200 | maa | 10 | 41 | 2026-12-17 08:04:00\nrun_20261217_1600 | maa | 10 | 41 | 2026-12-17 12:01:00",
+      "sha256": "db715dde02563f261c5b81fdd64bb1d8ad6727bb5b68e8c11acf2b2b24d80a2d"
+    },
+    {
+      "id": "E24",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_scans.py, start=1, end=60",
+      "text": "repo/ingestion/load_scans.py (lines 1-9 of 9)\n1: \"\"\"Load handheld scan files. Each hub drops a file in gs://parcel-landing.\"\"\"\n2: from ingestion.common import gcs, warehouse, with_retry\n3: \n4: \n5: @with_retry(attempts=3)\n6: def load(feed, run_id, window):\n7:     rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed}/{window}.json\")\n8:     warehouse.execute(\"DELETE FROM raw_scans WHERE run_id = ? AND feed = ?\", run_id, feed)\n9:     warehouse.append(\"raw_scans\", rows, run_id=run_id, feed=feed)",
+      "sha256": "45dc7906185b68a7f126711a6d9cd3340cc6a0a04ffebad3305436b0cb08d166"
+    },
+    {
+      "id": "E25",
+      "tool": "search",
+      "request": "pattern=(?i)maa|zero|pad|shipment_id, path=repo/config/jobs.yaml",
+      "text": "(no match for (?i)maa|zero|pad|shipment_id)",
+      "sha256": "9b80ab2747d2103e511c1f2081bc97ac186d7f96826dfe1dd35888ebd1034321"
+    },
+    {
+      "id": "E26",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts BETWEEN '2026-12-17 07:00:00' AND '2026-12-17 13:00:00' AND (lower(message) LIKE '%maa%' OR lower(message) LIKE '%scan%' OR lower(message) LIKE '%schema%' OR lower(message) LIKE '%format%') ORDER BY ts LIMIT 30",
+      "text": "(no rows)",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
+    },
+    {
+      "id": "E27",
+      "tool": "prediction",
+      "request": "P03 for S3: In run_20261217_1200 every maa scan is 10 characters long while the other four feeds have none, so the format change is isolated to the maa feed.\nsetup: -\nsql: SELECT COUNT(*) FROM raw_scans WHERE run_id='run_20261217_1200' AND length(shipment_id)=10 AND feed <> 'maa'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 118.2,
+    "tool_calls": 28,
+    "calls": 9,
+    "input_tokens": 93349,
+    "output_tokens": 13550
+  }
+}

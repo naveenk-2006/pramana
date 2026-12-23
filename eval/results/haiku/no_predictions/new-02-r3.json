@@ -1,0 +1,21 @@
+{
+ "incident": "new-02",
+ "fault": "moved_landing_path",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "commit 72abb83 'load_scans: short feed folder' changed the path to gs://parcel-landing/scans/{feed[:2]}/{window}.json, truncating feed names such as blr to bl, and was deployed to parcel-platform at 11:33",
+ "summary": "Commit 72abb83 changed load_scans.py to build the feed path with feed[:2], so 'blr' is read as 'bl' and the other hub feeds are read from paths that do not exist. Every scan ingest run since the 2026-12-16 11:33 deploy wrote zero rows and still reported success, so stg_scans and mart_hub_sla for these runs are empty, including run_20261217_1200.",
+ "model": "claude-haiku-5-5",
+ "calls": 17,
+ "input_tokens": 325281,
+ "output_tokens": 22077,
+ "seconds": 125.8,
+ "tool_calls": 59,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

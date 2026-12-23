@@ -1,0 +1,21 @@
+{
+ "incident": "inc-05",
+ "fault": "monitor_timezone",
+ "split": "held_out",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "false_alarm",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "MEDIUM",
+ "root_cause": "Commit b3d0628 changed mart_hub_sla timezone from UTC to Asia/Kolkata",
+ "summary": "The mart_hub_sla freshness alert is most likely a false breach caused by commit b3d0628, which changed the freshness timezone for mart_hub_sla from UTC to Asia/Kolkata. The mart's last successful run finished 28 minutes before the signal, and 28 + 330 = 358 matches the reported age exactly, while mart_revenue (UTC) with the same raw age did not alert. The monitor code and check logs are not available, so the offset mechanism is inferred rather than confirmed.",
+ "model": "claude-haiku-5-5",
+ "calls": 20,
+ "input_tokens": 333184,
+ "output_tokens": 22028,
+ "seconds": 131.9,
+ "tool_calls": 57,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

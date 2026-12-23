@@ -1,0 +1,21 @@
+{
+ "incident": "inc-11",
+ "fault": "expired_key",
+ "split": "dev",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Both partner-api ingestion tasks fail on every attempt with HTTP 401 invalid_grant, so raw_rates and raw_customs get no new run data. fct_revenue then reports upstream_failed, and mart_revenue is skipped. The likely cause is an expired or revoked sa-partner credential. The audit log shows the sa-partner key k-51f0 had validBeforeTime 2026-12-15 07:25:00, which matches the first failures at 08:02 UTC. This is an inference from the audit log and has not been confirmed. Commit e6b2697 (timeout 300s to 240s) changed only the timeout and does not explain a 401.",
+ "summary": "mart_revenue has produced no rows since run_20261215_0400 because ingest_rates and ingest_customs fail with HTTP 401 invalid_grant on all three attempts, which blocks fct_revenue and mart_revenue as upstream_failed. The sa-partner service account key k-51f0 expired at 2026-12-15 07:25:00, one hour before the first failure, which strongly suggests an expired credential is the cause, though this is not confirmed. The commit e6b2697 timeout change is unrelated to the 401 errors. Rotating the sa-partner key and rerunning the ingest and transform tasks should restore the mart.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 37155,
+ "output_tokens": 577,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

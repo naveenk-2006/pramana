@@ -1,0 +1,21 @@
+{
+ "incident": "new-08",
+ "fault": "silent_auth_failure",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "undetermined",
+ "verdict": "undetermined",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "sa-partner ingest_rates began failing on every attempt (sa-partner, last success 08:01:50, first failure 12:01:50), with the same pattern in ingest_customs; no error text or credential change record was found",
+ "summary": "The sa-partner ingests (ingest_rates and ingest_customs) have failed on every attempt since 2026-12-10 12:01:50, so raw_rates and raw_customs got no rows after the 08:00 run. fct_revenue and mart_revenue are upstream_failed for the 12:00, 16:00 and 20:00 runs. The reason for the sa-partner failure is not visible in the logs, repo or lineage.",
+ "model": "claude-haiku-5-5",
+ "calls": 16,
+ "input_tokens": 311890,
+ "output_tokens": 24401,
+ "seconds": 137.7,
+ "tool_calls": 58,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

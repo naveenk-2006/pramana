@@ -1,0 +1,21 @@
+{
+ "incident": "new-09",
+ "fault": "disabled_secret",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Secret version 7 of shipments-db-password was disabled via secretmanager.versions.disable, and the ingest_shipments job still reads versions/7 (a new version 8 had been added but is not being used). Every ingest_shipments attempt fails with 'Permission denied ... state is DISABLED'. Downstream tasks stg_shipments, fct_shipment_events, fct_revenue, mart_hub_sla, mart_revenue and export_tracking_portal are skipped as upstream_failed, so the dashboard marts have not been refreshed.",
+ "summary": "The support signal is a real incident. A principal added version 8 of shipments-db-password on 2026-12-07 21:54 and disabled version 7 on 2026-12-08 02:54. ingest_shipments still references version 7, so it fails all 3 attempts in every run, and the whole shipments-dependent chain through mart_hub_sla and mart_revenue is skipped. Other ingests (scans, rates, customs) and stg_scans succeed, and service_metrics show no infrastructure problems. The commits are comment-only changes and are not related. Fix by pointing ingest_shipments at the current secret version (version 8 or 'latest') or re-enabling version 7, then backfill the missed runs from 2026-12-08 20:00 onward.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 36685,
+ "output_tokens": 592,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

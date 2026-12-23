@@ -1,0 +1,21 @@
+{
+ "incident": "new-05",
+ "fault": "having_filter",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "undetermined",
+ "right": false,
+ "confidence": "LOW",
+ "root_cause": "Hub rows are missing from mart_hub_sla in some runs (e.g., run_20261215_0800 has MAA and DEL but no BOM/BLR/HYD; run_20261215_1200 has BLR, DEL, MAA, HYD but no BOM). The missing hubs are not explained by failed tasks, since all mart_hub_sla tasks show state success. The likely cause is a filter in the mart SQL (the HAVING count(*) >= 40 threshold visible in the commit diff context) dropping hubs whose scan volume falls below the threshold, but the logs don't confirm this.",
+ "summary": "The signal describes hubs disappearing from the operations dashboard without failed tasks, and the mart_hub_sla table shows hub rows absent in several runs, which is consistent with the report. However, the evidence is not sufficient to confirm the root cause: the commit diffs only add comment lines, the SQL body and the HAVING threshold are not visible, and the raw scan volumes for the missing hubs are not shown. Recommended next step is to inspect sql/mart_hub_sla.sql for the HAVING/filter logic and compare per-hub scan counts in stg_scans against the threshold for the affected runs.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35827,
+ "output_tokens": 509,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

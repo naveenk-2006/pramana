@@ -1,0 +1,21 @@
+{
+ "incident": "inc-11",
+ "fault": "expired_key",
+ "split": "dev",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "partner-api key k-51f0 for sa-partner reached validBeforeTime 2026-12-15 07:25:00 and was not replaced, so partner-api rejects its token with invalid_grant",
+ "summary": "The sa-partner service account's partner-api key k-51f0 reached its validBeforeTime at 07:25 UTC, and the audit log shows no replacement key for sa-partner. From 08:01:50 every ingest_rates and ingest_customs run failed, with partner-api rejecting the token as invalid_grant, so fct_revenue and mart_revenue were skipped or upstream_failed for run_20261215_1600. Replacing the partner credential and re-running the failed partner ingests should restore the mart.",
+ "model": "claude-haiku-5-5",
+ "calls": 13,
+ "input_tokens": 281592,
+ "output_tokens": 19660,
+ "seconds": 105.8,
+ "tool_calls": 28,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

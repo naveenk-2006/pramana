@@ -1,0 +1,21 @@
+{
+ "incident": "inc-02",
+ "fault": "storage_degraded",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "Storage read errors (503 backendError) from storage.googleapis.com in asia-south1 on the gs://parcel-landing/scans feeds, failing all 3 attempts for ingest_scans_blr, ingest_scans_del, ingest_scans_bom, ingest_scans_maa and ingest_scans_hyd",
+ "summary": "The stg_scans skip is real. All five ingest_scans feeds (blr, del, bom, maa, hyd) got 503 Service Unavailable from storage.googleapis.com in asia-south1 on every attempt in run_20261210_1600, so stg_scans was skipped and the hub dashboard went stale. No scan feed succeeded for the rest of 2026-12-10, while ingest_rates and ingest_customs succeeded in the same window.",
+ "model": "claude-haiku-5-5",
+ "calls": 15,
+ "input_tokens": 272468,
+ "output_tokens": 23178,
+ "seconds": 124.8,
+ "tool_calls": 35,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

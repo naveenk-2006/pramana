@@ -1,0 +1,21 @@
+{
+ "incident": "inc-01",
+ "fault": "retry_duplicates",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "undetermined",
+ "right": false,
+ "confidence": "INSUFFICIENT",
+ "root_cause": "commit f588490 removed the DELETE FROM raw_shipments WHERE run_id = ? before warehouse.append, so a retried load appends on top of rows already written",
+ "summary": "The 20:00 run on 2026-12-18 loaded 220 raw_shipments rows for only 110 distinct shipment_ids, so mart_revenue overcounts that slot about two times. The 20:00 ingest_shipments log shows an ack failure followed by a retry, and commit f588490 removed the per-run DELETE before the append, which makes a retry append duplicates. The retry is the likely origin, but the logs do not directly show the same window was re-written.",
+ "model": "claude-haiku-5-5",
+ "calls": 15,
+ "input_tokens": 279117,
+ "output_tokens": 12519,
+ "seconds": 97.4,
+ "tool_calls": 30,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

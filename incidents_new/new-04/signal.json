@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-2572",
+  "raised_at": "2026-12-08 12:48:00",
+  "source": "finance-desk",
+  "component": "mart_revenue",
+  "message": "Finance reports that revenue looks low since a few days. run_20261208_1200 has revenue_inr 39059, one week earlier 106207."
+}

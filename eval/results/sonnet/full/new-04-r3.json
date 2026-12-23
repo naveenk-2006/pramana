@@ -1,0 +1,21 @@
+{
+ "incident": "new-04",
+ "fault": "usd_rates",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The partner /v2/rates feed started sending EXPRESS inr_per_kg values at about 1/88 of the previous level, in every zone, from run_20261207_1600. For example BLR changed from 95.0 to 1.0795. STANDARD and FREIGHT were unchanged.",
+ "summary": "Since run_20261207_1600 the partner /v2/rates feed delivers EXPRESS inr_per_kg values about 88 times lower than before (BLR went from 95.0 to 1.0795). STANDARD and FREIGHT rates are unchanged. Our loader and SQL are unchanged and error-free, so fct_revenue and mart_revenue multiply weights by the wrong rates and revenue is understated.",
+ "model": "claude-sonnet-5-5",
+ "calls": 7,
+ "input_tokens": 93372,
+ "output_tokens": 9186,
+ "seconds": 78.8,
+ "tool_calls": 23,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

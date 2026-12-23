@@ -1,0 +1,21 @@
+{
+ "incident": "inc-01",
+ "fault": "retry_duplicates",
+ "split": "held_out",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "Commit f588490 'load_shipments: drop slow delete' removed DELETE FROM raw_shipments WHERE run_id = ? before warehouse.append, so a retry after an ack failure appends the full batch again.",
+ "summary": "The 2026-12-18 20:00 shipments load hit an ack failure and retried, which re-appended the whole batch because commit f588490 had removed the per-run DELETE. raw_shipments therefore holds 220 rows for 110 shipments, and mart_revenue counts those duplicates as 220 billed shipments against 127 the previous Friday. Only the 20:00 run is affected; the 12-17 retry from before the commit did not duplicate.",
+ "model": "claude-haiku-5-5",
+ "calls": 12,
+ "input_tokens": 171990,
+ "output_tokens": 22395,
+ "seconds": 116.9,
+ "tool_calls": 40,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

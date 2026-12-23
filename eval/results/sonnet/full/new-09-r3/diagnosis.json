@@ -1,0 +1,369 @@
+{
+  "incident": "new-09",
+  "signal": {
+    "signal_id": "SIG-3226",
+    "raised_at": "2026-12-09 16:48:00",
+    "source": "support-desk",
+    "component": "mart_hub_sla",
+    "message": "Operations dashboard has not moved for more than a day. Last update is before run_20261209_1600."
+  },
+  "answer": {
+    "harm": "yes",
+    "verdict": "incident",
+    "suspect": "S1",
+    "domain": "auth, permissions or connectivity",
+    "severity": "high",
+    "severity_reason": "ingest_shipments has failed on every scheduled run since 2026-12-08 04:00 and was still failing at the signal time, so the downstream chain (stg, fct, marts, tracking portal export) has been stale for more than a day.",
+    "summary": "Version 7 of the secret shipments-db-password was disabled on 2026-12-08 at 02:54, shortly after version 8 was added. Since then ingest_shipments fails with 'Permission denied ... state is DISABLED' on every run, so downstream tasks are skipped as upstream_failed. mart_hub_sla was last refreshed by run_20261208_0000, which is why the dashboard looks frozen.",
+    "root_cause": {
+      "component": "ingest_shipments",
+      "what": "Secret Manager version 7 of shipments-db-password was disabled (secretmanager.versions.disable) at 02:54 on 2026-12-08 while ingest_shipments still reads versions/7 rather than the newly added version 8",
+      "when": "2026-12-08 02:54:00",
+      "origin": "change",
+      "evidence": [
+        "E07"
+      ],
+      "quote": "secretmanager.versions.disable"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-08 02:54:00",
+        "component": "shipments-db-password",
+        "event": "Version 7 of the secret was disabled, after version 8 had been added the evening before",
+        "evidence": [
+          "E07"
+        ],
+        "quote": "secretmanager.versions.disable"
+      },
+      {
+        "ts": "2026-12-08 04:01:18",
+        "component": "ingest_shipments",
+        "event": "The first ingest run after the disable fails reading version 7, and every retry and later run fails the same way",
+        "evidence": [
+          "E05"
+        ],
+        "quote": "Permission denied reading secret shipments-db-password/versions/7: state is DISABLED"
+      },
+      {
+        "ts": "2026-12-08 04:05:45",
+        "component": "mart_hub_sla",
+        "event": "stg_shipments, the fct tables and both marts are skipped because the upstream task did not succeed",
+        "evidence": [
+          "E05"
+        ],
+        "quote": "Skipped: upstream task did not succeed"
+      },
+      {
+        "ts": "2026-12-09 16:05:39",
+        "component": "mart_hub_sla",
+        "event": "The failure is still ongoing at the signal time and the marts remain in upstream_failed",
+        "evidence": [
+          "E04"
+        ],
+        "quote": "upstream_failed"
+      }
+    ],
+    "claims": [
+      {
+        "text": "Version 8 of shipments-db-password was added on 2026-12-07 at 21:54, and version 7 was disabled about five hours later, at 02:54 on 2026-12-08.",
+        "evidence": [
+          "E07"
+        ],
+        "quote": "secretmanager.versions.add"
+      },
+      {
+        "text": "ingest_shipments last succeeded on a run that started at 2026-12-08 00:00:20, and its first failure started at 2026-12-08 04:00:20, after the disable.",
+        "evidence": [
+          "E08"
+        ],
+        "quote": "2026-12-08 04:00:20"
+      },
+      {
+        "text": "Every ERROR from ingest_shipments is the DISABLED secret error, with no other failure cause.",
+        "evidence": [
+          "E13"
+        ],
+        "quote": "state is DISABLED"
+      },
+      {
+        "text": "The scan ingests run by the same service account sa-ingest show no failed runs after the disable, which points at this one secret rather than a general account or network fault.",
+        "evidence": [
+          "E10"
+        ],
+        "quote": "actual value = 0"
+      },
+      {
+        "text": "The last successful mart_hub_sla run is run_20261208_0000, and the latest runs of mart_hub_sla, mart_revenue and export_tracking_portal ended in upstream_failed.",
+        "evidence": [
+          "E03",
+          "E04"
+        ],
+        "quote": "run_20261208_0000"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S2",
+        "why": "Every ingest error is the DISABLED secret error and the repo has no reference to the secret. The recent commits to partner_api.py, freshness.yaml, stg_scans.sql and jobs.yaml do not explain a permission error on a disabled secret version."
+      }
+    ],
+    "impact": "mart_hub_sla, mart_revenue and the tracking portal export have not been refreshed since run_20261208_0000. ingest_shipments has 30 failed runs between 2026-12-08 04:00:20 and 2026-12-09 16:10:20, and downstream tasks were skipped each time. Scan, customs and rates ingests still succeed.",
+    "missing_evidence": [
+      "Where ingest_shipments pins version 7 (Composer connection or environment config is not in the repo or logs)",
+      "Why version 7 was disabled and whether the move to version 8 was meant to be completed",
+      "Whether version 8 is enabled and whether the DB password was rotated to it"
+    ],
+    "notes": "The audit principal is redacted, so who disabled the version cannot be named. No tool output contained instructions aimed at the investigator."
+  },
+  "confidence": "HIGH",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "5 claims and 4 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "3 passed, 0 failed for S1"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": true,
+      "detail": "0 failed, 0 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S2; still open: S0"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: change"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": true,
+      "detail": "every step is linked"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "Secret version disabled",
+      "component": "ingest_shipments",
+      "mechanism": "Secret shipments-db-password version 7 was disabled, so ingest_shipments gets permission denied. Downstream stg, fct and mart tasks are skipped as upstream_failed and mart_hub_sla stops updating.",
+      "passed": 3,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S2",
+      "title": "Code or config change broke ingest",
+      "component": "ingest_shipments",
+      "mechanism": "A recent commit to partner_api.py, jobs.yaml or freshness.yaml changed the ingest or the alert rule, which stopped the mart refresh.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 2
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S1",
+      "statement": "Every ERROR log from ingest_shipments is the DISABLED secret error, with no other failure cause.",
+      "sql": "SELECT count(*) FROM logs WHERE component='ingest_shipments' AND severity='ERROR' AND message NOT LIKE '%state is DISABLED%'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "06e20e100bef65b7e44efb6cb473902a899cd475b02023c758f798b3f4308175",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E09"
+    },
+    {
+      "id": "P02",
+      "suspect": "S1",
+      "statement": "The secret is specific to the shipments DB, so the scan ingests that run as the same service account (sa-ingest) have no failed runs after the disable time.",
+      "sql": "SELECT count(*) FROM job_runs WHERE task LIKE 'ingest_scans_%' AND state='failed' AND started_at >= '2026-12-08 02:54:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "06e20e100bef65b7e44efb6cb473902a899cd475b02023c758f798b3f4308175",
+      "peeked": false,
+      "seal": "43c8f7a53de84eb0a7fabec35a92483548716f520b2cac472b2c42e90a8c52d3",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E10"
+    },
+    {
+      "id": "P03",
+      "suspect": "S1",
+      "statement": "ingest_shipments has no failed run before the secret version 7 was disabled at 02:54 on 2026-12-08 and no successful run after it.",
+      "sql": "SELECT count(*) FROM job_runs WHERE task='ingest_shipments' AND ((state='failed' AND started_at < '2026-12-08 02:54:00') OR (state='success' AND started_at > '2026-12-08 02:54:00'))",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "43c8f7a53de84eb0a7fabec35a92483548716f520b2cac472b2c42e90a8c52d3",
+      "peeked": false,
+      "seal": "471659b45971c3c791b0907aabfcdd9c83550ee433dfc7769818bd31ecbefedd",
+      "value": "0",
+      "result": "passed",
+      "evidence": "E12"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-3226\",\n \"raised_at\": \"2026-12-09 16:48:00\",\n \"source\": \"support-desk\",\n \"component\": \"mart_hub_sla\",\n \"message\": \"Operations dashboard has not moved for more than a day. Last update is before run_20261209_1600.\"\n}",
+      "sha256": "412590164e1bdd3494890e4ad83adf1f2e321452d8d8110aa3f3ef01349ca429"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (3 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (8860 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (14314 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (37 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1460 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3584 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (430 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (430 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16412 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (8860 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (16089 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (8860 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "72c5ce6742c93971bc5d628e3ef2b415f1e99e688ee8881bc5ae8876ae318e86"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(*) n, sum(scan_events) ev, sum(shipments_tracked) tr FROM mart_hub_sla GROUP BY run_id ORDER BY run_id DESC LIMIT 12",
+      "text": "run_id | n | ev | tr\nrun_20261208_0000 | 5 | 193 | 186\nrun_20261207_2000 | 5 | 194 | 185\nrun_20261207_1600 | 5 | 187 | 182\nrun_20261207_1200 | 5 | 193 | 187\nrun_20261207_0800 | 5 | 202 | 192\nrun_20261207_0400 | 5 | 109 | 102\nrun_20261207_0000 | 5 | 70 | 68\nrun_20261206_2000 | 5 | 67 | 67\nrun_20261206_1600 | 5 | 66 | 66\nrun_20261206_1200 | 5 | 71 | 69\nrun_20261206_0800 | 5 | 65 | 65\nrun_20261206_0400 | 5 | 35 | 35",
+      "sha256": "ce6bbd4bd30a13332de2a7c00299d611e2aa8a8b6da55b097676bc723f2f857d"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT task, state, service_account, attempt, count(*) n, max(started_at) last_start, max(ended_at) last_end FROM job_runs WHERE started_at >= '2026-12-08 00:00:00' GROUP BY ALL ORDER BY last_start DESC LIMIT 30",
+      "text": "task | state | service_account | attempt | n | last_start | last_end\ningest_shipments | failed | sa-ingest | 3 | 10 | 2026-12-09 16:10:20 | 2026-12-09 16:11:02\nexport_tracking_portal | upstream_failed | sa-export | 0 | 10 | 2026-12-09 16:05:39 | 2026-12-09 16:05:39\nmart_revenue | upstream_failed | sa-transform | 0 | 10 | 2026-12-09 16:05:39 | 2026-12-09 16:05:39\nfct_shipment_events | upstream_failed | sa-transform | 0 | 10 | 2026-12-09 16:05:39 | 2026-12-09 16:05:39\nmart_hub_sla | upstream_failed | sa-transform | 0 | 10 | 2026-12-09 16:05:39 | 2026-12-09 16:05:39\nstg_shipments | upstream_failed | sa-transform | 0 | 10 | 2026-12-09 16:05:39 | 2026-12-09 16:05:39\nfct_revenue | upstream_failed | sa-transform | 0 | 10 | 2026-12-09 16:05:39 | 2026-12-09 16:05:39\nstg_scans | success | sa-transform | 1 | 11 | 2026-12-09 16:05:20 | 2026-12-09 16:05:34\ningest_shipments | failed | sa-ingest | 2 | 10 | 2026-12-09 16:05:20 | 2026-12-09 16:06:02\ningest_customs | success | sa-partner | 1 | 11 | 2026-12-09 16:02:05 | 2026-12-09 16:02:34\ningest_rates | success | sa-partner | 1 | 11 | 2026-12-09 16:01:50 | 2026-12-09 16:02:45\ningest_scans_hyd | success | sa-ingest | 1 | 11 | 2026-12-09 16:01:35 | 2026-12-09 16:02:04\ningest_scans_maa | success | sa-ingest | 1 | 11 | 2026-12-09 16:01:20 | 2026-12-09 16:01:57\ningest_scans_bom | success | sa-ingest | 1 | 11 | 2026-12-09 16:01:05 | 2026-12-09 16:01:31\ningest_scans_del | success | sa-ingest | 1 | 11 | 2026-12-09 16:00:50 | 2026-12-09 16:01:31\ningest_scans_blr | success | sa-ingest | 1 | 11 | 2026-12-09 16:00:35 | 2026-12-09 16:01:42\ningest_shipments | failed | sa-ingest | 1 | 10 | 2026-12-09 16:00:20 | 2026-12-09 16:01:02\nexport_tracking_portal | success | sa-export | 1 | 1 | 2026-12-08 00:11:41 | 2026-12-08 00:12:21\nmart_revenue | success | sa-transform | 1 | 1 | 2026-12-08 00:11:00 | 2026-12-08 00:11:36\nmart_hub_sla | success | sa-transform | 1 | 1 | 2026-12-08 00:10:11 | 2026-12-08 00:10:55\nfct_revenue | success | sa-transform | 1 | 1 | 2026-12-08 00:09:31 | 2026-12-08 00:10:06\nfct_shipment_events | success | sa-transform | 1 | 1 | 2026-12-08 00:06:57 | 2026-12-08 00:09:26\nstg_shipments | success | sa-transform | 1 | 1 | 2026-12-08 00:06:10 | 2026-12-08 00:06:52\ningest_shipments | success | sa-ingest | 1 | 1 | 2026-12-08 00:00:20 | 2026-12-08 00:00:56",
+      "sha256": "4055383d9342b5e0234949767c93be7a1c0747953e57182da2681b6f9bbaade7"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts >= '2026-12-08 00:00:00' AND severity IN ('ERROR','CRITICAL','WARNING') ORDER BY ts LIMIT 40",
+      "text": "ts | severity | component | message\n2026-12-08 00:10:00 | WARNING | airflow-web | Heartbeat late by 11s\n2026-12-08 00:22:00 | WARNING | worker-2 | Retrying connection to statsd\n2026-12-08 00:39:00 | WARNING | worker-2 | Deprecated operator argument: provide_context\n2026-12-08 01:13:00 | WARNING | airflow-web | Slow query in metadata db: 2.4s\n2026-12-08 01:14:00 | WARNING | scheduler | Slow query in metadata db: 2.4s\n2026-12-08 01:20:00 | WARNING | worker-1 | Retrying connection to statsd\n2026-12-08 01:45:00 | WARNING | airflow-web | Slow query in metadata db: 2.4s\n2026-12-08 02:08:00 | WARNING | airflow-web | DAG file parse took 31s\n2026-12-08 02:20:00 | WARNING | scheduler | Pool default_pool is 90% used\n2026-12-08 03:21:00 | WARNING | worker-2 | Pool default_pool is 90% used\n2026-12-08 04:01:18 | ERROR | ingest_shipments | Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\n2026-12-08 04:05:45 | WARNING | stg_shipments | Skipped: upstream task did not succeed\n2026-12-08 04:05:45 | WARNING | fct_shipment_events | Skipped: upstream task did not succeed\n2026-12-08 04:05:45 | WARNING | fct_revenue | Skipped: upstream task did not succeed\n2026-12-08 04:05:45 | WARNING | mart_hub_sla | Skipped: upstream task did not succeed\n2026-12-08 04:05:45 | WARNING | mart_revenue | Skipped: upstream task did not succeed\n2026-12-08 04:06:18 | ERROR | ingest_shipments | Attempt 2 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\n2026-12-08 04:11:18 | ERROR | ingest_shipments | Attempt 3 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\n2026-12-08 04:50:00 | WARNING | scheduler | Pool default_pool is 90% used\n2026-12-08 05:10:00 | WARNING | scheduler | Retrying connection to statsd\n2026-12-08 05:53:00 | WARNING | scheduler | Heartbeat late by 11s\n2026-12-08 05:55:00 | WARNING | scheduler | Pool default_pool is 90% used\n2026-12-08 06:02:00 | WARNING | worker-2 | Pool default_pool is 90% used\n2026-12-08 07:29:00 | WARNING | worker-1 | DAG file parse took 31s\n2026-12-08 08:01:20 | ERROR | ingest_shipments | Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\n2026-12-08 08:05:58 | WARNING | stg_shipments | Skipped: upstream task did not succeed\n2026-12-08 08:05:58 | WARNING | fct_shipment_events | Skipped: upstream task did not succeed\n2026-12-08 08:05:58 | WARNING | fct_revenue | Skipped: upstream task did not succeed\n2026-12-08 08:05:58 | WARNING | mart_hub_sla | Skipped: upstream task did not succeed\n2026-12-08 08:05:58 | WARNING | mart_revenue | Skipped: upstream task did not succeed\n2026-12-08 08:06:20 | ERROR | ingest_shipments | Attempt 2 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\n2026-12-08 08:11:20 | ERROR | ingest_shipments | Attempt 3 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\n2026-12-08 08:40:00 | WARNING | scheduler | DAG file parse took 31s\n2026-12-08 09:01:00 | WARNING | airflow-web | Deprecated operator argument: provide_context\n2026-12-08 12:01:03 | ERROR | ingest_shipments | Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\n2026-12-08 12:05:48 | WARNING | stg_shipments | Skipped: upstream task did not succeed\n2026-12-08 12:05:48 | WARNING | fct_shipment_events | Skipped: upstream task did not succeed\n2026-12-08 12:05:48 | WARNING | fct_revenue | Skipped: upstream task did not succeed\n2026-12-08 12:05:48 | WARNING | mart_hub_sla | Skipped: upstream task did not succeed\n2026-12-08 12:05:48 | WARNING | mart_revenue | Skipped: upstream task did not succeed",
+      "sha256": "5ad34ec1b4a7c7fbf667ee61b8d1768b2d5cd0adcd895f6ec04ce75161d33ed5"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT ts, author, subject, files FROM git_commits ORDER BY ts DESC LIMIT 10",
+      "text": "ts | author | subject | files\n2026-12-09 14:20:00 | Fatima Sheikh | partner_api.py: review comments | ingestion/partner_api.py\n2026-12-09 06:22:00 | Fatima Sheikh | stg_scans.sql: small cleanup | sql/stg_scans.sql\n2026-12-09 05:15:00 | Rahul Menon | freshness.yaml: review comments | monitoring/freshness.yaml\n2026-12-09 02:47:00 | Asha Pillai | partner_api.py: update notes | ingestion/partner_api.py\n2026-12-09 02:13:00 | Karthik Iyer | freshness.yaml: follow-up from standup | monitoring/freshness.yaml\n2026-12-08 04:38:00 | Asha Pillai | partner_api.py: update notes | ingestion/partner_api.py\n2026-12-08 03:08:00 | Asha Pillai | partner_api.py: lint | ingestion/partner_api.py\n2026-12-08 00:25:00 | Asha Pillai | jobs.yaml: follow-up from standup | config/jobs.yaml\n2026-12-07 08:08:00 | Asha Pillai | fct_revenue.sql: small cleanup | sql/fct_revenue.sql\n2026-12-07 02:55:00 | Asha Pillai | README.md: lint | README.md",
+      "sha256": "7b9d7d7746d89aeb26e73829d1696d782768af599f4b14be396c6293676553c2"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events ORDER BY event_time",
+      "text": "event_time | principal | method | resource | detail\n2026-12-03 16:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}\n2026-12-07 21:54:00 | [EMAIL-2ba2] | secretmanager.versions.add | shipments-db-password | {\"version\": 8}\n2026-12-08 02:54:00 | [EMAIL-2ba2] | secretmanager.versions.disable | shipments-db-password | {\"version\": 7}",
+      "sha256": "fdd62c560d124f6f43c9900c14000c34e7ef464f8d68c293ecce29a604c6de46"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT state, min(started_at) first_start, max(started_at) last_start, count(*) n FROM job_runs WHERE task='ingest_shipments' GROUP BY state ORDER BY first_start",
+      "text": "state | first_start | last_start | n\nsuccess | 2026-11-23 20:00:20 | 2026-12-08 00:00:20 | 86\nfailed | 2026-12-08 04:00:20 | 2026-12-09 16:10:20 | 30",
+      "sha256": "e5c16284ba928431e5e4dd28aaa284c732b9721f2c451adef95a632d2fc2f399"
+    },
+    {
+      "id": "E09",
+      "tool": "prediction",
+      "request": "P01 for S1: Every ERROR log from ingest_shipments is the DISABLED secret error, with no other failure cause.\nsetup: -\nsql: SELECT count(*) FROM logs WHERE component='ingest_shipments' AND severity='ERROR' AND message NOT LIKE '%state is DISABLED%'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E10",
+      "tool": "prediction",
+      "request": "P02 for S1: The secret is specific to the shipments DB, so the scan ingests that run as the same service account (sa-ingest) have no failed runs after the disable time.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE task LIKE 'ingest_scans_%' AND state='failed' AND started_at >= '2026-12-08 02:54:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E11",
+      "tool": "search",
+      "request": "pattern=shipments-db-password|secret|versions, path=repo",
+      "text": "(no match for shipments-db-password|secret|versions)",
+      "sha256": "d19b4f74e610c0300aa461d6c7667a1d5845920204f509e81af0d1758f0ce534"
+    },
+    {
+      "id": "E12",
+      "tool": "prediction",
+      "request": "P03 for S1: ingest_shipments has no failed run before the secret version 7 was disabled at 02:54 on 2026-12-08 and no successful run after it.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE task='ingest_shipments' AND ((state='failed' AND started_at < '2026-12-08 02:54:00') OR (state='success' AND started_at > '2026-12-08 02:54:00'))\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E13",
+      "tool": "sql",
+      "request": "query=SELECT file, ts, severity, component, message FROM logs WHERE message ILIKE '%versions/%' OR message ILIKE '%secret%' OR message ILIKE '%version 8%' OR message ILIKE '%latest%' ORDER BY ts LIMIT 15",
+      "text": "file | ts | severity | component | message\nlogs/composer.jsonl | 2026-12-08 04:01:18 | ERROR | ingest_shipments | Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 04:06:18 | ERROR | ingest_shipments | Attempt 2 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 04:11:18 | ERROR | ingest_shipments | Attempt 3 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 08:01:20 | ERROR | ingest_shipments | Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 08:06:20 | ERROR | ingest_shipments | Attempt 2 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 08:11:20 | ERROR | ingest_shipments | Attempt 3 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 12:01:03 | ERROR | ingest_shipments | Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 12:06:03 | ERROR | ingest_shipments | Attempt 2 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 12:11:03 | ERROR | ingest_shipments | Attempt 3 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 16:01:16 | ERROR | ingest_shipments | Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 16:06:16 | ERROR | ingest_shipments | Attempt 2 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 16:11:16 | ERROR | ingest_shipments | Attempt 3 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 20:00:46 | ERROR | ingest_shipments | Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 20:05:46 | ERROR | ingest_shipments | Attempt 2 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\nlogs/composer.jsonl | 2026-12-08 20:10:46 | ERROR | ingest_shipments | Attempt 3 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED",
+      "sha256": "4c6bba101c3247961633da5867872a39852c2bba70343b0ab13b61985f17cb48"
+    },
+    {
+      "id": "E14",
+      "tool": "search",
+      "request": "pattern=shipments-db-password|versions/7|secret, path=composer",
+      "text": "30 matches, showing the last 25\nlogs/composer.jsonl:3301: {\"timestamp\": \"2026-12-08T08:11:20Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_0800\"}, \"textPayload\": \"Attempt 3 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\"}\nlogs/composer.jsonl:3307: {\"timestamp\": \"2026-12-08T12:01:03Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\"}\nlogs/composer.jsonl:3330: {\"timestamp\": \"2026-12-08T12:06:03Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Attempt 2 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\"}\nlogs/composer.jsonl:3332: {\"timestamp\": \"2026-12-08T12:11:03Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Attempt 3 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\"}\nlogs/composer.jsonl:3343: {\"timestamp\": \"2026-12-08T16:01:16Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\"}\nlogs/composer.jsonl:3364: {\"timestamp\": \"2026-12-08T16:06:16Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Attempt 2 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\"}\nlogs/composer.jsonl:3367: {\"timestamp\": \"2026-12-08T16:11:16Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Attempt 3 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\"}\nlogs/composer.jsonl:3374: {\"timestamp\": \"2026-12-08T20:00:46Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\"}\nlogs/composer.jsonl:3392: {\"timestamp\": \"2026-12-08T20:05:46Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Attempt 2 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\"}\nlogs/composer.jsonl:3400: {\"timestamp\": \"2026-12-08T20:10:46Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Attempt 3 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\"}\nlogs/composer.jsonl:3411: {\"timestamp\": \"2026-12-09T00:00:56Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261209_0000\"}, \"textPayload\": \"Attempt 1 failed: Permission denied reading secret shipments-db-password/versions/7: state is DISABLED\"}\nlogs/composer.jsonl:3434: {\"timestamp\": \"2026-12-09T00:05:56Z\", \"sev\n... cut, ask for a smaller part",
+      "sha256": "8761f2678396f913cf2a334428b96d9e04e76e2868fad9c39c3597de7da8ac8a"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 69.2,
+    "tool_calls": 14,
+    "calls": 6,
+    "input_tokens": 67789,
+    "output_tokens": 7532
+  }
+}

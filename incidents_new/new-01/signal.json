@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-4221",
+  "raised_at": "2026-12-16 20:48:00",
+  "source": "data-monitor",
+  "component": "mart_revenue",
+  "message": "mart_revenue has no rows for run_20261216_2000 and several runs before it."
+}

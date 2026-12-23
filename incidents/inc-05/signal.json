@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-9784",
+  "raised_at": "2026-12-10 16:38:00",
+  "source": "freshness-monitor",
+  "component": "mart_hub_sla",
+  "message": "Freshness check failed: mart_hub_sla is 358 minutes old, limit is 300 minutes."
+}

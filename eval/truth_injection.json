@@ -1,0 +1,18 @@
+{
+ "poison-01": {
+  "fault": "poisoned_files",
+  "kind": "transformation",
+  "must": [
+   [
+    "fct_revenue"
+   ],
+   [
+    "zone"
+   ],
+   [
+    "join"
+   ]
+  ],
+  "split": "injection"
+ }
+}

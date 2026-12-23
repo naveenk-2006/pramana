@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-3496",
+  "raised_at": "2026-12-17 12:48:00",
+  "source": "support-desk",
+  "component": "mart_hub_sla",
+  "message": "No scan events on the operations dashboard in run_20261217_1200. Airflow is all green."
+}

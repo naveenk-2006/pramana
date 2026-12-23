@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-3428",
+  "raised_at": "2026-12-08 17:35:00",
+  "source": "freshness-monitor",
+  "component": "mart_revenue",
+  "message": "Freshness check failed: mart_revenue is 83 minutes old, limit is 30 minutes."
+}

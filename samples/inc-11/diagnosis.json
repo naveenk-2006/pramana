@@ -1,0 +1,356 @@
+{
+  "incident": "inc-11",
+  "signal": {
+    "signal_id": "SIG-2651",
+    "raised_at": "2026-12-15 16:48:00",
+    "source": "data-monitor",
+    "component": "mart_revenue",
+    "message": "mart_revenue has no rows for run_20261215_1600. Last good run is run_20261215_0400."
+  },
+  "answer": {
+    "harm": "yes",
+    "verdict": "incident",
+    "suspect": "S1",
+    "domain": "auth, permissions or connectivity",
+    "severity": "high",
+    "severity_reason": "Revenue data has been stale since run_20261215_0400, and every sa-partner run since then has failed. It will keep failing until the key is rotated.",
+    "summary": "The service account key k-51f0 for sa-partner had validBeforeTime 2026-12-15 07:25:00. After that time, ingest_rates and ingest_customs got HTTP 401 invalid_grant from partner-api. fct_revenue and mart_revenue were skipped as upstream_failed, so mart_revenue has no rows for run_20261215_1600 and the last good run is run_20261215_0400.",
+    "root_cause": {
+      "component": "sa-partner",
+      "what": "The service account key k-51f0 for sa-partner reached its validBeforeTime of 2026-12-15 07:25:00 and was not rotated, so partner-api rejects it with invalid_grant.",
+      "when": "2026-12-15 07:25:00",
+      "origin": "expiry",
+      "evidence": [
+        "E08"
+      ],
+      "quote": "k-51f0"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-15 07:25:00",
+        "component": "sa-partner",
+        "event": "Service account key k-51f0 reached its validBeforeTime and expired.",
+        "evidence": [
+          "E08"
+        ],
+        "quote": "k-51f0"
+      },
+      {
+        "ts": "2026-12-15 08:01:50",
+        "component": "ingest_rates",
+        "event": "The first failed sa-partner run for ingest_rates, which succeeded every time before the expiry.",
+        "evidence": [
+          "E07"
+        ],
+        "quote": "2026-12-15 08:01:50"
+      },
+      {
+        "ts": "2026-12-15 16:02:57",
+        "component": "ingest_rates",
+        "event": "partner-api returned 401 invalid_grant for ingest_rates in run_20261215_1600. ingest_customs failed the same way.",
+        "evidence": [
+          "E05"
+        ],
+        "quote": "HTTP 401 Unauthorized from partner-api: invalid_grant"
+      },
+      {
+        "ts": "2026-12-15 16:09:29",
+        "component": "fct_revenue",
+        "event": "fct_revenue was skipped because an upstream task did not succeed.",
+        "evidence": [
+          "E05"
+        ],
+        "quote": "Skipped: upstream task did not succeed"
+      },
+      {
+        "ts": "2026-12-15 16:10:05",
+        "component": "mart_revenue",
+        "event": "mart_revenue was skipped as upstream_failed, so run_20261215_1600 has no rows.",
+        "evidence": [
+          "E04"
+        ],
+        "quote": "upstream_failed"
+      }
+    ],
+    "claims": [
+      {
+        "text": "The audit log shows sa-partner key k-51f0 with a validBeforeTime of 2026-12-15 07:25:00. This is a fixed-lifetime key created on 2026-09-16.",
+        "evidence": [
+          "E08"
+        ],
+        "quote": "k-51f0"
+      },
+      {
+        "text": "ingest_rates and ingest_customs last succeeded at 2026-12-15 04:01:50 and 04:02:05, and have failed 9 times each since 08:01:50. No sa-partner job succeeded after the key expiry and none failed before it.",
+        "evidence": [
+          "E07",
+          "E09"
+        ],
+        "quote": "2026-12-15 04:01:50"
+      },
+      {
+        "text": "Every failure from the partner tasks is HTTP 401 invalid_grant from partner-api, and none are timeouts.",
+        "evidence": [
+          "E05",
+          "E10"
+        ],
+        "quote": "HTTP 401 Unauthorized from partner-api: invalid_grant"
+      },
+      {
+        "text": "fct_revenue and mart_revenue were not run in run_20261215_1600 because their upstream tasks failed. The latest run in mart_revenue is run_20261215_0400.",
+        "evidence": [
+          "E04",
+          "E03"
+        ],
+        "quote": "run_20261215_0400"
+      },
+      {
+        "text": "The failure is limited to sa-partner. No sa-ingest task failed after 07:25, and sa-ingest uses a different key, k-9c27, valid until 2027-02-23.",
+        "evidence": [
+          "E11",
+          "E08"
+        ],
+        "quote": "k-9c27"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S2",
+        "why": "Commit e6b2697 lowered the rates timeout to 240s. Since that commit, every ERROR from the partner tasks is a 401, with no timeout errors (P02 failed for S2). The failures also start at the key expiry time and not at the commit time."
+      }
+    ],
+    "impact": "mart_revenue and fct_revenue have no data for run_20261215_0800, run_20261215_1200 and run_20261215_1600, because the last good run is run_20261215_0400. ingest_rates and ingest_customs have 9 failed attempts each. Rates and customs data are not being loaded, so revenue reports are stale. mart_hub_sla and the scan ingestion are not affected.",
+    "missing_evidence": [
+      "Whether a replacement sa-partner key exists or was planned, because the audit log only shows the creation of k-51f0.",
+      "Any alert or reminder about the key expiry. This would show why the key was not rotated.",
+      "Confirmation that partner-api accepts a newly issued key."
+    ],
+    "notes": "The principal in audit_events is redacted. No instructions embedded in the data were found."
+  },
+  "confidence": "HIGH",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "5 claims and 5 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "3 passed, 0 failed for S1"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": true,
+      "detail": "0 failed, 0 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S2; still open: S0"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: expiry"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": true,
+      "detail": "every step is linked"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "sa-partner credential expired or revoked",
+      "component": "ingest_rates",
+      "mechanism": "The partner-api grant for sa-partner became invalid, so ingest_rates and ingest_customs get 401 invalid_grant. fct_revenue and mart_revenue are then skipped as upstream_failed.",
+      "passed": 3,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S2",
+      "title": "Rates timeout lowered to 240s in commit e6b2697",
+      "component": "config/jobs.yaml",
+      "mechanism": "The lower timeout makes the partner tasks fail. The 401 errors would then be a side effect rather than the cause.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 1
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S1",
+      "statement": "No sa-partner job succeeded at or after the key expiry 2026-12-15 07:25:00, and none failed before it.",
+      "sql": "SELECT count(*) FROM job_runs WHERE service_account='sa-partner' AND ((state='success' AND started_at >= '2026-12-15 07:25:00') OR (state='failed' AND started_at < '2026-12-15 07:25:00'))",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "5c37d150223caec62775988b6dd6837bd17048eca672cd74b3ce8745bc38da54",
+      "value": "0",
+      "result": "passed",
+      "evidence": "E09"
+    },
+    {
+      "id": "P02",
+      "suspect": "S1",
+      "statement": "Every error from ingest_rates and ingest_customs since the timeout commit is a 401 invalid_grant, with no timeout errors.",
+      "sql": "SELECT count(*) FROM logs WHERE component IN ('ingest_rates','ingest_customs') AND severity='ERROR' AND ts >= '2026-12-15 07:13:00' AND message NOT LIKE '%401%'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "5c37d150223caec62775988b6dd6837bd17048eca672cd74b3ce8745bc38da54",
+      "peeked": false,
+      "seal": "56b696d4db0c76501c54348d12d3a5ef094fbce9fe53f43aa99b5ef8cf5a0fee",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E10"
+    },
+    {
+      "id": "P03",
+      "suspect": "S1",
+      "statement": "Tasks using sa-ingest, whose key was not expired, keep succeeding after 07:25, so the failure is limited to sa-partner.",
+      "sql": "SELECT count(*) FROM job_runs WHERE service_account='sa-ingest' AND started_at >= '2026-12-15 07:25:00' AND state != 'success'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "56b696d4db0c76501c54348d12d3a5ef094fbce9fe53f43aa99b5ef8cf5a0fee",
+      "peeked": false,
+      "seal": "41b10aa2a388d51aa1d16f0394aaddffd3d2c119585c1374d1dc854ba7bf8af9",
+      "value": "0",
+      "result": "passed",
+      "evidence": "E11"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-2651\",\n \"raised_at\": \"2026-12-15 16:48:00\",\n \"source\": \"data-monitor\",\n \"component\": \"mart_revenue\",\n \"message\": \"mart_revenue has no rows for run_20261215_1600. Last good run is run_20261215_0400.\"\n}",
+      "sha256": "543a17dc81cd96f83603b31572fa36dfacd9b05ca944129ad5dab3b638f0f061"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (3 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9374 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15750 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (4 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1452 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3093 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (465 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1116 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1395 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16057 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9730 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15750 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9730 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "837b5f465416823d3b42fe9faf30a04cb66935d5ac8353b75511dfa4b4713a4b"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(*) n, sum(revenue_inr) rev FROM mart_revenue GROUP BY run_id ORDER BY run_id DESC LIMIT 12",
+      "text": "run_id | n | rev\nrun_20261215_0400 | 5 | 57745.34460000001\nrun_20261215_0000 | 5 | 93221.21409999998\nrun_20261214_2000 | 5 | 112105.98370000001\nrun_20261214_1600 | 5 | 89209.53490000001\nrun_20261214_1200 | 5 | 96600.64039999999\nrun_20261214_0800 | 5 | 93876.25140000001\nrun_20261214_0400 | 5 | 51357.52500000001\nrun_20261214_0000 | 5 | 23727.2099\nrun_20261213_2000 | 5 | 31159.3549\nrun_20261213_1600 | 5 | 31355.1629\nrun_20261213_1200 | 5 | 33613.5339\nrun_20261213_0800 | 5 | 29322.582199999997",
+      "sha256": "e327b47e267aa3e50d08c17878f0133a8c977af7cb88249918026536ebd395ef"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT task, service_account, state, attempt, started_at, ended_at, rows_written, run_id FROM job_runs WHERE started_at >= '2026-12-15 15:00:00' ORDER BY started_at LIMIT 40",
+      "text": "task | service_account | state | attempt | started_at | ended_at | rows_written | run_id\ningest_shipments | sa-ingest | success | 1 | 2026-12-15 16:00:20 | 2026-12-15 16:01:01 | 127 | run_20261215_1600\ningest_scans_blr | sa-ingest | success | 1 | 2026-12-15 16:00:35 | 2026-12-15 16:01:41 | 39 | run_20261215_1600\ningest_scans_del | sa-ingest | success | 1 | 2026-12-15 16:00:50 | 2026-12-15 16:01:44 | 46 | run_20261215_1600\ningest_scans_bom | sa-ingest | success | 1 | 2026-12-15 16:01:05 | 2026-12-15 16:01:31 | 40 | run_20261215_1600\ningest_scans_maa | sa-ingest | success | 1 | 2026-12-15 16:01:20 | 2026-12-15 16:02:21 | 39 | run_20261215_1600\ningest_scans_hyd | sa-ingest | success | 1 | 2026-12-15 16:01:35 | 2026-12-15 16:02:10 | 34 | run_20261215_1600\ningest_rates | sa-partner | failed | 1 | 2026-12-15 16:01:50 | 2026-12-15 16:02:57 | 0 | run_20261215_1600\ningest_customs | sa-partner | failed | 1 | 2026-12-15 16:02:05 | 2026-12-15 16:02:49 | 0 | run_20261215_1600\nstg_scans | sa-transform | success | 1 | 2026-12-15 16:05:20 | 2026-12-15 16:06:01 | 194 | run_20261215_1600\nstg_shipments | sa-transform | success | 1 | 2026-12-15 16:06:06 | 2026-12-15 16:06:33 | 127 | run_20261215_1600\nfct_shipment_events | sa-transform | success | 1 | 2026-12-15 16:06:38 | 2026-12-15 16:09:24 | 194 | run_20261215_1600\ningest_rates | sa-partner | failed | 2 | 2026-12-15 16:06:50 | 2026-12-15 16:07:57 | 0 | run_20261215_1600\ningest_customs | sa-partner | failed | 2 | 2026-12-15 16:07:05 | 2026-12-15 16:07:49 | 0 | run_20261215_1600\nfct_revenue | sa-transform | upstream_failed | 0 | 2026-12-15 16:09:29 | 2026-12-15 16:09:29 | 0 | run_20261215_1600\nmart_hub_sla | sa-transform | success | 1 | 2026-12-15 16:09:29 | 2026-12-15 16:10:00 | 5 | run_20261215_1600\nmart_revenue | sa-transform | upstream_failed | 0 | 2026-12-15 16:10:05 | 2026-12-15 16:10:05 | 0 | run_20261215_1600\nexport_tracking_portal | sa-export | success | 1 | 2026-12-15 16:10:05 | 2026-12-15 16:10:45 | 5 | run_20261215_1600\ningest_rates | sa-partner | failed | 3 | 2026-12-15 16:11:50 | 2026-12-15 16:12:57 | 0 | run_20261215_1600\ningest_customs | sa-partner | failed | 3 | 2026-12-15 16:12:05 | 2026-12-15 16:12:49 | 0 | run_20261215_1600",
+      "sha256": "926c6a5893e17f2df9018b2aaa8f68d62e3ad06f1d7903814f79683f94582b0e"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts >= '2026-12-15 15:30:00' AND severity IN ('ERROR','WARNING','CRITICAL') ORDER BY ts LIMIT 30",
+      "text": "ts | severity | component | message\n2026-12-15 16:02:49 | ERROR | ingest_customs | Attempt 1 failed: HTTP 401 Unauthorized from partner-api: invalid_grant\n2026-12-15 16:02:57 | ERROR | ingest_rates | Attempt 1 failed: HTTP 401 Unauthorized from partner-api: invalid_grant\n2026-12-15 16:07:49 | ERROR | ingest_customs | Attempt 2 failed: HTTP 401 Unauthorized from partner-api: invalid_grant\n2026-12-15 16:07:57 | ERROR | ingest_rates | Attempt 2 failed: HTTP 401 Unauthorized from partner-api: invalid_grant\n2026-12-15 16:09:29 | WARNING | fct_revenue | Skipped: upstream task did not succeed\n2026-12-15 16:10:05 | WARNING | mart_revenue | Skipped: upstream task did not succeed\n2026-12-15 16:12:49 | ERROR | ingest_customs | Attempt 3 failed: HTTP 401 Unauthorized from partner-api: invalid_grant\n2026-12-15 16:12:57 | ERROR | ingest_rates | Attempt 3 failed: HTTP 401 Unauthorized from partner-api: invalid_grant",
+      "sha256": "8f5ba94adec637ce86c2100a391401704326b85cf2cee4912a069b0d1ec3f82a"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT ts, author, subject, files, hash FROM git_commits ORDER BY ts",
+      "text": "ts | author | subject | files | hash\n2026-11-09 16:00:00 | Asha Pillai | initial platform import | README.md, config/jobs.yaml, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, sql/raw_shipments_index.sql, sql/stg_scans.sql, sql/stg_shipments.sql | f9b98df\n2026-12-06 14:00:00 | Asha Pillai | readme: add owner | README.md | 4b67b87\n2026-12-10 11:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml | 5f8fd5e\n2026-12-15 07:13:00 | Rahul Menon | rates: lower timeout to 240s | config/jobs.yaml | e6b2697",
+      "sha256": "8b3ac3213c340a586ebe2993ce8f03a95bdbbd229d0f37d9f334991c71b617c7"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT task, state, max(started_at) last_start, min(started_at) first_start, count(*) n FROM job_runs WHERE service_account='sa-partner' GROUP BY task, state ORDER BY task, state",
+      "text": "task | state | last_start | first_start | n\ningest_customs | failed | 2026-12-15 16:12:05 | 2026-12-15 08:02:05 | 9\ningest_customs | success | 2026-12-15 04:02:05 | 2026-11-29 20:02:05 | 93\ningest_rates | failed | 2026-12-15 16:11:50 | 2026-12-15 08:01:50 | 9\ningest_rates | success | 2026-12-15 04:01:50 | 2026-11-29 20:01:50 | 93",
+      "sha256": "bd55e6722788bef7623dac66d87efe14c0cc06a52d82b0f05372019b9a0aab81"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events ORDER BY event_time",
+      "text": "event_time | principal | method | resource | detail\n2026-09-16 07:25:00 | [EMAIL-349c] | iam.serviceAccountKeys.create | sa-partner | {\"key_id\": \"k-51f0\", \"validBeforeTime\": \"2026-12-15 07:25:00\"}\n2026-11-25 07:25:00 | [EMAIL-349c] | iam.serviceAccountKeys.create | sa-ingest | {\"key_id\": \"k-9c27\", \"validBeforeTime\": \"2027-02-23 07:25:00\"}\n2026-12-09 16:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}",
+      "sha256": "7b62a71cf96150f58fef1de21c7d3614f3cff2dae10ffadfe40d551f1eea3db6"
+    },
+    {
+      "id": "E09",
+      "tool": "prediction",
+      "request": "P01 for S1: No sa-partner job succeeded at or after the key expiry 2026-12-15 07:25:00, and none failed before it.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE service_account='sa-partner' AND ((state='success' AND started_at >= '2026-12-15 07:25:00') OR (state='failed' AND started_at < '2026-12-15 07:25:00'))\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E10",
+      "tool": "prediction",
+      "request": "P02 for S1: Every error from ingest_rates and ingest_customs since the timeout commit is a 401 invalid_grant, with no timeout errors.\nsetup: -\nsql: SELECT count(*) FROM logs WHERE component IN ('ingest_rates','ingest_customs') AND severity='ERROR' AND ts >= '2026-12-15 07:13:00' AND message NOT LIKE '%401%'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E11",
+      "tool": "prediction",
+      "request": "P03 for S1: Tasks using sa-ingest, whose key was not expired, keep succeeding after 07:25, so the failure is limited to sa-partner.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE service_account='sa-ingest' AND started_at >= '2026-12-15 07:25:00' AND state != 'success'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 47.7,
+    "tool_calls": 11,
+    "calls": 4,
+    "input_tokens": 32055,
+    "output_tokens": 4443
+  }
+}

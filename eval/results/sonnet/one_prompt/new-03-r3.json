@@ -1,0 +1,21 @@
+{
+ "incident": "new-03",
+ "fault": "quiet_sunday_busy",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "false_alarm",
+ "verdict": "undetermined",
+ "right": false,
+ "confidence": "LOW",
+ "root_cause": "The low volume enters at ingestion and carries through every downstream table unchanged. ingest_shipments wrote 40, 46, 38 and 38 rows in the 0800, 1200, 1600 and 2000 runs, and stg_shipments, fct_revenue and mart_revenue all match that count. The 38 versus 135 in the signal is the sum of hub rows in mart_revenue (5+9+5+9+10 versus 27+27+25+19+37). Scan volume fell at the same time: mart_hub_sla scan_events per run went from about 185 to about 35 in the 0400 run and about 67 in the 2000 run. The data does not show whether the source stopped sending records or demand really fell.",
+ "summary": "The drop is real and sustained from run_20261213_0400, but it is not a transform or calculation bug. All jobs succeeded, row counts are consistent between stages, the recent commits only add comments, service metrics are normal, and the warnings are routine noise. Shipment IDs in the latest runs have many gaps, which could mean records are being dropped at the source. Without older volumes or source-side counts, I cannot tell a partner or source feed problem from a real demand dip (12-13 is a Sunday). Next step: compare raw feed counts and shipment ID sequences with the source systems for runs from 12-13 0000 onward.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 35580,
+ "output_tokens": 2113,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

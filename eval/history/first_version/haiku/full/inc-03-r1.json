@@ -1,0 +1,21 @@
+{
+ "incident": "inc-03",
+ "fault": "zero_padded_ids",
+ "split": "dev",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "The MAA scan feed began sending zero-padded 10-character shipment_ids (for example 0007429163) from run_20261217_1200. The 08:00 run used 7-character ids.",
+ "summary": "The MAA scan feed began sending 10-character zero-padded shipment_ids from run_20261217_1200, while shipments and earlier MAA scans use 7-character ids. The fct_shipment_events join to raw_shipments_index therefore drops every MAA scan, so mart_hub_sla shows 162 scan_events against 202 cleaned scans for run_20261217_1600.",
+ "model": "claude-haiku-5-5",
+ "calls": 16,
+ "input_tokens": 270074,
+ "output_tokens": 16786,
+ "seconds": 104.3,
+ "tool_calls": 45,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

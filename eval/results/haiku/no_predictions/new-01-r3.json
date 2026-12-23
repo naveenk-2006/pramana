@@ -1,0 +1,21 @@
+{
+ "incident": "new-01",
+ "fault": "small_worker",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "config/jobs.yaml changed fct_revenue worker from e2-standard-4 to e2-small in commit b8d17cd 'use cheaper workers where possible'",
+ "summary": "fct_revenue has failed with exit 137 (2Gi container memory limit) on all attempts of every run since run_20261215_2000, and mart_revenue is upstream_failed. The last successful output is run_20261215_1600. The change that started it is commit b8d17cd, which set fct_revenue's worker from e2-standard-4 to e2-small and was deployed at 19:14 on 2026-12-15.",
+ "model": "claude-haiku-5-5",
+ "calls": 24,
+ "input_tokens": 770232,
+ "output_tokens": 15911,
+ "seconds": 119.0,
+ "tool_calls": 69,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

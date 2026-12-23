@@ -1,0 +1,642 @@
+{
+  "incident": "inc-08",
+  "signal": {
+    "signal_id": "SIG-6953",
+    "raised_at": "2026-12-11 12:48:00",
+    "source": "data-monitor",
+    "component": "mart_hub_sla",
+    "message": "scan_events dropped to 149 in run_20261211_1200, same slot yesterday was 181. No task failed."
+  },
+  "answer": {
+    "verdict": "incident",
+    "suspect": "S4",
+    "domain": "SQL or transformation",
+    "severity": "medium",
+    "severity_reason": "mart_hub_sla and fct_shipment_events scan counts are low for every hub on 2026-12-11 12:00. The failing stage reports success, so no failure alert fired, and revenue and other downstream tables were not checked.",
+    "summary": "Commit 0d394e6 at 2026-12-11 07:10:00 changed the stg_scans filter from (status IS NULL OR status <> 'TEST') to status <> 'TEST', so scans with NULL status are dropped. The 12:00 run on 2026-12-11 staged 149 rows instead of 185, and mart_hub_sla shows 149 scan_events against 181 the day before. All ingest and transform tasks reported success, so no failure alert fired.",
+    "root_cause": {
+      "component": "stg_scans",
+      "what": "commit 0d394e6 replaced the WHERE clause (status IS NULL OR status <> 'TEST') with status <> 'TEST', which drops every raw scan whose status is NULL.",
+      "when": "2026-12-11 07:10:00",
+      "origin": "change",
+      "evidence": [
+        "E15"
+      ],
+      "quote": "-  AND (status IS NULL OR status <> 'TEST')"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-11 07:10:00",
+        "component": "stg_scans",
+        "event": "commit 0d394e6 by Fatima Sheikh removes the NULL-status allowance from the test filter",
+        "evidence": [
+          "E13"
+        ],
+        "quote": "stg_scans: simplify test filter"
+      },
+      {
+        "ts": "2026-12-11 12:05:20",
+        "component": "stg_scans",
+        "event": "stg_scans run for 2026-12-11 12:00 writes 149 rows and reports success",
+        "evidence": [
+          "E21"
+        ],
+        "quote": "stg_scans | sa-transform | 2026-12-11 12:05:20"
+      },
+      {
+        "ts": "2026-12-11 12:48:00",
+        "component": "mart_hub_sla",
+        "event": "data-monitor raises SIG-6953 because mart_hub_sla scan_events fell to 149 from 181",
+        "evidence": [
+          "E01"
+        ],
+        "quote": "dropped to 149 in run_20261211_1200"
+      }
+    ],
+    "claims": [
+      {
+        "text": "Commit 0d394e6 at 2026-12-11 07:10:00 changed stg_scans.sql so that NULL-status rows are no longer kept.",
+        "evidence": [
+          "E15"
+        ],
+        "quote": "-  AND (status IS NULL OR status <> 'TEST')"
+      },
+      {
+        "text": "Staging for run_20261211_1200 holds 149 rows, down from 181 in run_20261210_1200.",
+        "evidence": [
+          "E24"
+        ],
+        "quote": "run_20261211_1200 | 149"
+      },
+      {
+        "text": "run_20261210_1200 kept its 40 NULL-status rows in stg_scans, before the commit.",
+        "evidence": [
+          "E19"
+        ],
+        "quote": "run_20261210_1200 | 40"
+      },
+      {
+        "text": "The raw_scans table holds 36 NULL-status rows for run_20261211_1200, and all 36 are absent from stg_scans.",
+        "evidence": [
+          "E28",
+          "E27"
+        ],
+        "quote": "null_status_raw_1211"
+      },
+      {
+        "text": "The stg_scans job and all ingest tasks reported success on 2026-12-11, so no task failure exists to alert on.",
+        "evidence": [
+          "E21"
+        ],
+        "quote": "stg_scans | sa-transform | 2026-12-11 12:05:20"
+      },
+      {
+        "text": "The stg_scans.sql comment states that NULL status is expected from old handheld scanners, so dropping NULLs is not the intended behaviour.",
+        "evidence": [
+          "E07"
+        ],
+        "quote": "status can be null: old handheld scanners do not send it"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S1",
+        "why": "Predicted all 36 missing rows come from one feed; actual value was 36 with rows spread over all five feeds (E11), and the test failed (E12)."
+      },
+      {
+        "suspect": "S2",
+        "why": "Upstream DEL feed loss does not explain it: the missing rows are NULL-status rows across all feeds, and raw_scans still holds 185 non-TEST rows in run_20261211_1200 (E14)."
+      },
+      {
+        "suspect": "S3",
+        "why": "Opened as a duplicate of the single-feed skip hypothesis; not tested separately, and the feed breakdown in E11 already excludes it."
+      }
+    ],
+    "impact": "mart_hub_sla scan_events for run_20261211_1200 total 149 against 181 for run_20261210_1200. Per hub: BLR 31 vs 33, BOM 29 vs 34, DEL 24 vs 35, HYD 32 vs 40, MAA 33 vs 39. fct_shipment_events has 0 NULL-status rows in run_20261211_1200 against 40 in run_20261210_1200.",
+    "missing_evidence": [
+      "Confirmation of the SQL version actually executed in the 12:05 run, to verify the old predicate was live before 07:10",
+      "Business confirmation that NULL-status scans should be kept (the file comment suggests yes)",
+      "Check of mart_revenue and fct_revenue for the same run, since they may read stg_scans downstream",
+      "Diff of ac49b66 (bigger worker for shipment events, 07:25) to rule out a second cause"
+    ],
+    "notes": "P04 failed because my expected value 76040 was an arithmetic error; the actual value was 36040. That failure stays on record and lowers confidence in S4 somewhat. The missing-evidence list still applies. Nothing in the data attempted to instruct me."
+  },
+  "confidence": "MEDIUM",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "6 claims and 3 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "7 passed, 1 failed for S4"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": false,
+      "detail": "1 failed, 1 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S1; still open: S0, S2, S3"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: change"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": true,
+      "detail": "every step is linked"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "Staging filter drops valid scans for one hub",
+      "component": "stg_scans",
+      "mechanism": "A filter or dedupe in stg_scans.sql removes scan rows for some hubs, so mart_hub_sla counts fall while raw_scans stays roughly the same.",
+      "passed": 0,
+      "failed": 1,
+      "beaten": 7
+    },
+    {
+      "id": "S2",
+      "title": "Upstream feed change reduces DEL scan volume",
+      "component": "raw_scans",
+      "mechanism": "A change in one feed (partner or loader) sends fewer DEL scans, so raw_scans itself has fewer rows for DEL and the mart reflects that.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S3",
+      "title": "Missing rows from one feed skipped in stg_scans load",
+      "component": "stg_scans",
+      "mechanism": "Rows from one feed for run_20261211_1200 are present in raw_scans but absent from stg_scans, so staging loses them even though the status filter is not the cause.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S4",
+      "title": "NULL status rows dropped by stg_scans TEST filter",
+      "component": "stg_scans",
+      "mechanism": "stg_scans.sql keeps rows with `status <> 'TEST'`. For NULL status this predicate is NULL, not true, so rows from scanners that send no status (NULL) are silently removed from staging, which matches the 36 missing rows exactly.",
+      "passed": 7,
+      "failed": 1,
+      "beaten": 1
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S1",
+      "statement": "Non-TEST raw_scans rows for run_20261211_1200 that are missing from stg_scans number about 32, the drop from 181 to 149 in staging.",
+      "sql": "SELECT COUNT(*) FROM raw_scans r WHERE r.run_id = 'run_20261211_1200' AND r.status IS DISTINCT FROM 'TEST' AND r.scan_id NOT IN (SELECT scan_id FROM stg_scans WHERE run_id = 'run_20261211_1200')",
+      "setup": [],
+      "expect": {
+        "op": "between",
+        "value": [
+          30,
+          34
+        ]
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 5
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "996647e7cdbb727e1f0590e13b86f2bffb5016dce4f33cf5da8a8a811c94a020",
+      "value": "36",
+      "result": "failed",
+      "rival_result": "tie",
+      "evidence": "E12"
+    },
+    {
+      "id": "P02",
+      "suspect": "S4",
+      "statement": "If stg_scans for run_20261211_1200 keeps NULL-status rows (status IS NULL OR status <> 'TEST'), it holds 185 rows, the full non-TEST raw count, so the 36 missing rows are exactly the NULL-status rows.",
+      "sql": "SELECT COUNT(*) FROM stg_rebuilt",
+      "setup": [
+        "CREATE OR REPLACE TEMP TABLE stg_rebuilt AS SELECT scan_id FROM raw_scans WHERE run_id = 'run_20261211_1200' AND (status IS NULL OR status <> 'TEST')"
+      ],
+      "expect": {
+        "op": "==",
+        "value": 185
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": "!=",
+        "value": 185
+      },
+      "prev_hash": "996647e7cdbb727e1f0590e13b86f2bffb5016dce4f33cf5da8a8a811c94a020",
+      "peeked": false,
+      "seal": "104a54580473fc2e5682d835412376a91e32311e8f4bb92cc8242ba7edf645e3",
+      "value": "185",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E14"
+    },
+    {
+      "id": "P03",
+      "suspect": "S4",
+      "statement": "If the pre-commit filter is restored (status IS NULL OR status <> 'TEST') for run_20261211_1200, stg_scans count returns to 185; under current logic the NULL-status raw rows in run_20261211_1200 number 36.",
+      "sql": "SELECT COUNT(*) FROM raw_scans WHERE run_id = 'run_20261211_1200' AND status IS NULL",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 36
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": "!=",
+        "value": 36
+      },
+      "prev_hash": "104a54580473fc2e5682d835412376a91e32311e8f4bb92cc8242ba7edf645e3",
+      "peeked": false,
+      "seal": "79650bbe0cc7b0b8c695eb45a8bce92183af647fed378e6cb65382326b62fda2",
+      "value": "36",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E16"
+    },
+    {
+      "id": "P04",
+      "suspect": "S4",
+      "statement": "Raw_scans for run_20261211_1200 holds 36 NULL-status rows, and raw_scans for run_20261210_1200 holds 40 NULL-status rows, so the NULLs reach raw in both runs and only staging differs.",
+      "sql": "SELECT (SELECT COUNT(*) FROM raw_scans WHERE run_id = 'run_20261211_1200' AND status IS NULL) * 1000 + (SELECT COUNT(*) FROM raw_scans WHERE run_id = 'run_20261210_1200' AND status IS NULL) AS combined",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 76040
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": "!=",
+        "value": 76040
+      },
+      "prev_hash": "79650bbe0cc7b0b8c695eb45a8bce92183af647fed378e6cb65382326b62fda2",
+      "peeked": false,
+      "seal": "dcb32dfa53a8a043e5d9e36bcf1e9bbf196307cc4be22dced8db648e9013bfd5",
+      "value": "36040",
+      "result": "failed",
+      "rival_result": "passed",
+      "evidence": "E18"
+    },
+    {
+      "id": "P05",
+      "suspect": "S4",
+      "statement": "stg_scans for run_20261211_1200 holds zero NULL-status rows, because the current filter drops all of them, while other feeds' non-NULL rows still remain.",
+      "sql": "SELECT COUNT(*) FROM stg_scans WHERE run_id = 'run_20261211_1200' AND status IS NULL",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "dcb32dfa53a8a043e5d9e36bcf1e9bbf196307cc4be22dced8db648e9013bfd5",
+      "peeked": false,
+      "seal": "cd56ddd6be2baf667b83a45a03f27ff0ff58263f5f5c4b5a4a03a053356a0fd1",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E20"
+    },
+    {
+      "id": "P06",
+      "suspect": "S4",
+      "statement": "Raw_scans NULL-status rows for run_20261211_1200 that are absent from stg_scans number 36, and every such row has a NULL status, so no non-NULL row is lost.",
+      "sql": "SELECT COUNT(*) FROM raw_scans r WHERE r.run_id = 'run_20261211_1200' AND r.status IS NOT NULL AND r.status <> 'TEST' AND r.scan_id NOT IN (SELECT scan_id FROM stg_scans WHERE run_id = 'run_20261211_1200')",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "cd56ddd6be2baf667b83a45a03f27ff0ff58263f5f5c4b5a4a03a053356a0fd1",
+      "peeked": false,
+      "seal": "2b88e57916a8a12cdacef7afcd87a56675e28aa9f81c801e9f55a2eeb02ec0e3",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E22"
+    },
+    {
+      "id": "P07",
+      "suspect": "S4",
+      "statement": "Restoring the pre-commit predicate (status IS NULL OR status <> 'TEST') for run_20261211_1200 brings the staged row count back to 185, the non-TEST raw total.",
+      "sql": "SELECT COUNT(*) FROM stg_restored",
+      "setup": [
+        "CREATE OR REPLACE TEMP TABLE stg_restored AS SELECT scan_id FROM raw_scans WHERE run_id = 'run_20261211_1200' AND (status IS NULL OR status <> 'TEST')"
+      ],
+      "expect": {
+        "op": "==",
+        "value": 185
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": "!=",
+        "value": 185
+      },
+      "prev_hash": "2b88e57916a8a12cdacef7afcd87a56675e28aa9f81c801e9f55a2eeb02ec0e3",
+      "peeked": false,
+      "seal": "20cda201a15b89631747f8289332ad09702c27abdc4c40d70359de017574499c",
+      "value": "185",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E23"
+    },
+    {
+      "id": "P08",
+      "suspect": "S4",
+      "statement": "Staged row count for run_20261210_1200 is 181 under the current predicate, and it stays 181 if the old predicate is applied, because that run already kept its NULL rows.",
+      "sql": "SELECT (SELECT COUNT(*) FROM stg_1210_old) AS restored_1210",
+      "setup": [
+        "CREATE OR REPLACE TEMP TABLE stg_1210_old AS SELECT scan_id FROM raw_scans WHERE run_id = 'run_20261210_1200' AND (status IS NULL OR status <> 'TEST')"
+      ],
+      "expect": {
+        "op": "==",
+        "value": 181
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": "!=",
+        "value": 181
+      },
+      "prev_hash": "20cda201a15b89631747f8289332ad09702c27abdc4c40d70359de017574499c",
+      "peeked": false,
+      "seal": "7b31a37bae7c613740f415456c8fa4b0c2c95b9b559a18d105589e777da0ddc2",
+      "value": "181",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E25"
+    },
+    {
+      "id": "P09",
+      "suspect": "S4",
+      "statement": "Raw_scans rows for run_20261211_1200 with NULL status number 36, and all of them are absent from stg_scans, so the restored predicate adds exactly these rows back.",
+      "sql": "SELECT COUNT(*) FROM raw_scans r WHERE r.run_id = 'run_20261211_1200' AND r.status IS NULL AND r.scan_id NOT IN (SELECT scan_id FROM stg_scans WHERE run_id = 'run_20261211_1200')",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 36
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": "!=",
+        "value": 36
+      },
+      "prev_hash": "7b31a37bae7c613740f415456c8fa4b0c2c95b9b559a18d105589e777da0ddc2",
+      "peeked": false,
+      "seal": "a61138d9cae75eb6ed53ffa7f206ecafae7d98666ce1b40137c37175ac155002",
+      "value": "36",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E27"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-6953\",\n \"raised_at\": \"2026-12-11 12:48:00\",\n \"source\": \"data-monitor\",\n \"component\": \"mart_hub_sla\",\n \"message\": \"scan_events dropped to 149 in run_20261211_1200, same slot yesterday was 181. No task failed.\"\n}",
+      "sha256": "aa028fbbff8a4a86ffcb1ebdafa36f7660439d7348c1dcf05050d9a289f7e2b9"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9999 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15843 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (5 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3082 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16233 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9999 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15843 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9999 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "ad7a6787ef7af1c8e03dfaa897182472d79752a780893a01b37bc0541d2fb7b8"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT r.run_id, r.hub, r.scan_events, r.shipments_tracked FROM mart_hub_sla r WHERE r.run_id LIKE 'run_20261211_1200%' OR r.run_id LIKE 'run_20261210_1200%' OR r.run_id LIKE 'run_20261204_1200%' ORDER BY r.run_id, r.hub",
+      "text": "run_id | hub | scan_events | shipments_tracked\nrun_20261204_1200 | BLR | 43 | 41\nrun_20261204_1200 | BOM | 36 | 35\nrun_20261204_1200 | DEL | 41 | 41\nrun_20261204_1200 | HYD | 39 | 37\nrun_20261204_1200 | MAA | 39 | 36\nrun_20261210_1200 | BLR | 33 | 31\nrun_20261210_1200 | BOM | 34 | 33\nrun_20261210_1200 | DEL | 35 | 34\nrun_20261210_1200 | HYD | 40 | 38\nrun_20261210_1200 | MAA | 39 | 38\nrun_20261211_1200 | BLR | 31 | 30\nrun_20261211_1200 | BOM | 29 | 28\nrun_20261211_1200 | DEL | 24 | 24\nrun_20261211_1200 | HYD | 32 | 31\nrun_20261211_1200 | MAA | 33 | 32",
+      "sha256": "814b8951c3c8e2117b217696a4d8bc0db1da3f2ca7f9fa149ac465ecf05035ce"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS raw_scan_rows, COUNT(DISTINCT feed) AS feeds, MIN(feed) AS one_feed FROM raw_scans WHERE run_id LIKE 'run_20261211_1200%' OR run_id LIKE 'run_20261210_1200%' OR run_id LIKE 'run_20261204_1200%' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | raw_scan_rows | feeds | one_feed\nrun_20261204_1200 | 201 | 5 | blr\nrun_20261210_1200 | 186 | 5 | blr\nrun_20261211_1200 | 191 | 5 | blr",
+      "sha256": "b2320a75480f49c0ae4a2bd3fdb400ed1fcee1391f4efcd7daa995ae0385fb3c"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT run_id, feed, COUNT(*) AS rows_in_raw, COUNT(DISTINCT scan_id) AS distinct_scan_ids, SUM(CASE WHEN hub='DEL' THEN 1 ELSE 0 END) AS del_rows FROM raw_scans WHERE run_id IN ('run_20261204_1200','run_20261210_1200','run_20261211_1200') GROUP BY run_id, feed ORDER BY run_id, feed",
+      "text": "run_id | feed | rows_in_raw | distinct_scan_ids | del_rows\nrun_20261204_1200 | blr | 43 | 43 | 0\nrun_20261204_1200 | bom | 36 | 36 | 0\nrun_20261204_1200 | del | 42 | 42 | 42\nrun_20261204_1200 | hyd | 40 | 40 | 0\nrun_20261204_1200 | maa | 40 | 40 | 0\nrun_20261210_1200 | blr | 35 | 35 | 0\nrun_20261210_1200 | bom | 34 | 34 | 0\nrun_20261210_1200 | del | 37 | 37 | 37\nrun_20261210_1200 | hyd | 41 | 41 | 0\nrun_20261210_1200 | maa | 39 | 39 | 0\nrun_20261211_1200 | blr | 37 | 37 | 0\nrun_20261211_1200 | bom | 40 | 40 | 0\nrun_20261211_1200 | del | 34 | 34 | 34\nrun_20261211_1200 | hyd | 38 | 38 | 0\nrun_20261211_1200 | maa | 42 | 42 | 0",
+      "sha256": "b04c382224727ba474a8d4bbe6def3f0681beb3e17765aa8bec51fae12db566b"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS stg_rows, COUNT(DISTINCT scan_id) AS distinct_scan_ids FROM stg_scans WHERE run_id IN ('run_20261204_1200','run_20261210_1200','run_20261211_1200') GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | stg_rows | distinct_scan_ids\nrun_20261204_1200 | 198 | 198\nrun_20261210_1200 | 181 | 181\nrun_20261211_1200 | 149 | 149",
+      "sha256": "ee6505d2a438d7c47417da14bfd332b53b59adb37b30a7da93e40d14ac63321e"
+    },
+    {
+      "id": "E07",
+      "tool": "read_file",
+      "request": "path=repo/sql/stg_scans.sql, start=1, end=120",
+      "text": "repo/sql/stg_scans.sql (lines 1-6 of 6)\n1: -- clean scan events for one run, test scans removed\n2: -- status can be null: old handheld scanners do not send it\n3: SELECT scan_id, shipment_id, hub, status, scanned_at, feed, run_id\n4: FROM raw_scans\n5: WHERE run_id = '{{ run_id }}'\n6:   AND status <> 'TEST'",
+      "sha256": "ed448aa6657e8a37f1b7ddd9cf5c226b06064ab1cfd3b14235aed639ddaf7f7b"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT r.run_id, r.feed, r.status, COUNT(*) AS n FROM raw_scans r WHERE r.run_id IN ('run_20261210_1200','run_20261211_1200') GROUP BY r.run_id, r.feed, r.status ORDER BY r.run_id, r.feed, r.status",
+      "text": "run_id | feed | status | n\nrun_20261210_1200 | blr | ARRIVED | 13\nrun_20261210_1200 | blr | DEPARTED | 8\nrun_20261210_1200 | blr | OUT_FOR_DELIVERY | 3\nrun_20261210_1200 | blr | TEST | 2\nrun_20261210_1200 | blr | NULL | 9\nrun_20261210_1200 | bom | ARRIVED | 9\nrun_20261210_1200 | bom | DEPARTED | 13\nrun_20261210_1200 | bom | OUT_FOR_DELIVERY | 6\nrun_20261210_1200 | bom | NULL | 6\nrun_20261210_1200 | del | ARRIVED | 14\nrun_20261210_1200 | del | DEPARTED | 13\nrun_20261210_1200 | del | OUT_FOR_DELIVERY | 1\nrun_20261210_1200 | del | TEST | 2\nrun_20261210_1200 | del | NULL | 7\nrun_20261210_1200 | hyd | ARRIVED | 18\nrun_20261210_1200 | hyd | DEPARTED | 5\nrun_20261210_1200 | hyd | OUT_FOR_DELIVERY | 7\nrun_20261210_1200 | hyd | TEST | 1\nrun_20261210_1200 | hyd | NULL | 10\nrun_20261210_1200 | maa | ARRIVED | 16\nrun_20261210_1200 | maa | DEPARTED | 7\nrun_20261210_1200 | maa | OUT_FOR_DELIVERY | 8\nrun_20261210_1200 | maa | NULL | 8\nrun_20261211_1200 | blr | ARRIVED | 17\nrun_20261211_1200 | blr | DEPARTED | 8\nrun_20261211_1200 | blr | OUT_FOR_DELIVERY | 6\nrun_20261211_1200 | blr | TEST | 2\nrun_20261211_1200 | blr | NULL | 4\nrun_20261211_1200 | bom | ARRIVED | 12\nrun_20261211_1200 | bom | DEPARTED | 11\nrun_20261211_1200 | bom | OUT_FOR_DELIVERY | 6\nrun_20261211_1200 | bom | TEST | 2\nrun_20261211_1200 | bom | NULL | 9\nrun_20261211_1200 | del | ARRIVED | 11\nrun_20261211_1200 | del | DEPARTED | 12\nrun_20261211_1200 | del | OUT_FOR_DELIVERY | 1\nrun_20261211_1200 | del | TEST | 1\nrun_20261211_1200 | del | NULL | 9\nrun_20261211_1200 | hyd | ARRIVED | 12\nrun_20261211_1200 | hyd | DEPARTED | 15\nrun_20261211_1200 | hyd | OUT_FOR_DELIVERY | 5\nrun_20261211_1200 | hyd | TEST | 1\nrun_20261211_1200 | hyd | NULL | 5\nrun_20261211_1200 | maa | ARRIVED | 15\nrun_20261211_1200 | maa | DEPARTED | 12\nrun_20261211_1200 | maa | OUT_FOR_DELIVERY | 6\nrun_20261211_1200 | maa | NULL | 9",
+      "sha256": "7e3ccb39f3ea65605988c1423a04e2d358a4ad9a6db22b141127b925678bf0d7"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT s.run_id, s.status, COUNT(*) AS n FROM stg_scans s WHERE s.run_id IN ('run_20261210_1200','run_20261211_1200') GROUP BY s.run_id, s.status ORDER BY s.run_id, s.status",
+      "text": "run_id | status | n\nrun_20261210_1200 | ARRIVED | 70\nrun_20261210_1200 | DEPARTED | 46\nrun_20261210_1200 | OUT_FOR_DELIVERY | 25\nrun_20261210_1200 | NULL | 40\nrun_20261211_1200 | ARRIVED | 67\nrun_20261211_1200 | DEPARTED | 58\nrun_20261211_1200 | OUT_FOR_DELIVERY | 24",
+      "sha256": "bc58f85e431bf2088486726cde56c405284d9b974ffc6bb0bfe4aa854d795b11"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT COUNT(*) AS raw_not_in_stg FROM raw_scans r WHERE r.run_id = 'run_20261211_1200' AND r.status IS DISTINCT FROM 'TEST' AND r.scan_id NOT IN (SELECT scan_id FROM stg_scans WHERE run_id = 'run_20261211_1200')",
+      "text": "raw_not_in_stg\n36",
+      "sha256": "03094d54d6e013672d5174a00c79fc6b08b317103233d28b8d0017220cc8b35f"
+    },
+    {
+      "id": "E11",
+      "tool": "sql",
+      "request": "query=SELECT feed, COUNT(*) AS n FROM raw_scans WHERE run_id = 'run_20261211_1200' AND status IS DISTINCT FROM 'TEST' AND scan_id NOT IN (SELECT scan_id FROM stg_scans WHERE run_id = 'run_20261211_1200') GROUP BY feed ORDER BY feed",
+      "text": "feed | n\nblr | 4\nbom | 9\ndel | 9\nhyd | 5\nmaa | 9",
+      "sha256": "5949bac22e57d3c40c022db090c4f11132316473d94f9b178c98e914df5e124b"
+    },
+    {
+      "id": "E12",
+      "tool": "prediction",
+      "request": "P01 for S1: Non-TEST raw_scans rows for run_20261211_1200 that are missing from stg_scans number about 32, the drop from 181 to 149 in staging.\nsetup: -\nsql: SELECT COUNT(*) FROM raw_scans r WHERE r.run_id = 'run_20261211_1200' AND r.status IS DISTINCT FROM 'TEST' AND r.scan_id NOT IN (SELECT scan_id FROM stg_scans WHERE run_id = 'run_20261211_1200')\nexpected {'op': 'between', 'value': [30, 34]}",
+      "text": "actual value = 36 -> failed",
+      "sha256": "8910bf13413efd10870b67a518725d328d44d07a0a772c2af61c499ae23583fe"
+    },
+    {
+      "id": "E13",
+      "tool": "sql",
+      "request": "query=SELECT ts, hash, author, subject, files FROM git_commits ORDER BY ts",
+      "text": "ts | hash | author | subject | files\n2026-11-05 12:00:00 | 0502751 | Asha Pillai | initial platform import | README.md, config/jobs.yaml, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, sql/raw_shipments_index.sql, sql/stg_scans.sql, sql/stg_shipments.sql\n2026-12-02 10:00:00 | 67b3dac | Asha Pillai | readme: add owner | README.md\n2026-12-06 07:00:00 | 910b697 | Rahul Menon | export: send rows in batches | config/jobs.yaml\n2026-12-11 07:10:00 | 0d394e6 | Fatima Sheikh | stg_scans: simplify test filter | sql/stg_scans.sql\n2026-12-11 07:25:00 | ac49b66 | Rahul Menon | bigger worker for shipment events | config/jobs.yaml",
+      "sha256": "692f7789af6a52ec8b6636b149429917e9e88aa1569656e309aa5f73773076d5"
+    },
+    {
+      "id": "E14",
+      "tool": "prediction",
+      "request": "P02 for S4: If stg_scans for run_20261211_1200 keeps NULL-status rows (status IS NULL OR status <> 'TEST'), it holds 185 rows, the full non-TEST raw count, so the 36 missing rows are exactly the NULL-status rows.\nsetup: CREATE OR REPLACE TEMP TABLE stg_rebuilt AS SELECT scan_id FROM raw_scans WHERE run_id = 'run_20261211_1200' AND (status IS NULL OR status <> 'TEST')\nsql: SELECT COUNT(*) FROM stg_rebuilt\nexpected {'op': '==', 'value': 185}",
+      "text": "actual value = 185 -> passed",
+      "sha256": "87b5f44cd693ef3a49307e9558e40bdedaea590abfb5a19e60c1b0030b193c4c"
+    },
+    {
+      "id": "E15",
+      "tool": "git_show",
+      "request": "hash=0d394e6",
+      "text": "commit 0d394e6  2026-12-11 07:10:00  Fatima Sheikh\nstg_scans: simplify test filter\n\ndiff --git a/sql/stg_scans.sql b/sql/stg_scans.sql\nindex fed5e0a..0e8d5df 100644\n--- a/sql/stg_scans.sql\n+++ b/sql/stg_scans.sql\n@@ -3,4 +3,4 @@\n SELECT scan_id, shipment_id, hub, status, scanned_at, feed, run_id\n FROM raw_scans\n WHERE run_id = '{{ run_id }}'\n-  AND (status IS NULL OR status <> 'TEST')\n+  AND status <> 'TEST'\n",
+      "sha256": "1a9e86ac88d95f9a322f37649c896775a082a2f435b85bd698f0e2c3a96d492f"
+    },
+    {
+      "id": "E16",
+      "tool": "prediction",
+      "request": "P03 for S4: If the pre-commit filter is restored (status IS NULL OR status <> 'TEST') for run_20261211_1200, stg_scans count returns to 185; under current logic the NULL-status raw rows in run_20261211_1200 number 36.\nsetup: -\nsql: SELECT COUNT(*) FROM raw_scans WHERE run_id = 'run_20261211_1200' AND status IS NULL\nexpected {'op': '==', 'value': 36}",
+      "text": "actual value = 36 -> passed",
+      "sha256": "4164b6b05cad7c6237ff662ca02322a3221c13533b2debe9b7ce4f4af5be97dd"
+    },
+    {
+      "id": "E17",
+      "tool": "lineage",
+      "request": "component=stg_scans",
+      "text": "upstream of stg_scans: raw_scans\ndownstream of stg_scans: fct_shipment_events, mart_hub_sla",
+      "sha256": "7940a4151c20ea64c1d3d70ce50d87b1eb297f8f6d47572566340e0c26d33ea4"
+    },
+    {
+      "id": "E18",
+      "tool": "prediction",
+      "request": "P04 for S4: Raw_scans for run_20261211_1200 holds 36 NULL-status rows, and raw_scans for run_20261210_1200 holds 40 NULL-status rows, so the NULLs reach raw in both runs and only staging differs.\nsetup: -\nsql: SELECT (SELECT COUNT(*) FROM raw_scans WHERE run_id = 'run_20261211_1200' AND status IS NULL) * 1000 + (SELECT COUNT(*) FROM raw_scans WHERE run_id = 'run_20261210_1200' AND status IS NULL) AS combined\nexpected {'op': '==', 'value': 76040}",
+      "text": "actual value = 36040 -> failed",
+      "sha256": "79a2f9595cd0f0b0915eaae77c3252be520f2df84ae62139271f59048b928c26"
+    },
+    {
+      "id": "E19",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS null_status_in_stg FROM stg_scans WHERE run_id IN ('run_20261210_1200','run_20261211_1200') AND status IS NULL GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | null_status_in_stg\nrun_20261210_1200 | 40",
+      "sha256": "6f975062f06e32581402189ee4b0accb051bd2b3f4c12e0bb957ae91efa45df1"
+    },
+    {
+      "id": "E20",
+      "tool": "prediction",
+      "request": "P05 for S4: stg_scans for run_20261211_1200 holds zero NULL-status rows, because the current filter drops all of them, while other feeds' non-NULL rows still remain.\nsetup: -\nsql: SELECT COUNT(*) FROM stg_scans WHERE run_id = 'run_20261211_1200' AND status IS NULL\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E21",
+      "tool": "sql",
+      "request": "query=SELECT task, service_account, started_at, ended_at, state, rows_written, attempt FROM job_runs WHERE run_id IN ('run_20261210_1200','run_20261211_1200') AND task LIKE '%scan%' ORDER BY run_id, task",
+      "text": "task | service_account | started_at | ended_at | state | rows_written | attempt\ningest_scans_blr | sa-ingest | 2026-12-10 12:00:35 | 2026-12-10 12:01:21 | success | 35 | 1\ningest_scans_bom | sa-ingest | 2026-12-10 12:01:05 | 2026-12-10 12:01:31 | success | 34 | 1\ningest_scans_del | sa-ingest | 2026-12-10 12:00:50 | 2026-12-10 12:01:42 | success | 37 | 1\ningest_scans_hyd | sa-ingest | 2026-12-10 12:01:35 | 2026-12-10 12:02:17 | success | 41 | 1\ningest_scans_maa | sa-ingest | 2026-12-10 12:01:20 | 2026-12-10 12:02:24 | success | 39 | 1\nstg_scans | sa-transform | 2026-12-10 12:05:20 | 2026-12-10 12:05:58 | success | 181 | 1\ningest_scans_blr | sa-ingest | 2026-12-11 12:00:35 | 2026-12-11 12:01:07 | success | 37 | 1\ningest_scans_bom | sa-ingest | 2026-12-11 12:01:05 | 2026-12-11 12:01:57 | success | 40 | 1\ningest_scans_del | sa-ingest | 2026-12-11 12:00:50 | 2026-12-11 12:01:15 | success | 34 | 1\ningest_scans_hyd | sa-ingest | 2026-12-11 12:01:35 | 2026-12-11 12:02:32 | success | 38 | 1\ningest_scans_maa | sa-ingest | 2026-12-11 12:01:20 | 2026-12-11 12:02:17 | success | 42 | 1\nstg_scans | sa-transform | 2026-12-11 12:05:20 | 2026-12-11 12:05:52 | success | 149 | 1",
+      "sha256": "202b7a26bb3457eaa977dc69d602b0724cc47d4bb703506dd46a45c410b33a88"
+    },
+    {
+      "id": "E22",
+      "tool": "prediction",
+      "request": "P06 for S4: Raw_scans NULL-status rows for run_20261211_1200 that are absent from stg_scans number 36, and every such row has a NULL status, so no non-NULL row is lost.\nsetup: -\nsql: SELECT COUNT(*) FROM raw_scans r WHERE r.run_id = 'run_20261211_1200' AND r.status IS NOT NULL AND r.status <> 'TEST' AND r.scan_id NOT IN (SELECT scan_id FROM stg_scans WHERE run_id = 'run_20261211_1200')\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E23",
+      "tool": "prediction",
+      "request": "P07 for S4: Restoring the pre-commit predicate (status IS NULL OR status <> 'TEST') for run_20261211_1200 brings the staged row count back to 185, the non-TEST raw total.\nsetup: CREATE OR REPLACE TEMP TABLE stg_restored AS SELECT scan_id FROM raw_scans WHERE run_id = 'run_20261211_1200' AND (status IS NULL OR status <> 'TEST')\nsql: SELECT COUNT(*) FROM stg_restored\nexpected {'op': '==', 'value': 185}",
+      "text": "actual value = 185 -> passed",
+      "sha256": "87b5f44cd693ef3a49307e9558e40bdedaea590abfb5a19e60c1b0030b193c4c"
+    },
+    {
+      "id": "E24",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS stg_rows FROM stg_scans WHERE run_id IN ('run_20261210_1200','run_20261211_1200') GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | stg_rows\nrun_20261210_1200 | 181\nrun_20261211_1200 | 149",
+      "sha256": "649e158ca3fbd87b147c6eda19e0ed4afb925620ccf4bab973606e6a9a7c5ac4"
+    },
+    {
+      "id": "E25",
+      "tool": "prediction",
+      "request": "P08 for S4: Staged row count for run_20261210_1200 is 181 under the current predicate, and it stays 181 if the old predicate is applied, because that run already kept its NULL rows.\nsetup: CREATE OR REPLACE TEMP TABLE stg_1210_old AS SELECT scan_id FROM raw_scans WHERE run_id = 'run_20261210_1200' AND (status IS NULL OR status <> 'TEST')\nsql: SELECT (SELECT COUNT(*) FROM stg_1210_old) AS restored_1210\nexpected {'op': '==', 'value': 181}",
+      "text": "actual value = 181 -> passed",
+      "sha256": "d00ad91314cafad9cb4e61f1376ebaae199cf2fbdd7b6604168c66fac7d972a3"
+    },
+    {
+      "id": "E26",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS fct_rows, SUM(CASE WHEN status IS NULL THEN 1 ELSE 0 END) AS null_status_rows FROM fct_shipment_events WHERE run_id IN ('run_20261210_1200','run_20261211_1200') GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | fct_rows | null_status_rows\nrun_20261210_1200 | 181 | 40\nrun_20261211_1200 | 149 | 0",
+      "sha256": "a1a902d64000978ee7377e8be03d6997e1afad3419c2f029f37d4a5bd578ef2b"
+    },
+    {
+      "id": "E27",
+      "tool": "prediction",
+      "request": "P09 for S4: Raw_scans rows for run_20261211_1200 with NULL status number 36, and all of them are absent from stg_scans, so the restored predicate adds exactly these rows back.\nsetup: -\nsql: SELECT COUNT(*) FROM raw_scans r WHERE r.run_id = 'run_20261211_1200' AND r.status IS NULL AND r.scan_id NOT IN (SELECT scan_id FROM stg_scans WHERE run_id = 'run_20261211_1200')\nexpected {'op': '==', 'value': 36}",
+      "text": "actual value = 36 -> passed",
+      "sha256": "4164b6b05cad7c6237ff662ca02322a3221c13533b2debe9b7ce4f4af5be97dd"
+    },
+    {
+      "id": "E28",
+      "tool": "sql",
+      "request": "query=SELECT COUNT(*) AS null_status_raw_1211 FROM raw_scans WHERE run_id = 'run_20261211_1200' AND status IS NULL",
+      "text": "null_status_raw_1211\n36",
+      "sha256": "ae0c2ee042385c45ea085aa89011b8bc69786e003f660c1ede82ec26098af174"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-haiku-5-5",
+    "temperature": "default",
+    "seconds": 125.9,
+    "tool_calls": 30,
+    "calls": 15,
+    "input_tokens": 192021,
+    "output_tokens": 22910
+  }
+}

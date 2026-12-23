@@ -1,0 +1,21 @@
+{
+ "incident": "inc-03",
+ "fault": "zero_padded_ids",
+ "split": "dev",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The MAA handheld scan feed writes shipment_id zero-padded (e.g. 0007429300), while raw_shipments and raw_shipments_index use unpadded IDs (7429300). The inner join silently drops every MAA scan, so MAA is missing from fct_shipment_events and mart_hub_sla. The difference is 202 - 162 = 40, which matches the MAA scans that survive cleaning. No task fails, so the problem is silent.",
+ "summary": "The 162 vs 202 gap is real and comes from the inner join in fct_shipment_events: MAA scan shipment_ids carry leading zeros and never match the unpadded shipment IDs in raw_shipments_index, so all ~40 MAA scans per run are dropped and the MAA hub disappears from mart_hub_sla. The change is not in any commit in the provided history, so the padding source (the MAA feed or its upstream export) is unconfirmed, but the row counts and the MAA disappearance match this cause exactly.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35708,
+ "output_tokens": 2039,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

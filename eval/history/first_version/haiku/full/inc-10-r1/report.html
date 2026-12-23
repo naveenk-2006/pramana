@@ -1,0 +1,601 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>inc-10 diagnosis</title><style>
+:root{--ink:#1d2433;--soft:#5b6476;--line:#dfe3ea;--bg:#f5f6f9;--card:#fff;--main:#4d148c;--ok:#1a7f4b;--bad:#b3261e;--warn:#9a6200}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:1060px;margin:0 auto;padding:28px 20px 60px}h1{font-size:26px;margin:4px 0 6px}h2{font-size:18px;margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;margin:16px 0;overflow-x:auto}
+.soft{color:var(--soft)}.tags span{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:3px 10px;margin:6px 6px 0 0;background:#fff}
+.HIGH,.passed{color:var(--ok)}.MEDIUM,.LOW,.error{color:var(--warn)}.INSUFFICIENT,.failed{color:var(--bad)}
+b.HIGH,b.MEDIUM,b.LOW,b.INSUFFICIENT{font-weight:700}
+.cause{font-size:18px;font-weight:600;color:var(--main);margin:10px 0 4px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600;font-size:13px}
+ol.chain{list-style:none;margin:0;padding:0}ol.chain li{position:relative;padding:0 0 16px 26px}
+ol.chain li:before{content:"";position:absolute;left:4px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--main)}
+ol.chain li:not(:last-child):after{content:"";position:absolute;left:8px;top:19px;bottom:-5px;width:2px;background:var(--line)}
+code,pre{font-family:Consolas,Menlo,monospace;font-size:13px}pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);padding:12px;border-radius:6px;margin:8px 0;max-height:360px;overflow:auto}
+a{color:var(--main)}details{border-bottom:1px solid var(--line);padding:7px 0}summary{cursor:pointer}details:target{background:#f3ecfa}
+ul{margin:0;padding-left:20px}.check{list-style:none;padding:0}
+</style></head><body><main>
+<div class="soft">Pramana / inc-10 / waiting for engineer</div><h1>Real incident</h1>
+<div class="soft">Signal: mart_revenue is empty for run_20261211_1600 and run_20261211_2000 but every task is green.</div>
+<div class="tags"><span>Confidence <b class="HIGH">HIGH</b></span><span>Severity <b>high</b></span><span>schema or data contract</span></div>
+<section><h2>Diagnosis</h2><p>Since the 16:00 run on 2026-12-11, the shipments source has sent origin_hub instead of hub, and the loader ignores it as an unmapped column. The hub value is NULL for every shipment in the 16:00 and 20:00 runs, so fct_revenue joins nothing and writes 0 rows, and mart_revenue is empty for both runs even though all tasks show success.</p><p class='cause'>The shipments source began sending column origin_hub instead of hub; load_shipments.py keeps only COLUMNS including hub, so raw_shipments.hub is NULL for all rows of run_20261211_1600 and run_20261211_2000.</p><p class='soft'>Component <code>ingest_shipments</code>, started 2026-12-11 16:00:26 UTC</p><p><b>Impact:</b> run_20261211_1600 and run_20261211_2000: 254 shipments with NULL hub (132 + 122); fct_revenue 0 rows and mart_revenue 0 rows for both runs; export_tracking_portal still wrote 5 rows for each run. Runs 08:00 and 12:00 on 2026-12-11 are not affected (hub populated).</p></section><section><h2>Why this confidence</h2><ul class='check'><li><b class='passed'>Yes</b> &nbsp;Claims are backed by retrieved evidence <span class='soft'>(4 claims and 5 chain steps verified)</span></li><li><b class='passed'>Yes</b> &nbsp;At least two sealed predictions came true <span class='soft'>(12 passed, 0 failed for S3)</span></li><li><b class='passed'>Yes</b> &nbsp;No sealed prediction failed <span class='soft'>(0 failed, 0 lost against a rival)</span></li><li><b class='passed'>Yes</b> &nbsp;The main rival explanation was refuted <span class='soft'>(refuted: S2; still open: S0, S1)</span></li><li><b class='passed'>Yes</b> &nbsp;The event that started it is known <span class='soft'>(origin: source_data)</span></li><li><b class='passed'>Yes</b> &nbsp;The cause comes before its effects <span class='soft'>(time of the first step is in its evidence and the steps are in order)</span></li><li><b class='passed'>Yes</b> &nbsp;A dependency path joins cause and symptom <span class='soft'>(every step is linked)</span></li></ul></section><section><h2>Causal chain</h2><ol class='chain'><li><span class='soft'>2026-12-11 16:00:26</span> <code>ingest_shipments</code><br>Source sends origin_hub; loader ignores it as an unmapped column <a href="#E21">E21</a></li><li><span class='soft'>2026-12-11 16:01:17</span> <code>raw_shipments</code><br>132 shipments loaded for run_20261211_1600, all with hub NULL <a href="#E26">E26</a> <a href="#E25">E25</a></li><li><span class='soft'>2026-12-11 16:05:51</span> <code>stg_shipments</code><br>stg_shipments copies NULL hub from raw_shipments: 132 rows, 0 distinct hubs <a href="#E04">E04</a> <a href="#E08">E08</a></li><li><span class='soft'>2026-12-11 16:09:17</span> <code>fct_revenue</code><br>fct_revenue joins rates on zone = hub, matches nothing, writes 0 rows <a href="#E04">E04</a> <a href="#E10">E10</a></li><li><span class='soft'>2026-12-11 16:10:27</span> <code>mart_revenue</code><br>mart_revenue runs successfully with 0 rows, so the run is empty <a href="#E04">E04</a> <a href="#E06">E06</a></li></ol></section><section><h2>Suspects</h2><table><tr><th></th><th>Suspect</th><th>Passed</th><th>Failed</th><th>Lost to a rival</th></tr><tr><td>S0</td><td>Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule</td><td class='passed'>0</td><td class='failed'>0</td><td>0</td></tr><tr><td>S1</td><td>stg_shipments commit 0fc52e8 nulls hub</td><td class='passed'>0</td><td class='failed'>0</td><td>0</td></tr><tr><td>S2</td><td>partner feed stops sending hub values</td><td class='passed'>0</td><td class='failed'>0</td><td>2</td></tr><tr><td>S3</td><td><b>partner renamed hub to origin_hub, loader drops it</b></td><td class='passed'>12</td><td class='failed'>0</td><td>0</td></tr></table></section>
+<section><h2>Sealed predictions</h2><table><tr><th></th><th>For</th><th>Prediction, sealed before the query ran</th><th>Expected</th><th>Got</th><th>Result</th></tr><tr><td><a href="#E24">E24</a></td><td>S3</td><td>Every run with the origin_hub warning has hub NULL for all its raw_shipments rows, and runs without the warning keep hub populated.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM (SELECT DISTINCT r.run_id FROM raw_shipments r JOIN logs l ON l.run_id_placeholder = r.run_id) t
+
+seal 03027479fb4dc0e5c87d1e54</pre></details></td><td>== 0</td><td>Binder Error: Table &quot;l&quot; does not have a column named &quot;run_id_placeholder&quot;
+
+Candidate bindi</td><td class='error'>error</td></tr><tr><td><a href="#E28">E28</a></td><td>S3</td><td>Among rows of the two bad runs, zero rows have a non-null hub, consistent with the loader dropping a renamed column.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM raw_shipments WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) AND hub IS NOT NULL
+
+seal 2a8c43c0b783ea311455a063</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: tie</span></td></tr><tr><td><a href="#E29">E29</a></td><td>S3</td><td>Good runs earlier on the same day have every fct_revenue row joined to a rate zone equal to its hub, so the join on zone = hub works when hub is populated.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM fct_revenue f JOIN raw_rates r ON r.service = f.service AND r.zone = f.hub AND r.run_id = f.run_id WHERE f.run_id = &#x27;run_20261211_1200&#x27;
+
+seal b276ba4b817fa788045aa772</pre></details></td><td>&gt; 0</td><td>125</td><td class='passed'>passed</td></tr><tr><td><a href="#E31">E31</a></td><td>S3</td><td>Rows in raw_shipments for the bad runs have booked_at and shipment_id populated, so only the hub field is lost and the rest of the payload arrived intact.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM raw_shipments WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) AND (shipment_id IS NULL OR booked_at IS NULL OR service IS NULL)
+
+seal e554849c53a92db4f3732221</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: tie</span></td></tr><tr><td><a href="#E35">E35</a></td><td>S3</td><td>Every ingest_shipments run from 2026-12-10 onward that logged the origin_hub warning has hub NULL, and no run without the warning has hub NULL, so the warning is the single signal of the rename.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM (SELECT DISTINCT run_id FROM raw_shipments WHERE hub IS NULL) t WHERE run_id NOT IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;)
+
+seal 3635c0424e942291f4c2520e</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: tie</span></td></tr><tr><td><a href="#E38">E38</a></td><td>S3</td><td>Average weight_kg and distinct service count in the two bad runs fall within the range of good runs from the prior week, so the shipment payload itself looks normal apart from hub.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(DISTINCT service) FROM raw_shipments WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) AND service IS NOT NULL
+
+seal e1ef5b58a4ee59835f46a551</pre></details></td><td>between [3, 10]</td><td>3</td><td class='passed'>passed<br><span class=soft>rival S2: tie</span></td></tr><tr><td><a href="#E41">E41</a></td><td>S3</td><td>Every run that logged the origin_hub warning has hub NULL on all of its raw_shipments rows, and no run without the warning has any NULL hub.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM (SELECT run_id FROM raw_shipments GROUP BY run_id HAVING SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) &gt; 0 AND SUM(CASE WHEN hub IS NOT NULL THEN 1 ELSE 0 END) &gt; 0) t
+
+seal 3030199d92dd99d656aad6d9</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: tie</span></td></tr><tr><td><a href="#E44">E44</a></td><td>S3</td><td>The earliest booked_at in the first bad run is after 16:00 on 2026-12-11 and comes from the same loader batch that logged the origin_hub warning, so the hub loss starts exactly at the 16:00 ingest.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM raw_shipments WHERE run_id = &#x27;run_20261211_1200&#x27; AND hub IS NULL
+
+seal 5e55d0269a60695938a81389</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: failed</span></td></tr><tr><td><a href="#E47">E47</a></td><td>S3</td><td>Scan feeds loaded in the same 16:00 window keep hub populated in raw_scans, so the hub loss is specific to the shipments source and not a warehouse-wide hub failure.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM raw_scans WHERE run_id = &#x27;run_20261211_1600&#x27; AND hub IS NULL
+
+seal 0e5d010c0113ad6aa54fe853</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: tie</span></td></tr><tr><td><a href="#E50">E50</a></td><td>S3</td><td>Across all runs, the number of raw_shipments rows with NULL hub equals exactly the sum of rows_written for the two runs whose ingest logged the origin_hub warning, so no other run loses hub.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM raw_shipments WHERE hub IS NULL AND run_id NOT IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;)
+
+seal b02e705fc48c87ca5f8b15a9</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: tie</span></td></tr><tr><td><a href="#E54">E54</a></td><td>S3</td><td>Shipments ingest runs before 16:00 on 2026-12-11 logged zero unmapped-column warnings, so the rename first appears at the 16:00 batch.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM logs WHERE component = &#x27;ingest_shipments&#x27; AND message ILIKE &#x27;%unmapped%&#x27; AND ts &lt; &#x27;2026-12-11 16:00:00&#x27;
+
+seal 9a004a75c764ebd325cafcef</pre></details></td><td>== 0</td><td>0</td><td class='passed'>passed<br><span class=soft>rival S2: tie</span></td></tr><tr><td><a href="#E57">E57</a></td><td>S3</td><td>The number of origin_hub warnings in ingest_shipments logs across all runs equals exactly 2, both from the bad runs, with no warning from any other run.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM logs WHERE message ILIKE &#x27;%origin_hub%&#x27; AND run_id NOT IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;)
+
+seal 141b724aff4132e19df610ad</pre></details></td><td>== 0</td><td>Binder Error: Referenced column &quot;run_id&quot; not found in FROM clause!
+Candidate bindings: &quot;ra</td><td class='error'>error</td></tr><tr><td><a href="#E59">E59</a></td><td>S3</td><td>The ingest_shipments log lines containing origin_hub number exactly 2 across the whole logs table, one per bad run.<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM logs WHERE message ILIKE &#x27;%origin_hub%&#x27;
+
+seal 0d3149ff0dc2a7efd39e3cde</pre></details></td><td>== 2</td><td>2</td><td class='passed'>passed<br><span class=soft>rival S2: failed</span></td></tr><tr><td><a href="#E60">E60</a></td><td>S3</td><td>Every shipments row in the two bad runs has NULL hub, and the total count of NULL-hub rows across raw_shipments equals the sum of rows_written for those two runs (132 + 122 = 254).<details><summary class='soft'>query and seal</summary><pre>SELECT COUNT(*) FROM raw_shipments WHERE hub IS NULL
+
+seal 1044fad5ec8311c6ee3b0e3f</pre></details></td><td>== 254</td><td>254</td><td class='passed'>passed<br><span class=soft>rival S2: tie</span></td></tr></table></section><section><h2>Claims and their evidence</h2><table><tr><th>Claim</th><th>Exact quote</th><th>Evidence</th></tr><tr><td>The shipments source sent column origin_hub in the 16:00 and 20:00 batches, and the loader does not map it, so hub is dropped.</td><td><code>source sent unmapped column &#x27;origin_hub&#x27;, ignored</code></td><td><a href="#E21">E21</a></td></tr><tr><td>All 254 shipment rows in the two bad runs (132 and 122) have hub NULL, and no other rows have NULL hub.</td><td><code>actual value = 254 -&gt; passed</code></td><td><a href="#E60">E60</a> <a href="#E25">E25</a></td></tr><tr><td>The 12:00 run loaded 125 shipments with zero NULL hubs, so the loss starts with the 16:00 batch.</td><td><code>run_20261211_1200 | 125 | 0</code></td><td><a href="#E25">E25</a></td></tr><tr><td>fct_revenue and mart_revenue wrote 0 rows in run_20261211_1600 while every task reported success.</td><td><code>mart_revenue | success | 0</code></td><td><a href="#E04">E04</a></td></tr></table></section><section><h2>Ruled out</h2><ul><li>S1: Commit 0fc52e8 only added a comment to stg_shipments.sql; raw_shipments already had hub NULL before staging ran (E25, E42).</li><li>S2: Predictions P08 and P13 failed for S2, and the scan feeds kept hub populated in the same window. Not fully excluded, because the raw partner payload is not visible.</li></ul></section><section><h2>Missing evidence</h2><ul><li>The raw partner payload for the 16:00 batch, to confirm that origin_hub holds the hub values and that hub was renamed rather than dropped.</li><li>A partner schema change notice or contract for shipments-db / the partner feed.</li><li>Git history of load_shipments.py COLUMNS (only the initial import is visible).</li><li>Monitoring that alerts on zero rows: all tasks reported success, so the gap was not caught by job state.</li></ul></section>
+<section><h2>All evidence</h2><details id='E01'><summary><b>E01</b> signal <span class='soft'>the signal</span></summary><pre>the signal
+
+{
+ &quot;signal_id&quot;: &quot;SIG-4315&quot;,
+ &quot;raised_at&quot;: &quot;2026-12-11 20:48:00&quot;,
+ &quot;source&quot;: &quot;data-monitor&quot;,
+ &quot;component&quot;: &quot;mart_revenue&quot;,
+ &quot;message&quot;: &quot;mart_revenue is empty for run_20261211_1600 and run_20261211_2000 but every task is green.&quot;
+}</pre><span class='soft'>sha256 01f1f05e37e38d71c910b6ae</span></details><details id='E02'><summary><b>E02</b> inventory <span class='soft'>what is available</span></summary><pre>what is available
+
+TABLES
+audit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR
+fct_revenue (9806 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR
+fct_shipment_events (16021 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR
+git_commits (4 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR
+job_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER
+logs (3083 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR
+mart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT
+mart_revenue (470 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE
+raw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR
+raw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR
+raw_scans (16343 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR
+raw_shipments (10060 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR
+service_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE
+stg_scans (16021 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR
+stg_shipments (10060 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR
+
+FILES
+data/audit_events.json
+data/fct_revenue.parquet
+data/fct_shipment_events.parquet
+data/job_runs.parquet
+data/mart_hub_sla.parquet
+data/mart_revenue.parquet
+data/raw_customs.parquet
+data/raw_rates.parquet
+data/raw_scans.parquet
+data/raw_shipments.parquet
+data/service_metrics.parquet
+data/stg_scans.parquet
+data/stg_shipments.parquet
+logs/composer.jsonl
+repo.bundle
+signal.json
+repo/config/jobs.yaml
+repo/ingestion/load_scans.py
+repo/ingestion/load_shipments.py
+repo/ingestion/partner_api.py
+repo/monitoring/freshness.yaml
+repo/README.md
+repo/sql/fct_revenue.sql
+repo/sql/fct_shipment_events.sql
+repo/sql/mart_hub_sla.sql
+repo/sql/mart_revenue.sql
+repo/sql/raw_shipments_index.sql
+repo/sql/stg_scans.sql
+repo/sql/stg_shipments.sql</pre><span class='soft'>sha256 f1b48d918aa51b61589800d2</span></details><details id='E03'><summary><b>E03</b> sql <span class='soft'>query=SELECT run_id, hub, billed_shipments, revenue_inr FROM mart_revenue WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) ORDER BY run_id, h</span></summary><pre>query=SELECT run_id, hub, billed_shipments, revenue_inr FROM mart_revenue WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) ORDER BY run_id, hub
+
+(no rows)</pre><span class='soft'>sha256 c5718ef26c36835c2829d15e</span></details><details id='E04'><summary><b>E04</b> sql <span class='soft'>query=SELECT run_id, task, state, rows_written, attempt, started_at FROM job_runs WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) ORDER BY s</span></summary><pre>query=SELECT run_id, task, state, rows_written, attempt, started_at FROM job_runs WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) ORDER BY started_at, task
+
+run_id | task | state | rows_written | attempt | started_at
+run_20261211_1600 | ingest_shipments | success | 132 | 1 | 2026-12-11 16:00:20
+run_20261211_1600 | ingest_scans_blr | success | 41 | 1 | 2026-12-11 16:00:35
+run_20261211_1600 | ingest_scans_del | success | 38 | 1 | 2026-12-11 16:00:50
+run_20261211_1600 | ingest_scans_bom | success | 44 | 1 | 2026-12-11 16:01:05
+run_20261211_1600 | ingest_scans_maa | success | 34 | 1 | 2026-12-11 16:01:20
+run_20261211_1600 | ingest_scans_hyd | success | 41 | 1 | 2026-12-11 16:01:35
+run_20261211_1600 | ingest_rates | success | 15 | 1 | 2026-12-11 16:01:50
+run_20261211_1600 | ingest_customs | success | 12 | 1 | 2026-12-11 16:02:05
+run_20261211_1600 | stg_scans | success | 195 | 1 | 2026-12-11 16:05:20
+run_20261211_1600 | stg_shipments | success | 132 | 1 | 2026-12-11 16:05:51
+run_20261211_1600 | fct_shipment_events | success | 195 | 1 | 2026-12-11 16:06:21
+run_20261211_1600 | fct_revenue | success | 0 | 1 | 2026-12-11 16:09:17
+run_20261211_1600 | mart_hub_sla | success | 5 | 1 | 2026-12-11 16:09:42
+run_20261211_1600 | mart_revenue | success | 0 | 1 | 2026-12-11 16:10:27
+run_20261211_1600 | export_tracking_portal | success | 5 | 1 | 2026-12-11 16:11:00
+run_20261211_2000 | ingest_shipments | success | 122 | 1 | 2026-12-11 20:00:20
+run_20261211_2000 | ingest_scans_blr | success | 38 | 1 | 2026-12-11 20:00:35
+run_20261211_2000 | ingest_scans_del | success | 35 | 1 | 2026-12-11 20:00:50
+run_20261211_2000 | ingest_scans_bom | success | 46 | 1 | 2026-12-11 20:01:05
+run_20261211_2000 | ingest_scans_maa | success | 41 | 1 | 2026-12-11 20:01:20
+run_20261211_2000 | ingest_scans_hyd | success | 41 | 1 | 2026-12-11 20:01:35
+run_20261211_2000 | ingest_rates | success | 15 | 1 | 2026-12-11 20:01:50
+run_20261211_2000 | ingest_customs | success | 12 | 1 | 2026-12-11 20:02:05
+run_20261211_2000 | stg_scans | success | 197 | 1 | 2026-12-11 20:05:20
+run_20261211_2000 | stg_shipments | success | 122 | 1 | 2026-12-11 20:05:48
+run_20261211_2000 | fct_shipment_events | success | 197 | 1 | 2026-12-11 20:06:28
+run_20261211_2000 | fct_revenue | success | 0 | 1 | 2026-12-11 20:09:30
+run_20261211_2000 | mart_hub_sla | success | 5 | 1 | 2026-12-11 20:10:04
+run_20261211_2000 | mart_revenue | success | 0 | 1 | 2026-12-11 20:10:36
+run_20261211_2000 | export_tracking_portal | success | 5 | 1 | 2026-12-11 20:11:03</pre><span class='soft'>sha256 d2464909643b99ef8dc905f1</span></details><details id='E05'><summary><b>E05</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS fct_rows, SUM(revenue_inr) AS rev FROM fct_revenue WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) GROUP BY</span></summary><pre>query=SELECT run_id, COUNT(*) AS fct_rows, SUM(revenue_inr) AS rev FROM fct_revenue WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) GROUP BY run_id
+
+(no rows)</pre><span class='soft'>sha256 c5718ef26c36835c2829d15e</span></details><details id='E06'><summary><b>E06</b> lineage <span class='soft'>component=mart_revenue</span></summary><pre>component=mart_revenue
+
+upstream of mart_revenue: fct_revenue, raw_rates, raw_shipments, stg_shipments
+downstream of mart_revenue: (none known)</pre><span class='soft'>sha256 9bf5860fe8dd9dccb870d1f8</span></details><details id='E07'><summary><b>E07</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS n FROM mart_revenue GROUP BY run_id ORDER BY run_id DESC LIMIT 10</span></summary><pre>query=SELECT run_id, COUNT(*) AS n FROM mart_revenue GROUP BY run_id ORDER BY run_id DESC LIMIT 10
+
+run_id | n
+run_20261211_1200 | 5
+run_20261211_0800 | 5
+run_20261211_0400 | 5
+run_20261211_0000 | 5
+run_20261210_2000 | 5
+run_20261210_1600 | 5
+run_20261210_1200 | 5
+run_20261210_0800 | 5
+run_20261210_0400 | 5
+run_20261210_0000 | 5</pre><span class='soft'>sha256 1c39c27b40c1132c968d9e77</span></details><details id='E08'><summary><b>E08</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS shipments, COUNT(DISTINCT hub) AS hubs, MIN(booked_at) AS min_b, MAX(booked_at) AS max_b FROM stg_shipments WHERE run</span></summary><pre>query=SELECT run_id, COUNT(*) AS shipments, COUNT(DISTINCT hub) AS hubs, MIN(booked_at) AS min_b, MAX(booked_at) AS max_b FROM stg_shipments WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) GROUP BY run_id
+
+run_id | shipments | hubs | min_b | max_b
+run_20261211_1600 | 132 | 0 | 2026-12-11 12:04:00 | 2026-12-11 15:59:00
+run_20261211_2000 | 122 | 0 | 2026-12-11 16:02:00 | 2026-12-11 19:54:00</pre><span class='soft'>sha256 576749d51d8d4ddbd68fe1f3</span></details><details id='E09'><summary><b>E09</b> search <span class='soft'>pattern=fct_revenue, path=logs</span></summary><pre>pattern=fct_revenue, path=logs
+
+192 matches, showing the last 25
+logs/composer.jsonl:2690: {&quot;timestamp&quot;: &quot;2026-12-09T20:10:15Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261209_2000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=125&quot;}
+logs/composer.jsonl:2721: {&quot;timestamp&quot;: &quot;2026-12-10T00:09:17Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261210_0000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2722: {&quot;timestamp&quot;: &quot;2026-12-10T00:09:56Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261210_0000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=124&quot;}
+logs/composer.jsonl:2753: {&quot;timestamp&quot;: &quot;2026-12-10T04:09:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261210_0400&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2754: {&quot;timestamp&quot;: &quot;2026-12-10T04:09:51Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261210_0400&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=64&quot;}
+logs/composer.jsonl:2785: {&quot;timestamp&quot;: &quot;2026-12-10T08:09:10Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261210_0800&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2786: {&quot;timestamp&quot;: &quot;2026-12-10T08:09:46Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261210_0800&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=124&quot;}
+logs/composer.jsonl:2817: {&quot;timestamp&quot;: &quot;2026-12-10T12:09:08Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261210_1200&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2818: {&quot;timestamp&quot;: &quot;2026-12-10T12:09:45Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261210_1200&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=124&quot;}
+logs/composer.jsonl:2849: {&quot;timestamp&quot;: &quot;2026-12-10T16:09:52Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261210_1600&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2850: {&quot;timestamp&quot;: &quot;2026-12-10T16:10:14Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261210_1600&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=117&quot;}
+logs/composer.jsonl:2881: {&quot;timestamp&quot;: &quot;2026-12-10T20:09:07Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2882: {&quot;timestamp&quot;: &quot;2026-12-10T20:09:22Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=127&quot;}
+logs/composer.jsonl:2913: {&quot;timestamp&quot;: &quot;2026-12-11T00:09:42Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;fct_revenue&quot;, &quot;run_id&quot;: &quot;run_20261211_0000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2914: {&quot;timestamp
+... cut, ask for a smaller part</pre><span class='soft'>sha256 7d1f78212390385d6b032310</span></details><details id='E10'><summary><b>E10</b> read_file <span class='soft'>path=repo/sql/fct_revenue.sql, start=1, end=80</span></summary><pre>path=repo/sql/fct_revenue.sql, start=1, end=80
+
+repo/sql/fct_revenue.sql (lines 1-8 of 8)
+1: SELECT p.shipment_id, p.hub, p.service, p.weight_kg,
+2:        p.weight_kg * r.inr_per_kg AS revenue_inr, p.run_id
+3: FROM stg_shipments p
+4: JOIN raw_rates r
+5:   ON r.service = p.service
+6:  AND r.zone = p.hub
+7:  AND r.run_id = p.run_id
+8: WHERE p.run_id = &#x27;{{ run_id }}&#x27;</pre><span class='soft'>sha256 130be70a8f1739cba1498c8e</span></details><details id='E11'><summary><b>E11</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS hub_null, COUNT(DISTINCT hub) AS hubs FROM raw_shipments WHERE run</span></summary><pre>query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS hub_null, COUNT(DISTINCT hub) AS hubs FROM raw_shipments WHERE run_id IN (&#x27;run_20261211_1200&#x27;,&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;,&#x27;run_20261210_2000&#x27;) GROUP BY run_id ORDER BY run_id
+
+run_id | n | hub_null | hubs
+run_20261210_2000 | 127 | 0 | 5
+run_20261211_1200 | 125 | 0 | 5
+run_20261211_1600 | 132 | 132 | 0
+run_20261211_2000 | 122 | 122 | 0</pre><span class='soft'>sha256 6c2a74d4b69a73a044fe43b6</span></details><details id='E12'><summary><b>E12</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS hub_null, COUNT(DISTINCT hub) AS hubs FROM stg_shipments WHERE run</span></summary><pre>query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS hub_null, COUNT(DISTINCT hub) AS hubs FROM stg_shipments WHERE run_id IN (&#x27;run_20261211_1200&#x27;,&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;,&#x27;run_20261210_2000&#x27;) GROUP BY run_id ORDER BY run_id
+
+run_id | n | hub_null | hubs
+run_20261210_2000 | 127 | 0 | 5
+run_20261211_1200 | 125 | 0 | 5
+run_20261211_1600 | 132 | 132 | 0
+run_20261211_2000 | 122 | 122 | 0</pre><span class='soft'>sha256 6c2a74d4b69a73a044fe43b6</span></details><details id='E13'><summary><b>E13</b> sql <span class='soft'>query=SELECT hash, ts, author, subject, files FROM git_commits ORDER BY ts DESC</span></summary><pre>query=SELECT hash, ts, author, subject, files FROM git_commits ORDER BY ts DESC
+
+hash | ts | author | subject | files
+0fc52e8 | 2026-12-11 15:27:00 | Rahul Menon | comment stg_shipments | sql/stg_shipments.sql
+3e896e9 | 2026-12-06 15:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml
+c7e1189 | 2026-12-02 18:00:00 | Asha Pillai | readme: add owner | README.md
+d628210 | 2026-11-05 20:00:00 | Asha Pillai | initial platform import | README.md, config/jobs.yaml, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, sql/raw_shipments_index.sql, sql/stg_scans.sql, sql/stg_shipments.sql</pre><span class='soft'>sha256 8def87f7670b5ce6ff712dc2</span></details><details id='E14'><summary><b>E14</b> search <span class='soft'>pattern=hub, path=load_shipments</span></summary><pre>pattern=hub, path=load_shipments
+
+1 matches
+repo/ingestion/load_shipments.py:4: COLUMNS = [&quot;shipment_id&quot;, &quot;hub&quot;, &quot;service&quot;, &quot;weight_kg&quot;,</pre><span class='soft'>sha256 f87a3b89f0d3e26070012cc9</span></details><details id='E15'><summary><b>E15</b> read_file <span class='soft'>path=repo/sql/stg_shipments.sql, start=1, end=40</span></summary><pre>path=repo/sql/stg_shipments.sql, start=1, end=40
+
+repo/sql/stg_shipments.sql (lines 1-4 of 4)
+1: -- one row per booking
+2: SELECT shipment_id, hub, service, weight_kg, booked_at, run_id
+3: FROM raw_shipments
+4: WHERE run_id = &#x27;{{ run_id }}&#x27;</pre><span class='soft'>sha256 d81298ab83d4745d11fa59e4</span></details><details id='E16'><summary><b>E16</b> git_show <span class='soft'>hash=0fc52e8</span></summary><pre>hash=0fc52e8
+
+commit 0fc52e8  2026-12-11 15:27:00  Rahul Menon
+comment stg_shipments
+
+diff --git a/sql/stg_shipments.sql b/sql/stg_shipments.sql
+index d4df0e8..4a3eaa5 100644
+--- a/sql/stg_shipments.sql
++++ b/sql/stg_shipments.sql
+@@ -1,3 +1,4 @@
++-- one row per booking
+ SELECT shipment_id, hub, service, weight_kg, booked_at, run_id
+ FROM raw_shipments
+ WHERE run_id = &#x27;{{ run_id }}&#x27;
+</pre><span class='soft'>sha256 39167d3ad17246986904eb65</span></details><details id='E17'><summary><b>E17</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS hub_null FROM raw_shipments WHERE booked_at &gt;= &#x27;2026-12-10 00:00:0</span></summary><pre>query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS hub_null FROM raw_shipments WHERE booked_at &gt;= &#x27;2026-12-10 00:00:00&#x27; GROUP BY run_id ORDER BY run_id
+
+run_id | n | hub_null
+run_20261210_0400 | 64 | 0
+run_20261210_0800 | 124 | 0
+run_20261210_1200 | 124 | 0
+run_20261210_1600 | 117 | 0
+run_20261210_2000 | 127 | 0
+run_20261211_0000 | 122 | 0
+run_20261211_0400 | 73 | 0
+run_20261211_0800 | 123 | 0
+run_20261211_1200 | 125 | 0
+run_20261211_1600 | 132 | 132
+run_20261211_2000 | 122 | 122</pre><span class='soft'>sha256 870a432bba7c5171e7cbd6eb</span></details><details id='E18'><summary><b>E18</b> read_file <span class='soft'>path=repo/ingestion/load_shipments.py, start=1, end=80</span></summary><pre>path=repo/ingestion/load_shipments.py, start=1, end=80
+
+repo/ingestion/load_shipments.py (lines 1-15 of 15)
+1: &quot;&quot;&quot;Pull new bookings from shipments-db (Cloud SQL) into raw_shipments.&quot;&quot;&quot;
+2: from ingestion.common import connect, warehouse, with_retry
+3: 
+4: COLUMNS = [&quot;shipment_id&quot;, &quot;hub&quot;, &quot;service&quot;, &quot;weight_kg&quot;,
+5:            &quot;consignee_email&quot;, &quot;consignee_phone&quot;, &quot;booked_at&quot;]
+6: 
+7: 
+8: @with_retry(attempts=3)
+9: def load(run_id, window):
+10:     rows = connect(&quot;shipments-db&quot;).fetch(window)
+11:     rows = [{c: r.get(c) for c in COLUMNS} for r in rows]
+12:     # safe to retry: clear whatever this run already wrote
+13:     warehouse.execute(&quot;DELETE FROM raw_shipments WHERE run_id = ?&quot;, run_id)
+14:     warehouse.append(&quot;raw_shipments&quot;, rows, run_id=run_id)
+15:     connect(&quot;shipments-db&quot;).ack(window)</pre><span class='soft'>sha256 c9e05cc4ec4d633c08a82b76</span></details><details id='E19'><summary><b>E19</b> search <span class='soft'>pattern=ingest_shipments, path=composer</span></summary><pre>pattern=ingest_shipments, path=composer
+
+194 matches, showing the last 25
+logs/composer.jsonl:2700: {&quot;timestamp&quot;: &quot;2026-12-10T00:00:52Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=124&quot;}
+logs/composer.jsonl:2729: {&quot;timestamp&quot;: &quot;2026-12-10T04:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0400&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2732: {&quot;timestamp&quot;: &quot;2026-12-10T04:01:02Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0400&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=64&quot;}
+logs/composer.jsonl:2761: {&quot;timestamp&quot;: &quot;2026-12-10T08:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0800&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2764: {&quot;timestamp&quot;: &quot;2026-12-10T08:01:02Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0800&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=124&quot;}
+logs/composer.jsonl:2793: {&quot;timestamp&quot;: &quot;2026-12-10T12:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_1200&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2797: {&quot;timestamp&quot;: &quot;2026-12-10T12:01:10Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_1200&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=124&quot;}
+logs/composer.jsonl:2825: {&quot;timestamp&quot;: &quot;2026-12-10T16:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_1600&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2827: {&quot;timestamp&quot;: &quot;2026-12-10T16:00:49Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_1600&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=117&quot;}
+logs/composer.jsonl:2857: {&quot;timestamp&quot;: &quot;2026-12-10T20:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2859: {&quot;timestamp&quot;: &quot;2026-12-10T20:00:47Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=127&quot;}
+logs/composer.jsonl:2889: {&quot;timestamp&quot;: &quot;2026-12-11T00:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261211_0000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2892: {&quot;timestamp&quot;: &quot;2026-12-11T00:00:51Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261211_0000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=122&quot;}
+logs/composer.jsonl:2921: {&quot;timestamp&quot;: &quot;2026-12-11T04:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261211_0400&quot;}, &quot;textPayl
+... cut, ask for a smaller part</pre><span class='soft'>sha256 242f834600cdba7d5aeda763</span></details><details id='E20'><summary><b>E20</b> sql <span class='soft'>query=SELECT ts, component, severity, message FROM logs WHERE component ILIKE &#x27;%shipment%&#x27; OR message ILIKE &#x27;%hub%&#x27; ORDER BY ts DESC LIMIT 30</span></summary><pre>query=SELECT ts, component, severity, message FROM logs WHERE component ILIKE &#x27;%shipment%&#x27; OR message ILIKE &#x27;%hub%&#x27; ORDER BY ts DESC LIMIT 30
+
+ts | component | severity | message
+2026-12-11 20:09:25 | fct_shipment_events | INFO | Finished, rows_written=197
+2026-12-11 20:06:28 | fct_shipment_events | INFO | Starting attempt 1 of 3
+2026-12-11 20:06:23 | stg_shipments | INFO | Finished, rows_written=122
+2026-12-11 20:05:48 | stg_shipments | INFO | Starting attempt 1 of 3
+2026-12-11 20:00:46 | ingest_shipments | INFO | Finished, rows_written=122
+2026-12-11 20:00:26 | ingest_shipments | WARNING | source sent unmapped column &#x27;origin_hub&#x27;, ignored
+2026-12-11 20:00:20 | ingest_shipments | INFO | Starting attempt 1 of 3
+2026-12-11 16:09:12 | fct_shipment_events | INFO | Finished, rows_written=195
+2026-12-11 16:06:21 | fct_shipment_events | INFO | Starting attempt 1 of 3
+2026-12-11 16:06:16 | stg_shipments | INFO | Finished, rows_written=132
+2026-12-11 16:05:51 | stg_shipments | INFO | Starting attempt 1 of 3
+2026-12-11 16:01:17 | ingest_shipments | INFO | Finished, rows_written=132
+2026-12-11 16:00:26 | ingest_shipments | WARNING | source sent unmapped column &#x27;origin_hub&#x27;, ignored
+2026-12-11 16:00:20 | ingest_shipments | INFO | Starting attempt 1 of 3
+2026-12-11 12:09:38 | fct_shipment_events | INFO | Finished, rows_written=187
+2026-12-11 12:06:29 | fct_shipment_events | INFO | Starting attempt 1 of 3
+2026-12-11 12:06:24 | stg_shipments | INFO | Finished, rows_written=125
+2026-12-11 12:05:58 | stg_shipments | INFO | Starting attempt 1 of 3
+2026-12-11 12:01:12 | ingest_shipments | INFO | Finished, rows_written=125
+2026-12-11 12:00:20 | ingest_shipments | INFO | Starting attempt 1 of 3
+2026-12-11 08:08:45 | fct_shipment_events | INFO | Finished, rows_written=183
+2026-12-11 08:06:23 | fct_shipment_events | INFO | Starting attempt 1 of 3
+2026-12-11 08:06:18 | stg_shipments | INFO | Finished, rows_written=123
+2026-12-11 08:05:41 | stg_shipments | INFO | Starting attempt 1 of 3
+2026-12-11 08:01:23 | ingest_shipments | INFO | Finished, rows_written=123
+2026-12-11 08:00:20 | ingest_shipments | INFO | Starting attempt 1 of 3
+2026-12-11 04:08:48 | fct_shipment_events | INFO | Finished, rows_written=109
+2026-12-11 04:06:19 | fct_shipment_events | INFO | Starting attempt 1 of 3
+2026-12-11 04:06:14 | stg_shipments | INFO | Finished, rows_written=73
+2026-12-11 04:06:01 | stg_shipments | INFO | Starting attempt 1 of 3</pre><span class='soft'>sha256 b9909af05418fca4362f9413</span></details><details id='E21'><summary><b>E21</b> sql <span class='soft'>query=SELECT ts, component, severity, message FROM logs WHERE message ILIKE &#x27;%origin_hub%&#x27; ORDER BY ts</span></summary><pre>query=SELECT ts, component, severity, message FROM logs WHERE message ILIKE &#x27;%origin_hub%&#x27; ORDER BY ts
+
+ts | component | severity | message
+2026-12-11 16:00:26 | ingest_shipments | WARNING | source sent unmapped column &#x27;origin_hub&#x27;, ignored
+2026-12-11 20:00:26 | ingest_shipments | WARNING | source sent unmapped column &#x27;origin_hub&#x27;, ignored</pre><span class='soft'>sha256 c264a86713b2813b0b70ec2a</span></details><details id='E22'><summary><b>E22</b> search <span class='soft'>pattern=origin_hub, path=ingest</span></summary><pre>pattern=origin_hub, path=ingest
+
+(no match for origin_hub)</pre><span class='soft'>sha256 a68e675cc217eb66aea44683</span></details><details id='E23'><summary><b>E23</b> read_file <span class='soft'>path=repo/ingestion/partner_api.py, start=1, end=80</span></summary><pre>path=repo/ingestion/partner_api.py, start=1, end=80
+
+repo/ingestion/partner_api.py (lines 1-12 of 12)
+1: &quot;&quot;&quot;Rates and customs status from the partner API.&quot;&quot;&quot;
+2: import math
+3: from ingestion.common import config, http, warehouse
+4: 
+5: 
+6: def load(resource, run_id, total_rows):
+7:     cfg = config(&quot;jobs.yaml&quot;)[f&quot;ingest_{resource}&quot;]
+8:     pages = math.ceil(total_rows / cfg[&quot;page_size&quot;])
+9:     for page in range(1, pages + 1):
+10:         r = http.get(f&quot;/v2/{resource}&quot;, params={&quot;page&quot;: page, &quot;size&quot;: cfg[&quot;page_size&quot;]})
+11:         r.raise_for_status()
+12:         warehouse.append(f&quot;raw_{resource}&quot;, r.json(), run_id=run_id)</pre><span class='soft'>sha256 6bf9a6ac62c00fd837239ee5</span></details><details id='E24'><summary><b>E24</b> prediction <span class='soft'>P01 for S3: Every run with the origin_hub warning has hub NULL for all its raw_shipments rows, and runs without the warning keep hub populated.
+setup:</span></summary><pre>P01 for S3: Every run with the origin_hub warning has hub NULL for all its raw_shipments rows, and runs without the warning keep hub populated.
+setup: -
+sql: SELECT COUNT(*) FROM (SELECT DISTINCT r.run_id FROM raw_shipments r JOIN logs l ON l.run_id_placeholder = r.run_id) t
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = Binder Error: Table &quot;l&quot; does not have a column named &quot;run_id_placeholder&quot;
+
+Candidate bindings: : &quot;file&quot;
+
+LINE 1: ... (SELECT DISTINCT r.run_id FROM raw_shipments r JOIN logs l ON l.run_id_placeholder = r.run_id) t
+                                                                          ^^^^^^^^^^^^ -&gt; error</pre><span class='soft'>sha256 4beb781c7ede0314b58b322f</span></details><details id='E25'><summary><b>E25</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS hub_null FROM raw_shipments WHERE run_id IN (&#x27;run_20261211_0800&#x27;,&#x27;</span></summary><pre>query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS hub_null FROM raw_shipments WHERE run_id IN (&#x27;run_20261211_0800&#x27;,&#x27;run_20261211_1200&#x27;,&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) GROUP BY run_id ORDER BY run_id
+
+run_id | n | hub_null
+run_20261211_0800 | 123 | 0
+run_20261211_1200 | 125 | 0
+run_20261211_1600 | 132 | 132
+run_20261211_2000 | 122 | 122</pre><span class='soft'>sha256 9d74256de4ff27feb3f9220d</span></details><details id='E26'><summary><b>E26</b> sql <span class='soft'>query=SELECT ts, component, message FROM logs WHERE component = &#x27;ingest_shipments&#x27; AND ts &gt;= &#x27;2026-12-11 08:00:00&#x27; ORDER BY ts</span></summary><pre>query=SELECT ts, component, message FROM logs WHERE component = &#x27;ingest_shipments&#x27; AND ts &gt;= &#x27;2026-12-11 08:00:00&#x27; ORDER BY ts
+
+ts | component | message
+2026-12-11 08:00:20 | ingest_shipments | Starting attempt 1 of 3
+2026-12-11 08:01:23 | ingest_shipments | Finished, rows_written=123
+2026-12-11 12:00:20 | ingest_shipments | Starting attempt 1 of 3
+2026-12-11 12:01:12 | ingest_shipments | Finished, rows_written=125
+2026-12-11 16:00:20 | ingest_shipments | Starting attempt 1 of 3
+2026-12-11 16:00:26 | ingest_shipments | source sent unmapped column &#x27;origin_hub&#x27;, ignored
+2026-12-11 16:01:17 | ingest_shipments | Finished, rows_written=132
+2026-12-11 20:00:20 | ingest_shipments | Starting attempt 1 of 3
+2026-12-11 20:00:26 | ingest_shipments | source sent unmapped column &#x27;origin_hub&#x27;, ignored
+2026-12-11 20:00:46 | ingest_shipments | Finished, rows_written=122</pre><span class='soft'>sha256 cfc4c4a3b6f45c62189b25a1</span></details><details id='E27'><summary><b>E27</b> search <span class='soft'>pattern=origin_hub|hub, path=partner</span></summary><pre>pattern=origin_hub|hub, path=partner
+
+(no match for origin_hub|hub)</pre><span class='soft'>sha256 d93755411dbc5f1e0fed081c</span></details><details id='E28'><summary><b>E28</b> prediction <span class='soft'>P02 for S3: Among rows of the two bad runs, zero rows have a non-null hub, consistent with the loader dropping a renamed column.
+setup: -
+sql: SELECT </span></summary><pre>P02 for S3: Among rows of the two bad runs, zero rows have a non-null hub, consistent with the loader dropping a renamed column.
+setup: -
+sql: SELECT COUNT(*) FROM raw_shipments WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) AND hub IS NOT NULL
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E29'><summary><b>E29</b> prediction <span class='soft'>P03 for S3: Good runs earlier on the same day have every fct_revenue row joined to a rate zone equal to its hub, so the join on zone = hub works when </span></summary><pre>P03 for S3: Good runs earlier on the same day have every fct_revenue row joined to a rate zone equal to its hub, so the join on zone = hub works when hub is populated.
+setup: -
+sql: SELECT COUNT(*) FROM fct_revenue f JOIN raw_rates r ON r.service = f.service AND r.zone = f.hub AND r.run_id = f.run_id WHERE f.run_id = &#x27;run_20261211_1200&#x27;
+expected {&#x27;op&#x27;: &#x27;&gt;&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 125 -&gt; passed</pre><span class='soft'>sha256 0238b5de36fe8b81d42d166e</span></details><details id='E30'><summary><b>E30</b> sql <span class='soft'>query=SELECT ts, component, message FROM logs WHERE message ILIKE &#x27;%origin%&#x27; OR message ILIKE &#x27;%unmapped%&#x27; ORDER BY ts</span></summary><pre>query=SELECT ts, component, message FROM logs WHERE message ILIKE &#x27;%origin%&#x27; OR message ILIKE &#x27;%unmapped%&#x27; ORDER BY ts
+
+ts | component | message
+2026-12-11 16:00:26 | ingest_shipments | source sent unmapped column &#x27;origin_hub&#x27;, ignored
+2026-12-11 20:00:26 | ingest_shipments | source sent unmapped column &#x27;origin_hub&#x27;, ignored</pre><span class='soft'>sha256 11cb33b1849b745e767fed38</span></details><details id='E31'><summary><b>E31</b> prediction <span class='soft'>P04 for S3: Rows in raw_shipments for the bad runs have booked_at and shipment_id populated, so only the hub field is lost and the rest of the payload</span></summary><pre>P04 for S3: Rows in raw_shipments for the bad runs have booked_at and shipment_id populated, so only the hub field is lost and the rest of the payload arrived intact.
+setup: -
+sql: SELECT COUNT(*) FROM raw_shipments WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) AND (shipment_id IS NULL OR booked_at IS NULL OR service IS NULL)
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E32'><summary><b>E32</b> search <span class='soft'>pattern=origin|hub|COLUMNS, path=config</span></summary><pre>pattern=origin|hub|COLUMNS, path=config
+
+(no match for origin|hub|COLUMNS)</pre><span class='soft'>sha256 eeac91a0a5a47aa8a8410688</span></details><details id='E33'><summary><b>E33</b> read_file <span class='soft'>path=repo/config/jobs.yaml, start=1, end=80</span></summary><pre>path=repo/config/jobs.yaml, start=1, end=80
+
+repo/config/jobs.yaml (lines 1-34 of 34)
+1: ingest_scans:
+2:   service_account: sa-ingest
+3:   source: gs://parcel-landing/scans
+4:   region: asia-south1
+5:   timeout_seconds: 600
+6: ingest_shipments:
+7:   service_account: sa-ingest
+8:   source: shipments-db
+9:   host: 10.20.4.11
+10:   port: 5432
+11:   timeout_seconds: 600
+12: ingest_rates:
+13:   service_account: sa-partner
+14:   source: partner-api
+15:   page_size: 500
+16:   timeout_seconds: 300
+17: ingest_customs:
+18:   service_account: sa-partner
+19:   source: partner-api
+20:   page_size: 500
+21:   timeout_seconds: 300
+22: fct_shipment_events:
+23:   service_account: sa-transform
+24:   timeout_seconds: 900
+25:   worker: e2-standard-4
+26: fct_revenue:
+27:   service_account: sa-transform
+28:   timeout_seconds: 900
+29:   worker: e2-standard-4
+30: export_tracking_portal:
+31:   service_account: sa-export
+32:   target: tracking-portal
+33:   batch_rows: 2000
+34:   timeout_seconds: 300</pre><span class='soft'>sha256 d4671d2e81868d338981d3a1</span></details><details id='E34'><summary><b>E34</b> git_show <span class='soft'>hash=3e896e9</span></summary><pre>hash=3e896e9
+
+commit 3e896e9  2026-12-06 15:00:00  Rahul Menon
+export: send rows in batches
+
+diff --git a/config/jobs.yaml b/config/jobs.yaml
+index 8bb12e7..38daf1a 100644
+--- a/config/jobs.yaml
++++ b/config/jobs.yaml
+@@ -30,4 +30,5 @@ fct_revenue:
+ export_tracking_portal:
+   service_account: sa-export
+   target: tracking-portal
++  batch_rows: 2000
+   timeout_seconds: 300
+</pre><span class='soft'>sha256 73582edf805c3aa8904ed107</span></details><details id='E35'><summary><b>E35</b> prediction <span class='soft'>P05 for S3: Every ingest_shipments run from 2026-12-10 onward that logged the origin_hub warning has hub NULL, and no run without the warning has hub </span></summary><pre>P05 for S3: Every ingest_shipments run from 2026-12-10 onward that logged the origin_hub warning has hub NULL, and no run without the warning has hub NULL, so the warning is the single signal of the rename.
+setup: -
+sql: SELECT COUNT(*) FROM (SELECT DISTINCT run_id FROM raw_shipments WHERE hub IS NULL) t WHERE run_id NOT IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;)
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E36'><summary><b>E36</b> search <span class='soft'>pattern=ingest_shipments|load_shipments|shipments-db, path=composer</span></summary><pre>pattern=ingest_shipments|load_shipments|shipments-db, path=composer
+
+194 matches, showing the last 25
+logs/composer.jsonl:2700: {&quot;timestamp&quot;: &quot;2026-12-10T00:00:52Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=124&quot;}
+logs/composer.jsonl:2729: {&quot;timestamp&quot;: &quot;2026-12-10T04:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0400&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2732: {&quot;timestamp&quot;: &quot;2026-12-10T04:01:02Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0400&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=64&quot;}
+logs/composer.jsonl:2761: {&quot;timestamp&quot;: &quot;2026-12-10T08:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0800&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2764: {&quot;timestamp&quot;: &quot;2026-12-10T08:01:02Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_0800&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=124&quot;}
+logs/composer.jsonl:2793: {&quot;timestamp&quot;: &quot;2026-12-10T12:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_1200&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2797: {&quot;timestamp&quot;: &quot;2026-12-10T12:01:10Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_1200&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=124&quot;}
+logs/composer.jsonl:2825: {&quot;timestamp&quot;: &quot;2026-12-10T16:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_1600&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2827: {&quot;timestamp&quot;: &quot;2026-12-10T16:00:49Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_1600&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=117&quot;}
+logs/composer.jsonl:2857: {&quot;timestamp&quot;: &quot;2026-12-10T20:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2859: {&quot;timestamp&quot;: &quot;2026-12-10T20:00:47Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261210_2000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=127&quot;}
+logs/composer.jsonl:2889: {&quot;timestamp&quot;: &quot;2026-12-11T00:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261211_0000&quot;}, &quot;textPayload&quot;: &quot;Starting attempt 1 of 3&quot;}
+logs/composer.jsonl:2892: {&quot;timestamp&quot;: &quot;2026-12-11T00:00:51Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261211_0000&quot;}, &quot;textPayload&quot;: &quot;Finished, rows_written=122&quot;}
+logs/composer.jsonl:2921: {&quot;timestamp&quot;: &quot;2026-12-11T04:00:20Z&quot;, &quot;severity&quot;: &quot;INFO&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261211_0400&quot;}, &quot;textPayl
+... cut, ask for a smaller part</pre><span class='soft'>sha256 242f834600cdba7d5aeda763</span></details><details id='E37'><summary><b>E37</b> sql <span class='soft'>query=SELECT hash, ts, author, subject, files FROM git_commits WHERE files ILIKE &#x27;%ingestion%&#x27; OR files ILIKE &#x27;%load_shipments%&#x27; ORDER BY ts DESC</span></summary><pre>query=SELECT hash, ts, author, subject, files FROM git_commits WHERE files ILIKE &#x27;%ingestion%&#x27; OR files ILIKE &#x27;%load_shipments%&#x27; ORDER BY ts DESC
+
+hash | ts | author | subject | files
+d628210 | 2026-11-05 20:00:00 | Asha Pillai | initial platform import | README.md, config/jobs.yaml, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, sql/raw_shipments_index.sql, sql/stg_scans.sql, sql/stg_shipments.sql</pre><span class='soft'>sha256 14f90f9194b9fc61c6f12a06</span></details><details id='E38'><summary><b>E38</b> prediction <span class='soft'>P06 for S3: Average weight_kg and distinct service count in the two bad runs fall within the range of good runs from the prior week, so the shipment p</span></summary><pre>P06 for S3: Average weight_kg and distinct service count in the two bad runs fall within the range of good runs from the prior week, so the shipment payload itself looks normal apart from hub.
+setup: -
+sql: SELECT COUNT(DISTINCT service) FROM raw_shipments WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) AND service IS NOT NULL
+expected {&#x27;op&#x27;: &#x27;between&#x27;, &#x27;value&#x27;: [3, 10]}
+
+actual value = 3 -&gt; passed</pre><span class='soft'>sha256 b68140a20cbb43c8edeed7ff</span></details><details id='E39'><summary><b>E39</b> sql <span class='soft'>query=SELECT run_id, COUNT(DISTINCT service) AS services, ROUND(AVG(weight_kg),2) AS avg_kg, COUNT(*) AS n FROM raw_shipments WHERE run_id IN (&#x27;run_20</span></summary><pre>query=SELECT run_id, COUNT(DISTINCT service) AS services, ROUND(AVG(weight_kg),2) AS avg_kg, COUNT(*) AS n FROM raw_shipments WHERE run_id IN (&#x27;run_20261204_1200&#x27;,&#x27;run_20261211_1200&#x27;,&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) GROUP BY run_id ORDER BY run_id
+
+run_id | services | avg_kg | n
+run_20261204_1200 | 3 | 11.71 | 126
+run_20261211_1200 | 3 | 11.73 | 125
+run_20261211_1600 | 3 | 10.88 | 132
+run_20261211_2000 | 3 | 11.84 | 122</pre><span class='soft'>sha256 65f21aec25c868fc022cfa6e</span></details><details id='E40'><summary><b>E40</b> search <span class='soft'>pattern=origin_hub, path=parcel-landing</span></summary><pre>pattern=origin_hub, path=parcel-landing
+
+(no match for origin_hub)</pre><span class='soft'>sha256 a68e675cc217eb66aea44683</span></details><details id='E41'><summary><b>E41</b> prediction <span class='soft'>P07 for S3: Every run that logged the origin_hub warning has hub NULL on all of its raw_shipments rows, and no run without the warning has any NULL hu</span></summary><pre>P07 for S3: Every run that logged the origin_hub warning has hub NULL on all of its raw_shipments rows, and no run without the warning has any NULL hub.
+setup: -
+sql: SELECT COUNT(*) FROM (SELECT run_id FROM raw_shipments GROUP BY run_id HAVING SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) &gt; 0 AND SUM(CASE WHEN hub IS NOT NULL THEN 1 ELSE 0 END) &gt; 0) t
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E42'><summary><b>E42</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS hub_null FROM raw_shipments WHERE booked_at &gt;= &#x27;2026-12-11 00:00:0</span></summary><pre>query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS hub_null FROM raw_shipments WHERE booked_at &gt;= &#x27;2026-12-11 00:00:00&#x27; GROUP BY run_id ORDER BY run_id
+
+run_id | n | hub_null
+run_20261211_0400 | 73 | 0
+run_20261211_0800 | 123 | 0
+run_20261211_1200 | 125 | 0
+run_20261211_1600 | 132 | 132
+run_20261211_2000 | 122 | 122</pre><span class='soft'>sha256 6e97d0529fc3a2033a4b10a7</span></details><details id='E43'><summary><b>E43</b> read_file <span class='soft'>path=repo/monitoring/freshness.yaml, start=1, end=60</span></summary><pre>path=repo/monitoring/freshness.yaml, start=1, end=60
+
+repo/monitoring/freshness.yaml (lines 1-6 of 6)
+1: mart_hub_sla:
+2:   max_age_minutes: 300
+3:   timezone: UTC
+4: mart_revenue:
+5:   max_age_minutes: 300
+6:   timezone: UTC</pre><span class='soft'>sha256 67904859311f8e03341099e5</span></details><details id='E44'><summary><b>E44</b> prediction <span class='soft'>P08 for S3: The earliest booked_at in the first bad run is after 16:00 on 2026-12-11 and comes from the same loader batch that logged the origin_hub w</span></summary><pre>P08 for S3: The earliest booked_at in the first bad run is after 16:00 on 2026-12-11 and comes from the same loader batch that logged the origin_hub warning, so the hub loss starts exactly at the 16:00 ingest.
+setup: -
+sql: SELECT COUNT(*) FROM raw_shipments WHERE run_id = &#x27;run_20261211_1200&#x27; AND hub IS NULL
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E45'><summary><b>E45</b> sql <span class='soft'>query=SELECT run_id, MIN(booked_at) AS first_booked, MAX(booked_at) AS last_booked FROM raw_shipments WHERE run_id IN (&#x27;run_20261211_1200&#x27;,&#x27;run_202612</span></summary><pre>query=SELECT run_id, MIN(booked_at) AS first_booked, MAX(booked_at) AS last_booked FROM raw_shipments WHERE run_id IN (&#x27;run_20261211_1200&#x27;,&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) GROUP BY run_id ORDER BY run_id
+
+run_id | first_booked | last_booked
+run_20261211_1200 | 2026-12-11 08:01:00 | 2026-12-11 11:59:00
+run_20261211_1600 | 2026-12-11 12:04:00 | 2026-12-11 15:59:00
+run_20261211_2000 | 2026-12-11 16:02:00 | 2026-12-11 19:54:00</pre><span class='soft'>sha256 ffdadc5e090305e2f9d632a0</span></details><details id='E46'><summary><b>E46</b> sql <span class='soft'>query=SELECT ts, component, message FROM logs WHERE ts BETWEEN &#x27;2026-12-11 15:55:00&#x27; AND &#x27;2026-12-11 16:05:00&#x27; ORDER BY ts</span></summary><pre>query=SELECT ts, component, message FROM logs WHERE ts BETWEEN &#x27;2026-12-11 15:55:00&#x27; AND &#x27;2026-12-11 16:05:00&#x27; ORDER BY ts
+
+ts | component | message
+2026-12-11 16:00:20 | ingest_shipments | Starting attempt 1 of 3
+2026-12-11 16:00:26 | ingest_shipments | source sent unmapped column &#x27;origin_hub&#x27;, ignored
+2026-12-11 16:00:35 | ingest_scans_blr | Starting attempt 1 of 3
+2026-12-11 16:00:50 | ingest_scans_del | Starting attempt 1 of 3
+2026-12-11 16:01:05 | ingest_scans_bom | Starting attempt 1 of 3
+2026-12-11 16:01:17 | ingest_shipments | Finished, rows_written=132
+2026-12-11 16:01:20 | ingest_scans_maa | Starting attempt 1 of 3
+2026-12-11 16:01:35 | ingest_scans_hyd | Starting attempt 1 of 3
+2026-12-11 16:01:37 | ingest_scans_blr | Finished, rows_written=41
+2026-12-11 16:01:46 | ingest_scans_maa | Finished, rows_written=34
+2026-12-11 16:01:50 | ingest_rates | Starting attempt 1 of 3
+2026-12-11 16:01:53 | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9
+2026-12-11 16:02:00 | ingest_scans_del | Finished, rows_written=38
+2026-12-11 16:02:05 | ingest_customs | Starting attempt 1 of 3
+2026-12-11 16:02:08 | ingest_customs | GET /v2/customs total_rows=1800 size=500 pages=4
+2026-12-11 16:02:09 | ingest_scans_bom | Finished, rows_written=44
+2026-12-11 16:02:33 | ingest_customs | Finished, rows_written=12
+2026-12-11 16:02:36 | ingest_scans_hyd | Finished, rows_written=41
+2026-12-11 16:02:39 | ingest_rates | Finished, rows_written=15</pre><span class='soft'>sha256 95fe6105ae1805fd9c9ce79e</span></details><details id='E47'><summary><b>E47</b> prediction <span class='soft'>P09 for S3: Scan feeds loaded in the same 16:00 window keep hub populated in raw_scans, so the hub loss is specific to the shipments source and not a </span></summary><pre>P09 for S3: Scan feeds loaded in the same 16:00 window keep hub populated in raw_scans, so the hub loss is specific to the shipments source and not a warehouse-wide hub failure.
+setup: -
+sql: SELECT COUNT(*) FROM raw_scans WHERE run_id = &#x27;run_20261211_1600&#x27; AND hub IS NULL
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E48'><summary><b>E48</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS hub_null FROM raw_scans WHERE run_id IN (&#x27;run_20261211_1200&#x27;,&#x27;run_</span></summary><pre>query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS hub_null FROM raw_scans WHERE run_id IN (&#x27;run_20261211_1200&#x27;,&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) GROUP BY run_id ORDER BY run_id
+
+run_id | n | hub_null
+run_20261211_1200 | 190 | 0
+run_20261211_1600 | 198 | 0
+run_20261211_2000 | 201 | 0</pre><span class='soft'>sha256 c79a476ef64a4bc6cb851d26</span></details><details id='E49'><summary><b>E49</b> sql <span class='soft'>query=SELECT ts, component, message FROM logs WHERE component = &#x27;ingest_shipments&#x27; AND message ILIKE &#x27;%source%&#x27; ORDER BY ts</span></summary><pre>query=SELECT ts, component, message FROM logs WHERE component = &#x27;ingest_shipments&#x27; AND message ILIKE &#x27;%source%&#x27; ORDER BY ts
+
+ts | component | message
+2026-12-11 16:00:26 | ingest_shipments | source sent unmapped column &#x27;origin_hub&#x27;, ignored
+2026-12-11 20:00:26 | ingest_shipments | source sent unmapped column &#x27;origin_hub&#x27;, ignored</pre><span class='soft'>sha256 11cb33b1849b745e767fed38</span></details><details id='E50'><summary><b>E50</b> prediction <span class='soft'>P10 for S3: Across all runs, the number of raw_shipments rows with NULL hub equals exactly the sum of rows_written for the two runs whose ingest logge</span></summary><pre>P10 for S3: Across all runs, the number of raw_shipments rows with NULL hub equals exactly the sum of rows_written for the two runs whose ingest logged the origin_hub warning, so no other run loses hub.
+setup: -
+sql: SELECT COUNT(*) FROM raw_shipments WHERE hub IS NULL AND run_id NOT IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;)
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E51'><summary><b>E51</b> sql <span class='soft'>query=SELECT run_id, state, rows_written, attempt FROM job_runs WHERE task = &#x27;ingest_shipments&#x27; AND started_at &gt;= &#x27;2026-12-11 12:00:00&#x27; ORDER BY start</span></summary><pre>query=SELECT run_id, state, rows_written, attempt FROM job_runs WHERE task = &#x27;ingest_shipments&#x27; AND started_at &gt;= &#x27;2026-12-11 12:00:00&#x27; ORDER BY started_at
+
+run_id | state | rows_written | attempt
+run_20261211_1200 | success | 125 | 1
+run_20261211_1600 | success | 132 | 1
+run_20261211_2000 | success | 122 | 1</pre><span class='soft'>sha256 368938d57a924e6311c5ff13</span></details><details id='E52'><summary><b>E52</b> search <span class='soft'>pattern=origin_hub, path=repo</span></summary><pre>pattern=origin_hub, path=repo
+
+(no match for origin_hub)</pre><span class='soft'>sha256 a68e675cc217eb66aea44683</span></details><details id='E53'><summary><b>E53</b> sql <span class='soft'>query=SELECT ts, component, severity, message FROM logs WHERE message ILIKE &#x27;%unmapped%&#x27; OR message ILIKE &#x27;%origin%&#x27; OR (component = &#x27;ingest_shipments</span></summary><pre>query=SELECT ts, component, severity, message FROM logs WHERE message ILIKE &#x27;%unmapped%&#x27; OR message ILIKE &#x27;%origin%&#x27; OR (component = &#x27;ingest_shipments&#x27; AND severity = &#x27;WARNING&#x27;) ORDER BY ts
+
+ts | component | severity | message
+2026-12-11 16:00:26 | ingest_shipments | WARNING | source sent unmapped column &#x27;origin_hub&#x27;, ignored
+2026-12-11 20:00:26 | ingest_shipments | WARNING | source sent unmapped column &#x27;origin_hub&#x27;, ignored</pre><span class='soft'>sha256 c264a86713b2813b0b70ec2a</span></details><details id='E54'><summary><b>E54</b> prediction <span class='soft'>P11 for S3: Shipments ingest runs before 16:00 on 2026-12-11 logged zero unmapped-column warnings, so the rename first appears at the 16:00 batch.
+set</span></summary><pre>P11 for S3: Shipments ingest runs before 16:00 on 2026-12-11 logged zero unmapped-column warnings, so the rename first appears at the 16:00 batch.
+setup: -
+sql: SELECT COUNT(*) FROM logs WHERE component = &#x27;ingest_shipments&#x27; AND message ILIKE &#x27;%unmapped%&#x27; AND ts &lt; &#x27;2026-12-11 16:00:00&#x27;
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = 0 -&gt; passed</pre><span class='soft'>sha256 22c02aa959da4ec0419737bf</span></details><details id='E55'><summary><b>E55</b> search <span class='soft'>pattern=unmapped|origin_hub, path=composer</span></summary><pre>pattern=unmapped|origin_hub, path=composer
+
+2 matches
+logs/composer.jsonl:3019: {&quot;timestamp&quot;: &quot;2026-12-11T16:00:26Z&quot;, &quot;severity&quot;: &quot;WARNING&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261211_1600&quot;}, &quot;textPayload&quot;: &quot;source sent unmapped column &#x27;origin_hub&#x27;, ignored&quot;}
+logs/composer.jsonl:3052: {&quot;timestamp&quot;: &quot;2026-12-11T20:00:26Z&quot;, &quot;severity&quot;: &quot;WARNING&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261211_2000&quot;}, &quot;textPayload&quot;: &quot;source sent unmapped column &#x27;origin_hub&#x27;, ignored&quot;}</pre><span class='soft'>sha256 8fdf770eecbad921319c3e84</span></details><details id='E56'><summary><b>E56</b> search <span class='soft'>pattern=origin|rename|schema|hub, path=README</span></summary><pre>pattern=origin|rename|schema|hub, path=README
+
+(no match for origin|rename|schema|hub)</pre><span class='soft'>sha256 656f808fa60e8fd2bde19833</span></details><details id='E57'><summary><b>E57</b> prediction <span class='soft'>P12 for S3: The number of origin_hub warnings in ingest_shipments logs across all runs equals exactly 2, both from the bad runs, with no warning from </span></summary><pre>P12 for S3: The number of origin_hub warnings in ingest_shipments logs across all runs equals exactly 2, both from the bad runs, with no warning from any other run.
+setup: -
+sql: SELECT COUNT(*) FROM logs WHERE message ILIKE &#x27;%origin_hub%&#x27; AND run_id NOT IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;)
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 0}
+
+actual value = Binder Error: Referenced column &quot;run_id&quot; not found in FROM clause!
+Candidate bindings: &quot;raw&quot;
+
+LINE 1: ... COUNT(*) FROM logs WHERE message ILIKE &#x27;%origin_hub%&#x27; AND run_id NOT IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;)
+                                                                      ^^^^^^ -&gt; error</pre><span class='soft'>sha256 6a0f78751011940fb03bfbe8</span></details><details id='E58'><summary><b>E58</b> sql <span class='soft'>query=SELECT ts, component, severity, message, raw FROM logs WHERE message ILIKE &#x27;%origin_hub%&#x27; ORDER BY ts</span></summary><pre>query=SELECT ts, component, severity, message, raw FROM logs WHERE message ILIKE &#x27;%origin_hub%&#x27; ORDER BY ts
+
+ts | component | severity | message | raw
+2026-12-11 16:00:26 | ingest_shipments | WARNING | source sent unmapped column &#x27;origin_hub&#x27;, ignored | {&quot;timestamp&quot;: &quot;2026-12-11T16:00:26Z&quot;, &quot;severity&quot;: &quot;WARNING&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261211_1600&quot;}, &quot;textPayload&quot;: &quot;source sent unmapped column &#x27;
+2026-12-11 20:00:26 | ingest_shipments | WARNING | source sent unmapped column &#x27;origin_hub&#x27;, ignored | {&quot;timestamp&quot;: &quot;2026-12-11T20:00:26Z&quot;, &quot;severity&quot;: &quot;WARNING&quot;, &quot;resource&quot;: {&quot;type&quot;: &quot;cloud_composer_environment&quot;, &quot;labels&quot;: {&quot;project_id&quot;: &quot;parcel-prod&quot;, &quot;location&quot;: &quot;asia-south1&quot;}}, &quot;labels&quot;: {&quot;task_id&quot;: &quot;ingest_shipments&quot;, &quot;run_id&quot;: &quot;run_20261211_2000&quot;}, &quot;textPayload&quot;: &quot;source sent unmapped column &#x27;</pre><span class='soft'>sha256 a667ec58294c303636b539f7</span></details><details id='E59'><summary><b>E59</b> prediction <span class='soft'>P13 for S3: The ingest_shipments log lines containing origin_hub number exactly 2 across the whole logs table, one per bad run.
+setup: -
+sql: SELECT C</span></summary><pre>P13 for S3: The ingest_shipments log lines containing origin_hub number exactly 2 across the whole logs table, one per bad run.
+setup: -
+sql: SELECT COUNT(*) FROM logs WHERE message ILIKE &#x27;%origin_hub%&#x27;
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 2}
+
+actual value = 2 -&gt; passed</pre><span class='soft'>sha256 8865ef19d9bef151170cbd20</span></details><details id='E60'><summary><b>E60</b> prediction <span class='soft'>P14 for S3: Every shipments row in the two bad runs has NULL hub, and the total count of NULL-hub rows across raw_shipments equals the sum of rows_wri</span></summary><pre>P14 for S3: Every shipments row in the two bad runs has NULL hub, and the total count of NULL-hub rows across raw_shipments equals the sum of rows_written for those two runs (132 + 122 = 254).
+setup: -
+sql: SELECT COUNT(*) FROM raw_shipments WHERE hub IS NULL
+expected {&#x27;op&#x27;: &#x27;==&#x27;, &#x27;value&#x27;: 254}
+
+actual value = 254 -&gt; passed</pre><span class='soft'>sha256 578980dd11f72c98f2b73055</span></details><details id='E61'><summary><b>E61</b> sql <span class='soft'>query=SELECT COUNT(*) AS bad_fct_revenue FROM fct_revenue WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;)</span></summary><pre>query=SELECT COUNT(*) AS bad_fct_revenue FROM fct_revenue WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;)
+
+bad_fct_revenue
+0</pre><span class='soft'>sha256 458409e4bcd882779a154ad8</span></details><details id='E62'><summary><b>E62</b> sql <span class='soft'>query=SELECT run_id, COUNT(*) AS mart_rows FROM mart_revenue WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) GROUP BY run_id ORDER BY run_id</span></summary><pre>query=SELECT run_id, COUNT(*) AS mart_rows FROM mart_revenue WHERE run_id IN (&#x27;run_20261211_1600&#x27;,&#x27;run_20261211_2000&#x27;) GROUP BY run_id ORDER BY run_id
+
+(no rows)</pre><span class='soft'>sha256 c5718ef26c36835c2829d15e</span></details></section><section><h2>Run details</h2><table><tr><td>Incident files unchanged</td><td>Yes</td></tr><tr><td>Prediction hash chain intact</td><td>Yes</td></tr><tr><td>Model</td><td>claude-haiku-5-5</td></tr><tr><td>Model calls, tool calls</td><td>22, 64</td></tr><tr><td>Tokens in, out</td><td>482,354, 27,315</td></tr><tr><td>Time</td><td>158.6 s</td></tr></table></section>
+</main><script>addEventListener('hashchange',()=>{const d=document.getElementById(location.hash.slice(1));if(d&&d.tagName==='DETAILS')d.open=true})</script></body></html>

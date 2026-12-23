@@ -1,0 +1,478 @@
+{
+  "incident": "inc-07",
+  "signal": {
+    "signal_id": "SIG-6093",
+    "raised_at": "2026-12-16 12:48:00",
+    "source": "data-monitor",
+    "component": "mart_hub_sla",
+    "message": "mart_hub_sla was not updated in run_20261216_0800 and run_20261216_1200."
+  },
+  "answer": {
+    "verdict": "incident",
+    "suspect": "S1",
+    "domain": "infrastructure or configuration",
+    "severity": "high",
+    "severity_reason": "Two consecutive scheduled runs (08:00 and 12:00) produced no mart_hub_sla output. The failure has repeated on every attempt since 08:00, and no successful fct_shipment_events attempt appears after 06:25.",
+    "summary": "Commit 8f2cafd lowered the fct_shipment_events timeout from 900s to 90s at 06:25 on 2026-12-16. Every fct_shipment_events attempt in the 08:00 and 12:00 runs was killed at 90s, so mart_hub_sla was marked upstream_failed and wrote no rows for either run.",
+    "root_cause": {
+      "component": "fct_shipment_events",
+      "what": "Commit 8f2cafd (Fatima Sheikh) changed timeout_seconds for fct_shipment_events from 900 to 90 in config/jobs.yaml, while successful runs before the commit took at least 140 seconds.",
+      "when": "2026-12-16 06:25:00",
+      "origin": "change",
+      "evidence": [
+        "E16",
+        "E17",
+        "E22"
+      ],
+      "quote": "timeout_seconds: 90"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-16 06:25:00",
+        "component": "fct_shipment_events",
+        "event": "Commit 8f2cafd lowers timeout_seconds from 900 to 90.",
+        "evidence": [
+          "E16"
+        ],
+        "quote": "timeout_seconds: 90"
+      },
+      {
+        "ts": "2026-12-16 08:07:49",
+        "component": "fct_shipment_events",
+        "event": "Attempt 1 of run_20261216_0800 is terminated at the 90s deadline and fails, with retries also failing.",
+        "evidence": [
+          "E17"
+        ],
+        "quote": "Task exceeded its deadline and was terminated after 90s"
+      },
+      {
+        "ts": "2026-12-16 08:10:10",
+        "component": "mart_hub_sla",
+        "event": "mart_hub_sla for run_20261216_0800 is marked upstream_failed and writes no rows.",
+        "evidence": [
+          "E09"
+        ],
+        "quote": "upstream_failed"
+      }
+    ],
+    "claims": [
+      {
+        "text": "All six failed fct_shipment_events attempts after the 06:25 commit lasted between 85 and 95 seconds.",
+        "evidence": [
+          "E19"
+        ],
+        "quote": "actual value = 6"
+      },
+      {
+        "text": "The successful fct_shipment_events run on 2026-12-16 04:00 took 142 seconds, which is above the new 90s limit.",
+        "evidence": [
+          "E18"
+        ],
+        "quote": "run_20261216_0400 | success | 1 | 142 | 105"
+      },
+      {
+        "text": "mart_hub_sla has no rows for run_20261216_0800 or run_20261216_1200.",
+        "evidence": [
+          "E21"
+        ],
+        "quote": "(no rows)"
+      },
+      {
+        "text": "Successful fct_shipment_events runs before the 06:25 commit took at least 140 seconds, with a maximum of 189 seconds.",
+        "evidence": [
+          "E22"
+        ],
+        "quote": "140 | 189"
+      },
+      {
+        "text": "The 12:00 run's fct_shipment_events attempts all failed at 90 seconds with 0 rows.",
+        "evidence": [
+          "E24"
+        ],
+        "quote": "run_20261216_1200 | failed | 3 | 90 | 0"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S2",
+        "why": "The comment-only SQL change (0d0dbc1) was tested as a rival. Its prediction failed in E19 and E25, and the errors are deadline terminations rather than SQL errors."
+      }
+    ],
+    "impact": "mart_hub_sla has 0 rows for run_20261216_0800 and run_20261216_1200. fct_shipment_events produced 0 rows for those runs across all 3 attempts each.",
+    "missing_evidence": [
+      "E26 is empty, so I could not confirm whether runs after 12:30 were executed, or whether the timeout has since been restored.",
+      "The reason the intended limit was 900s and whether 90s was a typo or a deliberate change."
+    ],
+    "notes": "Ingestion and stg_scans succeeded for both affected runs, so upstream data was present. The config change is the only change in the window that touches this task's runtime. The 04:00 run (142s, 105 rows) succeeded before the commit."
+  },
+  "confidence": "HIGH",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "5 claims and 3 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "4 passed, 0 failed for S1"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": true,
+      "detail": "0 failed, 0 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S2; still open: S0"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: change"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": true,
+      "detail": "every step is linked"
+    }
+  ],
+  "removed_claims": [
+    {
+      "where": "claims[3]",
+      "text": "Zero fct_shipment_events attempts succeeded after the 06:25 commit, and the rival suspect S2 failed this prediction.",
+      "problems": [
+        "quote not found in E25: \"passed, rival S2 failed\""
+      ]
+    }
+  ],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "fct_shipment_events timeout cut from 900s to 90s in commit 8f2cafd",
+      "component": "fct_shipment_events",
+      "mechanism": "Commit 8f2cafd (06:25, Fatima Sheikh) changed timeout_seconds for fct_shipment_events from 900 to 90. Runs from 08:00 onward exceed 90s and are killed, so the task fails on all 3 attempts, and mart_hub_sla is then upstream_failed.",
+      "passed": 4,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S2",
+      "title": "comment-only commit 0d0dbc1 breaks fct_shipment_events SQL",
+      "component": "fct_shipment_events",
+      "mechanism": "Commit 0d0dbc1 (06:55) changed only a SQL comment. If the SQL were the cause, failures would be errors from the query, not deadline terminations, so this suspect is expected to fail.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 4
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S1",
+      "statement": "Every fct_shipment_events attempt that started after the 06:25 config commit was terminated at 90 seconds and failed, while the successful 04:00 run took about 142 seconds, which is longer than 90.",
+      "sql": "SELECT COUNT(*) FROM job_runs WHERE task = 'fct_shipment_events' AND state = 'failed' AND started_at >= '2026-12-16 06:25:00' AND DATE_DIFF('second', started_at, ended_at) BETWEEN 85 AND 95",
+      "setup": [],
+      "expect": {
+        "op": ">=",
+        "value": 6
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 3
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "e3d4311098c8c574e029db56bac17a07327f0f0469bba77582fda87dd4c4f28a",
+      "value": "6",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E19"
+    },
+    {
+      "id": "P02",
+      "suspect": "S1",
+      "statement": "Every fct_shipment_events run that succeeded before the 06:25 commit took longer than 90 seconds, so the 90s limit would have killed all of them.",
+      "sql": "SELECT COUNT(*) FROM job_runs WHERE task = 'fct_shipment_events' AND state = 'success' AND started_at < '2026-12-16 06:25:00' AND DATE_DIFF('second', started_at, ended_at) > 90",
+      "setup": [],
+      "expect": {
+        "op": ">=",
+        "value": 10
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 10
+      },
+      "prev_hash": "e3d4311098c8c574e029db56bac17a07327f0f0469bba77582fda87dd4c4f28a",
+      "peeked": false,
+      "seal": "eb9e2ac2eb50d066b6da253e94de3934d840a169219be7119eda913324d26457",
+      "value": "94",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E20"
+    },
+    {
+      "id": "P03",
+      "suspect": "S1",
+      "statement": "The fct_shipment_events runs that succeeded before the 06:25 commit had durations of at least 140 seconds, so the 90s limit is below their normal runtime.",
+      "sql": "SELECT COUNT(*) FROM job_runs WHERE task = 'fct_shipment_events' AND state = 'success' AND started_at < '2026-12-16 06:25:00' AND DATE_DIFF('second', started_at, ended_at) BETWEEN 140 AND 175",
+      "setup": [],
+      "expect": {
+        "op": ">=",
+        "value": 1
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 1
+      },
+      "prev_hash": "eb9e2ac2eb50d066b6da253e94de3934d840a169219be7119eda913324d26457",
+      "peeked": false,
+      "seal": "63675eeea9f6afe70bc025e8e5e41765e0b867d9c32cf7f67fd54dec5fa8f5f2",
+      "value": "67",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E23"
+    },
+    {
+      "id": "P04",
+      "suspect": "S1",
+      "statement": "Every fct_shipment_events attempt that started after the 06:25 commit failed, with none succeeding, so the count of successful attempts after 06:25 is zero.",
+      "sql": "SELECT COUNT(*) FROM job_runs WHERE task = 'fct_shipment_events' AND state = 'success' AND started_at >= '2026-12-16 06:25:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "63675eeea9f6afe70bc025e8e5e41765e0b867d9c32cf7f67fd54dec5fa8f5f2",
+      "peeked": false,
+      "seal": "36e326669ce9ba1ccf42c2b550f5b8c53c159b959f09fe969cf7da144d10e190",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E25"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-6093\",\n \"raised_at\": \"2026-12-16 12:48:00\",\n \"source\": \"data-monitor\",\n \"component\": \"mart_hub_sla\",\n \"message\": \"mart_hub_sla was not updated in run_20261216_0800 and run_20261216_1200.\"\n}",
+      "sha256": "40af48db0b841b4189ea7d0415f0881b0baf49267a4bf6be272428c16266d16b"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9984 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15539 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (5 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1444 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3084 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (470 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16239 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9984 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15920 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9984 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "333ca06e5710fb077d9aad15556ed38f4a01f91729eb015b9c3f7f695d2a844a"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, service_account, started_at, ended_at, state, rows_written, attempt FROM job_runs WHERE task ILIKE '%hub_sla%' AND started_at >= '2026-12-09' AND started_at < '2026-12-17' ORDER BY started_at",
+      "text": "run_id | task | service_account | started_at | ended_at | state | rows_written | attempt\nrun_20261209_0000 | mart_hub_sla | sa-transform | 2026-12-09 00:09:31 | 2026-12-09 00:09:43 | success | 5 | 1\nrun_20261209_0400 | mart_hub_sla | sa-transform | 2026-12-09 04:09:58 | 2026-12-09 04:10:37 | success | 5 | 1\nrun_20261209_0800 | mart_hub_sla | sa-transform | 2026-12-09 08:09:23 | 2026-12-09 08:09:40 | success | 5 | 1\nrun_20261209_1200 | mart_hub_sla | sa-transform | 2026-12-09 12:09:10 | 2026-12-09 12:09:42 | success | 5 | 1\nrun_20261209_1600 | mart_hub_sla | sa-transform | 2026-12-09 16:09:52 | 2026-12-09 16:10:14 | success | 5 | 1\nrun_20261209_2000 | mart_hub_sla | sa-transform | 2026-12-09 20:09:23 | 2026-12-09 20:09:36 | success | 5 | 1\nrun_20261210_0000 | mart_hub_sla | sa-transform | 2026-12-10 00:09:42 | 2026-12-10 00:09:54 | success | 5 | 1\nrun_20261210_0400 | mart_hub_sla | sa-transform | 2026-12-10 04:09:17 | 2026-12-10 04:09:49 | success | 5 | 1\nrun_20261210_0800 | mart_hub_sla | sa-transform | 2026-12-10 08:09:47 | 2026-12-10 08:10:20 | success | 5 | 1\nrun_20261210_1200 | mart_hub_sla | sa-transform | 2026-12-10 12:10:00 | 2026-12-10 12:10:30 | success | 5 | 1\nrun_20261210_1600 | mart_hub_sla | sa-transform | 2026-12-10 16:09:02 | 2026-12-10 16:09:45 | success | 5 | 1\nrun_20261210_2000 | mart_hub_sla | sa-transform | 2026-12-10 20:10:30 | 2026-12-10 20:10:48 | success | 5 | 1\nrun_20261211_0000 | mart_hub_sla | sa-transform | 2026-12-11 00:09:23 | 2026-12-11 00:10:00 | success | 5 | 1\nrun_20261211_0400 | mart_hub_sla | sa-transform | 2026-12-11 04:09:19 | 2026-12-11 04:09:48 | success | 5 | 1\nrun_20261211_0800 | mart_hub_sla | sa-transform | 2026-12-11 08:09:48 | 2026-12-11 08:10:33 | success | 5 | 1\nrun_20261211_1200 | mart_hub_sla | sa-transform | 2026-12-11 12:10:02 | 2026-12-11 12:10:19 | success | 5 | 1\nrun_20261211_1600 | mart_hub_sla | sa-transform | 2026-12-11 16:10:00 | 2026-12-11 16:10:37 | success | 5 | 1\nrun_20261211_2000 | mart_hub_sla | sa-transform | 2026-12-11 20:09:27 | 2026-12-11 20:10:11 | success | 5 | 1\nrun_20261212_0000 | mart_hub_sla | sa-transform | 2026-12-12 00:10:18 | 2026-12-12 00:10:52 | success | 5 | 1\nrun_20261212_0400 | mart_hub_sla | sa-transform | 2026-12-12 04:10:02 | 2026-12-12 04:10:19 | success | 5 | 1\nrun_20261212_0800 | mart_hub_sla | sa-transform | 2026-12-12 08:09:03 | 2026-12-12 08:09:41 | success | 5 | 1\nrun_20261212_1200 | mart_hub_sla | sa-transform | 2026-12-12 12:09:36 | 2026-12-12 12:09:59 | success | 5 | 1\nrun_20261212_1600 | mart_hub_sla | sa-transform | 2026-12-12 16:10:01 | 2026-12-12 16:10:23 | success | 5 | 1\nrun_20261212_2000 | mart_hub_sla | sa-transform | 2026-12-12 20:10:18 | 2026-12-12 20:10:59 | success | 5 | 1\nrun_20261213_0000 | mart_hub_sla | sa-transform | 2026-12-13 00:09:02 | 2026-12-13 00:09:25 | success | 5 | 1\nrun_20261213_0400 | mart_hub_sla | sa-transform | 2026-12-13 04:09:47 | 2026-12-13 04:10:12 | success | 5 | 1\nrun_20261213_0800 | mart_hub_sla | sa-transform | 2026-12-13 08:10:08 | 2026-12-13 08:10:25 | success | 5 | 1\nrun_20261213_1200 | mart_hub_sla | sa-transform | 2026-12-13 12:09:14 | 2026-12-13 12:09:33 | success | 5 | 1\nrun_20261213_1600 | mart_hub_sla | sa-transform | 2026-12-13 16:09:39 | 2026-12-13 16:09:59 | success | 5 | 1\nrun_20261213_2000 | mart_hub_sla | sa-transform | 2026-12-13 20:10:00 | 2026-12-13 20:10:12 | success | 5 | 1\nrun_20261214_0000 | mart_hub_sla | sa-transform | 2026-12-14 00:10:08 | 2026-12-14 00:10:22 | success | 5 | 1\nrun_20261214_0400 | mart_hub_sla | sa-transform | 2026-12-14 04:09:58 | 2026-12-14 04:10:32 | success | 5 | 1\nrun_20261214_0800 | mart_hub_sla | sa-transform | 2026-12-14 08:10:07 | 2026-12-14 08:10:50 | success | 5 | 1\nrun_20261214_1200 | mart_hub_sla | sa-transform | 2026-12-14 12:10:01 | 2026-12-14 12:10:33 | success | 5 | 1\nrun_20261214_1600 | mart_hub_sla | sa-transform | 2026-12-14 16:09:47 | 2026-12-14 16:10:29 | success | 5 | 1\nrun_20261214_2000 | mart_hub_sla | sa-transform | 2026-12-14 20:10:33 | 2026-12-14 20:10:52 | success | 5 | 1\nrun_20261215_0000 | mart_hub_sla | sa-transform | 2026-12-15 00:09:24 | 2026-12-15 00:09:46 | success | 5 | 1\nrun_20261215_0400 | mart_hub_sla | sa-transform | 2026-12-15 04:09:38 | 2026-12-15 04:10:02 | success | 5 | 1\nrun_20261215_0800 | mart_hub_sla | sa-transform | 2026-12-15 08:10:32 | 2026-12-15 08:11:15 | success | 5 | 1\nrun_20261215_1200 | mart_hub_sla | sa-transform | 2026-12-15 12:10:17 | 2026-12-15 12:10:46 | success | 5 | 1\nrun_2026121\n... cut, ask for a smaller part",
+      "sha256": "33f35814e29572489cbb6356f44ac7d1be408facea5dd731a6ae37f6687f99aa"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS hub_rows, SUM(scan_events) AS scans, SUM(shipments_tracked) AS shipments FROM mart_hub_sla GROUP BY run_id ORDER BY run_id DESC LIMIT 20",
+      "text": "run_id | hub_rows | scans | shipments\nrun_20261216_0400 | 5 | 105 | 102\nrun_20261216_0000 | 5 | 193 | 183\nrun_20261215_2000 | 5 | 184 | 178\nrun_20261215_1600 | 5 | 207 | 199\nrun_20261215_1200 | 5 | 203 | 190\nrun_20261215_0800 | 5 | 206 | 198\nrun_20261215_0400 | 5 | 101 | 101\nrun_20261215_0000 | 5 | 205 | 198\nrun_20261214_2000 | 5 | 191 | 180\nrun_20261214_1600 | 5 | 203 | 196\nrun_20261214_1200 | 5 | 196 | 188\nrun_20261214_0800 | 5 | 199 | 187\nrun_20261214_0400 | 5 | 109 | 107\nrun_20261214_0000 | 5 | 70 | 69\nrun_20261213_2000 | 5 | 69 | 69\nrun_20261213_1600 | 5 | 71 | 71\nrun_20261213_1200 | 5 | 67 | 66\nrun_20261213_0800 | 5 | 64 | 64\nrun_20261213_0400 | 5 | 32 | 32\nrun_20261213_0000 | 5 | 196 | 191",
+      "sha256": "201d3285ed3c9e303297bc7196c0d192b569bb58ef69fc19af96fd2841693d5c"
+    },
+    {
+      "id": "E05",
+      "tool": "search",
+      "request": "pattern=hub_sla|run_20261216, path=composer",
+      "text": "314 matches, showing the last 25\nlogs/composer.jsonl:3060: {\"timestamp\": \"2026-12-16T12:01:37Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_del\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"Finished, rows_written=41\"}\nlogs/composer.jsonl:3061: {\"timestamp\": \"2026-12-16T12:01:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3062: {\"timestamp\": \"2026-12-16T12:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3063: {\"timestamp\": \"2026-12-16T12:01:54Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_maa\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"Finished, rows_written=38\"}\nlogs/composer.jsonl:3064: {\"timestamp\": \"2026-12-16T12:01:57Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_bom\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"Finished, rows_written=42\"}\nlogs/composer.jsonl:3065: {\"timestamp\": \"2026-12-16T12:02:05Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3066: {\"timestamp\": \"2026-12-16T12:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3067: {\"timestamp\": \"2026-12-16T12:02:14Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"Finished, rows_written=37\"}\nlogs/composer.jsonl:3068: {\"timestamp\": \"2026-12-16T12:03:00Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"Finished, rows_written=15\"}\nlogs/composer.jsonl:3069: {\"timestamp\": \"2026-12-16T12:03:02Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"Finished, rows_written=12\"}\nlogs/composer.jsonl:3070: {\"timestamp\": \"2026-12-16T12:05:20Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"stg_scans\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3071: {\"timestamp\": \"2026-12-16T12:05:54Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"stg_scans\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"Finished, rows_written=194\"}\nlogs/composer.jsonl:3072: {\"timestamp\": \"2026-12-16T12:05:59Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"stg_shipments\", \"run_id\": \"run_20261216_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3073: {\"timestamp\": \"2026-12-16T12:06:25Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"stg_shipments\", \"run_id\": \"run_20261216_1200\"}, \"tex\n... cut, ask for a smaller part",
+      "sha256": "442bf25573cb7238598c2108bde2832fb10135d79e54296f8e1fc0f4b8af5b08"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, service_account, started_at, ended_at, state, rows_written, attempt FROM job_runs WHERE run_id LIKE 'run_20261216%' ORDER BY started_at, task",
+      "text": "run_id | task | service_account | started_at | ended_at | state | rows_written | attempt\nrun_20261216_0000 | ingest_shipments | sa-ingest | 2026-12-16 00:00:20 | 2026-12-16 00:01:30 | success | 114 | 1\nrun_20261216_0000 | ingest_scans_blr | sa-ingest | 2026-12-16 00:00:35 | 2026-12-16 00:01:16 | success | 45 | 1\nrun_20261216_0000 | ingest_scans_del | sa-ingest | 2026-12-16 00:00:50 | 2026-12-16 00:01:34 | success | 39 | 1\nrun_20261216_0000 | ingest_scans_bom | sa-ingest | 2026-12-16 00:01:05 | 2026-12-16 00:02:07 | success | 35 | 1\nrun_20261216_0000 | ingest_scans_maa | sa-ingest | 2026-12-16 00:01:20 | 2026-12-16 00:01:45 | success | 39 | 1\nrun_20261216_0000 | ingest_scans_hyd | sa-ingest | 2026-12-16 00:01:35 | 2026-12-16 00:02:38 | success | 41 | 1\nrun_20261216_0000 | ingest_rates | sa-partner | 2026-12-16 00:01:50 | 2026-12-16 00:02:34 | success | 15 | 1\nrun_20261216_0000 | ingest_customs | sa-partner | 2026-12-16 00:02:05 | 2026-12-16 00:03:10 | success | 12 | 1\nrun_20261216_0000 | stg_scans | sa-transform | 2026-12-16 00:05:20 | 2026-12-16 00:05:41 | success | 193 | 1\nrun_20261216_0000 | stg_shipments | sa-transform | 2026-12-16 00:05:46 | 2026-12-16 00:05:58 | success | 114 | 1\nrun_20261216_0000 | fct_shipment_events | sa-transform | 2026-12-16 00:06:03 | 2026-12-16 00:08:56 | success | 193 | 1\nrun_20261216_0000 | fct_revenue | sa-transform | 2026-12-16 00:09:01 | 2026-12-16 00:09:34 | success | 114 | 1\nrun_20261216_0000 | mart_hub_sla | sa-transform | 2026-12-16 00:09:39 | 2026-12-16 00:10:17 | success | 5 | 1\nrun_20261216_0000 | mart_revenue | sa-transform | 2026-12-16 00:10:22 | 2026-12-16 00:11:02 | success | 5 | 1\nrun_20261216_0000 | export_tracking_portal | sa-export | 2026-12-16 00:11:07 | 2026-12-16 00:11:47 | success | 5 | 1\nrun_20261216_0400 | ingest_shipments | sa-ingest | 2026-12-16 04:00:20 | 2026-12-16 04:01:08 | success | 69 | 1\nrun_20261216_0400 | ingest_scans_blr | sa-ingest | 2026-12-16 04:00:35 | 2026-12-16 04:01:41 | success | 23 | 1\nrun_20261216_0400 | ingest_scans_del | sa-ingest | 2026-12-16 04:00:50 | 2026-12-16 04:01:26 | success | 21 | 1\nrun_20261216_0400 | ingest_scans_bom | sa-ingest | 2026-12-16 04:01:05 | 2026-12-16 04:02:11 | success | 22 | 1\nrun_20261216_0400 | ingest_scans_maa | sa-ingest | 2026-12-16 04:01:20 | 2026-12-16 04:01:55 | success | 19 | 1\nrun_20261216_0400 | ingest_scans_hyd | sa-ingest | 2026-12-16 04:01:35 | 2026-12-16 04:02:14 | success | 22 | 1\nrun_20261216_0400 | ingest_rates | sa-partner | 2026-12-16 04:01:50 | 2026-12-16 04:02:28 | success | 15 | 1\nrun_20261216_0400 | ingest_customs | sa-partner | 2026-12-16 04:02:05 | 2026-12-16 04:02:50 | success | 12 | 1\nrun_20261216_0400 | stg_scans | sa-transform | 2026-12-16 04:05:20 | 2026-12-16 04:05:58 | success | 105 | 1\nrun_20261216_0400 | stg_shipments | sa-transform | 2026-12-16 04:06:03 | 2026-12-16 04:06:44 | success | 69 | 1\nrun_20261216_0400 | fct_shipment_events | sa-transform | 2026-12-16 04:06:49 | 2026-12-16 04:09:11 | success | 105 | 1\nrun_20261216_0400 | fct_revenue | sa-transform | 2026-12-16 04:09:16 | 2026-12-16 04:09:31 | success | 69 | 1\nrun_20261216_0400 | mart_hub_sla | sa-transform | 2026-12-16 04:09:36 | 2026-12-16 04:10:04 | success | 5 | 1\nrun_20261216_0400 | mart_revenue | sa-transform | 2026-12-16 04:10:09 | 2026-12-16 04:10:44 | success | 5 | 1\nrun_20261216_0400 | export_tracking_portal | sa-export | 2026-12-16 04:10:49 | 2026-12-16 04:11:29 | success | 5 | 1\nrun_20261216_0800 | ingest_shipments | sa-ingest | 2026-12-16 08:00:20 | 2026-12-16 08:01:08 | success | 114 | 1\nrun_20261216_0800 | ingest_scans_blr | sa-ingest | 2026-12-16 08:00:35 | 2026-12-16 08:01:16 | success | 34 | 1\nrun_20261216_0800 | ingest_scans_del | sa-ingest | 2026-12-16 08:00:50 | 2026-12-16 08:01:23 | success | 34 | 1\nrun_20261216_0800 | ingest_scans_bom | sa-ingest | 2026-12-16 08:01:05 | 2026-12-16 08:02:14 | success | 36 | 1\nrun_20261216_0800 | ingest_scans_maa | sa-ingest | 2026-12-16 08:01:20 | 2026-12-16 08:01:54 | success | 45 | 1\nrun_20261216_0800 | ingest_scans_hyd | sa-ingest | 2026-12-16 08:01:35 | 2026-12-16 08:02:41 | success | 44 | 1\nrun_20261216_0800 | ingest_rates | sa-partner | 2026-12-16 08:01:50 | 2026-12-16 08:02:53 | success | 15 | 1\nrun_20261216_0800 | ingest_customs | sa-partner | 2026-12-16 08:02:05 | 2026-12-16 08:02:32 | success | 12 | 1\nrun_20261216_0800 | stg_scans | sa-transform | 2026-12-16 08:05:20 | 2026-12-16 08:05:42 | success | 187 | 1\nrun_20261216_0800 | stg_shipments | sa-transform\n... cut, ask for a smaller part",
+      "sha256": "a4115719b7c0ea5c97ef893f97fb005ec4854d3368b49e84b82ba15d4f3de218"
+    },
+    {
+      "id": "E07",
+      "tool": "search",
+      "request": "pattern=mart_hub_sla, path=composer",
+      "text": "190 matches, showing the last 25\nlogs/composer.jsonl:2660: {\"timestamp\": \"2026-12-14T08:10:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261214_0800\"}, \"textPayload\": \"Finished, rows_written=5\"}\nlogs/composer.jsonl:2691: {\"timestamp\": \"2026-12-14T12:10:01Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261214_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:2692: {\"timestamp\": \"2026-12-14T12:10:33Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261214_1200\"}, \"textPayload\": \"Finished, rows_written=5\"}\nlogs/composer.jsonl:2723: {\"timestamp\": \"2026-12-14T16:09:47Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261214_1600\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:2724: {\"timestamp\": \"2026-12-14T16:10:29Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261214_1600\"}, \"textPayload\": \"Finished, rows_written=5\"}\nlogs/composer.jsonl:2755: {\"timestamp\": \"2026-12-14T20:10:33Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261214_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:2756: {\"timestamp\": \"2026-12-14T20:10:52Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261214_2000\"}, \"textPayload\": \"Finished, rows_written=5\"}\nlogs/composer.jsonl:2787: {\"timestamp\": \"2026-12-15T00:09:24Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261215_0000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:2788: {\"timestamp\": \"2026-12-15T00:09:46Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261215_0000\"}, \"textPayload\": \"Finished, rows_written=5\"}\nlogs/composer.jsonl:2819: {\"timestamp\": \"2026-12-15T04:09:38Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261215_0400\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:2820: {\"timestamp\": \"2026-12-15T04:10:02Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261215_0400\"}, \"textPayload\": \"Finished, rows_written=5\"}\nlogs/composer.jsonl:2851: {\"timestamp\": \"2026-12-15T08:10:32Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261215_0800\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:2852: {\"timestamp\": \"2026-12-15T08:11:15Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261215_0800\"}, \"textPayload\": \"Finished, rows_written=5\"}\nlogs/composer.jsonl:2883: {\"timestamp\": \"2026-12-15T12:10:17Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"mart_hub_sla\", \"run_id\": \"run_20261215_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:2884: {\"timestam\n... cut, ask for a smaller part",
+      "sha256": "91942f84cc4993a80f0ba2106abdd5c3da1271d3b614730dcbb17093282528eb"
+    },
+    {
+      "id": "E08",
+      "tool": "read_file",
+      "request": "path=repo/sql/mart_hub_sla.sql, start=1, end=120",
+      "text": "repo/sql/mart_hub_sla.sql (lines 1-6 of 6)\n1: -- feeds the hub operations dashboard\n2: SELECT e.run_id, e.hub, count(*) AS scan_events,\n3:        count(DISTINCT e.shipment_id) AS shipments_tracked\n4: FROM fct_shipment_events e\n5: WHERE e.run_id = '{{ run_id }}'\n6: GROUP BY e.run_id, e.hub",
+      "sha256": "1c48b8ee3601ecc9afdde159575b9e4795e1c8c244a7a7c4e0541b2cc697ad24"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, rows_written, started_at, ended_at, attempt FROM job_runs WHERE run_id IN ('run_20261216_0800','run_20261216_1200') AND task IN ('fct_shipment_events','mart_hub_sla','stg_scans') ORDER BY run_id, started_at",
+      "text": "run_id | task | state | rows_written | started_at | ended_at | attempt\nrun_20261216_0800 | stg_scans | success | 187 | 2026-12-16 08:05:20 | 2026-12-16 08:05:42 | 1\nrun_20261216_0800 | fct_shipment_events | failed | 0 | 2026-12-16 08:06:19 | 2026-12-16 08:07:49 | 1\nrun_20261216_0800 | mart_hub_sla | upstream_failed | 0 | 2026-12-16 08:10:10 | 2026-12-16 08:10:10 | 0\nrun_20261216_0800 | fct_shipment_events | failed | 0 | 2026-12-16 08:11:19 | 2026-12-16 08:12:49 | 2\nrun_20261216_0800 | fct_shipment_events | failed | 0 | 2026-12-16 08:16:19 | 2026-12-16 08:17:49 | 3\nrun_20261216_1200 | stg_scans | success | 194 | 2026-12-16 12:05:20 | 2026-12-16 12:05:54 | 1\nrun_20261216_1200 | fct_shipment_events | failed | 0 | 2026-12-16 12:06:30 | 2026-12-16 12:08:00 | 1\nrun_20261216_1200 | mart_hub_sla | upstream_failed | 0 | 2026-12-16 12:10:17 | 2026-12-16 12:10:17 | 0\nrun_20261216_1200 | fct_shipment_events | failed | 0 | 2026-12-16 12:11:30 | 2026-12-16 12:13:00 | 2\nrun_20261216_1200 | fct_shipment_events | failed | 0 | 2026-12-16 12:16:30 | 2026-12-16 12:18:00 | 3",
+      "sha256": "0e4c5d883c01e916cb85e4824b62fee083bce2cf01c4d5e871a8ca4268a88164"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS rows, COUNT(DISTINCT hub) AS hubs FROM fct_shipment_events WHERE run_id IN ('run_20261216_0400','run_20261216_0800','run_20261216_1200') GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | rows | hubs\nrun_20261216_0400 | 105 | 5",
+      "sha256": "4ff6f79f3229b2ec321add0b402f042835b8aad3063947ce663d09d0841daa51"
+    },
+    {
+      "id": "E11",
+      "tool": "search",
+      "request": "pattern=run_20261216_(0800|1200).*(mart_hub_sla|fct_shipment_events), path=composer",
+      "text": "(no match for run_20261216_(0800|1200).*(mart_hub_sla|fct_shipment_events))",
+      "sha256": "37e872cbd686235eaf03065465e2a6fa24b304aa3932b21bc0474b214c6f2c0a"
+    },
+    {
+      "id": "E12",
+      "tool": "search",
+      "request": "pattern=fct_shipment_events, path=composer",
+      "text": "200 matches, showing the last 25\nlogs/composer.jsonl:2816: {\"timestamp\": \"2026-12-15T04:08:55Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261215_0400\"}, \"textPayload\": \"Finished, rows_written=101\"}\nlogs/composer.jsonl:2847: {\"timestamp\": \"2026-12-15T08:06:51Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261215_0800\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:2848: {\"timestamp\": \"2026-12-15T08:09:45Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261215_0800\"}, \"textPayload\": \"Finished, rows_written=206\"}\nlogs/composer.jsonl:2879: {\"timestamp\": \"2026-12-15T12:06:34Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261215_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:2880: {\"timestamp\": \"2026-12-15T12:09:24Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261215_1200\"}, \"textPayload\": \"Finished, rows_written=203\"}\nlogs/composer.jsonl:2911: {\"timestamp\": \"2026-12-15T16:06:17Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261215_1600\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:2912: {\"timestamp\": \"2026-12-15T16:09:19Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261215_1600\"}, \"textPayload\": \"Finished, rows_written=207\"}\nlogs/composer.jsonl:2943: {\"timestamp\": \"2026-12-15T20:06:29Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261215_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:2944: {\"timestamp\": \"2026-12-15T20:09:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261215_2000\"}, \"textPayload\": \"Finished, rows_written=184\"}\nlogs/composer.jsonl:2975: {\"timestamp\": \"2026-12-16T00:06:03Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261216_0000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:2976: {\"timestamp\": \"2026-12-16T00:08:56Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261216_0000\"}, \"textPayload\": \"Finished, rows_written=193\"}\nlogs/composer.jsonl:3007: {\"timestamp\": \"2026-12-16T04:06:49Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261216_0400\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3008: {\"timestamp\": \"2026-12-16T04:09:11Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261216_0400\"}, \"textPayload\": \"Finished, rows_written=105\"}\nlogs/composer.jsonl:3041: {\"timestamp\": \"2026-12-16T08:06:19Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\"\n... cut, ask for a smaller part",
+      "sha256": "dbcf69a0442e38977bb8d9d3e24fd226425b133e7d8dbded24a9621bb1f9f821"
+    },
+    {
+      "id": "E13",
+      "tool": "read_file",
+      "request": "path=repo/sql/fct_shipment_events.sql, start=1, end=120",
+      "text": "repo/sql/fct_shipment_events.sql (lines 1-5 of 5)\n1: -- grain: one row per scan that belongs to a known shipment\n2: SELECT s.scan_id, s.shipment_id, s.hub, s.status, s.scanned_at, p.service, s.run_id\n3: FROM stg_scans s\n4: JOIN raw_shipments_index p ON s.shipment_id = p.shipment_id\n5: WHERE s.run_id = '{{ run_id }}'",
+      "sha256": "946f72828b67a9ce604223ce9a30b4f721916823c926cb4c15d2ecf8e64cf631"
+    },
+    {
+      "id": "E14",
+      "tool": "sql",
+      "request": "query=SELECT subject, ts, hash, author, files FROM git_commits ORDER BY ts DESC",
+      "text": "subject | ts | hash | author | files\ncomment only | 2026-12-16 06:55:00 | 0d0dbc1 | Rahul Menon | sql/fct_shipment_events.sql\ntune job limits | 2026-12-16 06:25:00 | 8f2cafd | Fatima Sheikh | config/jobs.yaml\nexport: send rows in batches | 2026-12-11 07:00:00 | f94deb6 | Rahul Menon | config/jobs.yaml\nreadme: add owner | 2026-12-07 10:00:00 | 0ede6e7 | Asha Pillai | README.md\ninitial platform import | 2026-11-10 12:00:00 | cee4cd2 | Asha Pillai | README.md, config/jobs.yaml, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, sql/raw_shipments_index.sql, sql/stg_scans.sql, sql/stg_shipments.sql",
+      "sha256": "9b636e8008bb898914112d3c55803c5f954dfc9c1f8a7d3fc5a4c17241edcaf7"
+    },
+    {
+      "id": "E15",
+      "tool": "git_show",
+      "request": "hash=0d0dbc1",
+      "text": "commit 0d0dbc1  2026-12-16 06:55:00  Rahul Menon\ncomment only\n\ndiff --git a/sql/fct_shipment_events.sql b/sql/fct_shipment_events.sql\nindex 9188c11..c232bd8 100644\n--- a/sql/fct_shipment_events.sql\n+++ b/sql/fct_shipment_events.sql\n@@ -1,4 +1,4 @@\n--- one row per scan that belongs to a known shipment\n+-- grain: one row per scan that belongs to a known shipment\n SELECT s.scan_id, s.shipment_id, s.hub, s.status, s.scanned_at, p.service, s.run_id\n FROM stg_scans s\n JOIN raw_shipments_index p ON s.shipment_id = p.shipment_id\n",
+      "sha256": "df485fa4f001eb8ad75af8a59c5c06a8ec690782d9f4c2d27772284be65e38ad"
+    },
+    {
+      "id": "E16",
+      "tool": "git_show",
+      "request": "hash=8f2cafd",
+      "text": "commit 8f2cafd  2026-12-16 06:25:00  Fatima Sheikh\ntune job limits\n\ndiff --git a/config/jobs.yaml b/config/jobs.yaml\nindex 38daf1a..78027a6 100644\n--- a/config/jobs.yaml\n+++ b/config/jobs.yaml\n@@ -21,7 +21,7 @@ ingest_customs:\n   timeout_seconds: 300\n fct_shipment_events:\n   service_account: sa-transform\n-  timeout_seconds: 900\n+  timeout_seconds: 90\n   worker: e2-standard-4\n fct_revenue:\n   service_account: sa-transform\n",
+      "sha256": "30b05613dea6f28eb71c4618eae298af00d756d3cfd3eedc3a705f4fa6d5bb9d"
+    },
+    {
+      "id": "E17",
+      "tool": "search",
+      "request": "pattern=run_20261216_0800.*(ERROR|rror|xception|fail), path=composer",
+      "text": "3 matches\nlogs/composer.jsonl:3042: {\"timestamp\": \"2026-12-16T08:07:49Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261216_0800\"}, \"textPayload\": \"Attempt 1 failed: Task exceeded its deadline and was terminated after 90s\"}\nlogs/composer.jsonl:3049: {\"timestamp\": \"2026-12-16T08:12:49Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261216_0800\"}, \"textPayload\": \"Attempt 2 failed: Task exceeded its deadline and was terminated after 90s\"}\nlogs/composer.jsonl:3051: {\"timestamp\": \"2026-12-16T08:17:49Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261216_0800\"}, \"textPayload\": \"Attempt 3 failed: Task exceeded its deadline and was terminated after 90s\"}",
+      "sha256": "c107ed916f41a7f245bb0997041344a83cfade343bdb181ea64c65e5d2d63e21"
+    },
+    {
+      "id": "E18",
+      "tool": "sql",
+      "request": "query=SELECT run_id, state, attempt, DATE_DIFF('second', started_at, ended_at) AS duration_s, rows_written FROM job_runs WHERE task = 'fct_shipment_events' AND run_id IN ('run_20261215_2000','run_20261216_0000','run_20261216_0400','run_20261216_0800','run_20261216_1200') ORDER BY run_id, started_at",
+      "text": "run_id | state | attempt | duration_s | rows_written\nrun_20261215_2000 | success | 1 | 159 | 184\nrun_20261216_0000 | success | 1 | 173 | 193\nrun_20261216_0400 | success | 1 | 142 | 105\nrun_20261216_0800 | failed | 1 | 90 | 0\nrun_20261216_0800 | failed | 2 | 90 | 0\nrun_20261216_0800 | failed | 3 | 90 | 0\nrun_20261216_1200 | failed | 1 | 90 | 0\nrun_20261216_1200 | failed | 2 | 90 | 0\nrun_20261216_1200 | failed | 3 | 90 | 0",
+      "sha256": "cfdd45fbf8cb7aff22f001c4f29fa48d5ad870e9dd8f697c013bf5df58fae997"
+    },
+    {
+      "id": "E19",
+      "tool": "prediction",
+      "request": "P01 for S1: Every fct_shipment_events attempt that started after the 06:25 config commit was terminated at 90 seconds and failed, while the successful 04:00 run took about 142 seconds, which is longer than 90.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task = 'fct_shipment_events' AND state = 'failed' AND started_at >= '2026-12-16 06:25:00' AND DATE_DIFF('second', started_at, ended_at) BETWEEN 85 AND 95\nexpected {'op': '>=', 'value': 6}",
+      "text": "actual value = 6 -> passed",
+      "sha256": "628707053825fcca8d4fb55ff3d97b9420e575552cb8060b68eba53eb5b3974a"
+    },
+    {
+      "id": "E20",
+      "tool": "prediction",
+      "request": "P02 for S1: Every fct_shipment_events run that succeeded before the 06:25 commit took longer than 90 seconds, so the 90s limit would have killed all of them.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task = 'fct_shipment_events' AND state = 'success' AND started_at < '2026-12-16 06:25:00' AND DATE_DIFF('second', started_at, ended_at) > 90\nexpected {'op': '>=', 'value': 10}",
+      "text": "actual value = 94 -> passed",
+      "sha256": "2a324086597193d4720a4b44273a86b2ad2aaa95b01a6ef3b75c54c267de1dd7"
+    },
+    {
+      "id": "E21",
+      "tool": "sql",
+      "request": "query=SELECT run_id, hub, scan_events, shipments_tracked FROM mart_hub_sla WHERE run_id IN ('run_20261216_0800','run_20261216_1200') ORDER BY run_id, hub",
+      "text": "(no rows)",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
+    },
+    {
+      "id": "E22",
+      "tool": "sql",
+      "request": "query=SELECT MIN(DATE_DIFF('second', started_at, ended_at)) AS min_s, MAX(DATE_DIFF('second', started_at, ended_at)) AS max_s FROM job_runs WHERE task = 'fct_shipment_events' AND state = 'success' AND started_at < '2026-12-16 06:25:00'",
+      "text": "min_s | max_s\n140 | 189",
+      "sha256": "83b815da431f0c3c61367060a11e33043610bedb0b6d83307bcc0c3713ee49c5"
+    },
+    {
+      "id": "E23",
+      "tool": "prediction",
+      "request": "P03 for S1: The fct_shipment_events runs that succeeded before the 06:25 commit had durations of at least 140 seconds, so the 90s limit is below their normal runtime.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task = 'fct_shipment_events' AND state = 'success' AND started_at < '2026-12-16 06:25:00' AND DATE_DIFF('second', started_at, ended_at) BETWEEN 140 AND 175\nexpected {'op': '>=', 'value': 1}",
+      "text": "actual value = 67 -> passed",
+      "sha256": "73c5a316db1e505dcf6747cddde40f48e4e962580bccca9a22346fd1be2c2878"
+    },
+    {
+      "id": "E24",
+      "tool": "sql",
+      "request": "query=SELECT run_id, state, attempt, DATE_DIFF('second', started_at, ended_at) AS duration_s, rows_written FROM job_runs WHERE task = 'fct_shipment_events' AND started_at >= '2026-12-16 12:00:00' ORDER BY started_at",
+      "text": "run_id | state | attempt | duration_s | rows_written\nrun_20261216_1200 | failed | 1 | 90 | 0\nrun_20261216_1200 | failed | 2 | 90 | 0\nrun_20261216_1200 | failed | 3 | 90 | 0",
+      "sha256": "5f332dff518858b1b85c52556daebd70dbc85960bb8a10867b75c3296f352420"
+    },
+    {
+      "id": "E25",
+      "tool": "prediction",
+      "request": "P04 for S1: Every fct_shipment_events attempt that started after the 06:25 commit failed, with none succeeding, so the count of successful attempts after 06:25 is zero.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task = 'fct_shipment_events' AND state = 'success' AND started_at >= '2026-12-16 06:25:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E26",
+      "tool": "sql",
+      "request": "query=SELECT run_id, state, attempt, DATE_DIFF('second', started_at, ended_at) AS duration_s, rows_written FROM job_runs WHERE task = 'fct_shipment_events' AND started_at >= '2026-12-16 12:30:00' ORDER BY started_at",
+      "text": "(no rows)",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-haiku-5-5",
+    "temperature": "default",
+    "seconds": 79.6,
+    "tool_calls": 27,
+    "calls": 15,
+    "input_tokens": 326759,
+    "output_tokens": 12572
+  }
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "inc-07",
+ "fault": "short_timeout",
+ "split": "dev",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "commit 8f2cafd 'tune job limits' changed config/jobs.yaml timeout_seconds for fct_shipment_events from 900 to 90, deployed at 06:27 UTC; normal runs take about 140-190s",
+ "summary": "Commit 8f2cafd ('tune job limits', 06:25 UTC on 2026-12-16) lowered the fct_shipment_events timeout from 900s to 90s, and it was deployed at 06:27. Since then, fct_shipment_events has been killed at the 90s deadline on every attempt, while it normally takes 140-190s, so mart_hub_sla was skipped for run_20261216_0800 and run_20261216_1200. The fix is for an engineer to restore the timeout (or verify the deployed value) and re-run fct_shipment_events and mart_hub_sla.",
+ "model": "claude-haiku-5-5",
+ "calls": 18,
+ "input_tokens": 466628,
+ "output_tokens": 20492,
+ "seconds": 123.0,
+ "tool_calls": 57,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

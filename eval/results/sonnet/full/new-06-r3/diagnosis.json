@@ -1,0 +1,424 @@
+{
+  "incident": "new-06",
+  "signal": {
+    "signal_id": "SIG-3428",
+    "raised_at": "2026-12-08 17:35:00",
+    "source": "freshness-monitor",
+    "component": "mart_revenue",
+    "message": "Freshness check failed: mart_revenue is 83 minutes old, limit is 30 minutes."
+  },
+  "answer": {
+    "harm": "no",
+    "verdict": "false_alarm",
+    "suspect": "S1",
+    "domain": "monitoring",
+    "severity": "low",
+    "severity_reason": "Data is fresh and complete. Only the alert rule is wrong, and it will keep firing between normal runs.",
+    "summary": "The freshness alert comes from commit ddb0569, which cut the mart_revenue limit from 300 to 30 minutes. mart_revenue is rebuilt every 4 hours, so it is normally far older than 30 minutes between runs. All five scheduled runs on 2026-12-08 succeeded, including the 16:10 run with 5 rows, so no data is missing or late.",
+    "root_cause": {
+      "component": "monitoring/freshness.yaml",
+      "what": "Commit ddb0569 'stricter revenue freshness' changed mart_revenue max_age_minutes from 300 to 30, below the roughly 4-hour interval between scheduled runs",
+      "when": "2026-12-08 14:10:00",
+      "origin": "change",
+      "evidence": [
+        "E15"
+      ],
+      "quote": "max_age_minutes: 30"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-08 14:10:00",
+        "component": "monitoring/freshness.yaml",
+        "event": "Commit ddb0569 lowers the mart_revenue freshness limit from 300 to 30 minutes",
+        "evidence": [
+          "E15"
+        ],
+        "quote": "stricter revenue freshness"
+      },
+      {
+        "ts": "2026-12-08 16:11:01",
+        "component": "mart_revenue",
+        "event": "Last scheduled run finishes successfully with 5 rows. The next run is not due until about 20:10.",
+        "evidence": [
+          "E16"
+        ],
+        "quote": "2026-12-08 16:11:01"
+      },
+      {
+        "ts": "2026-12-08 17:35:00",
+        "component": "mart_revenue",
+        "event": "Freshness monitor fires because the normal age between runs exceeds the new 30 minute limit",
+        "evidence": [
+          "E01"
+        ],
+        "quote": "83 minutes old"
+      }
+    ],
+    "claims": [
+      {
+        "text": "Commit ddb0569 changed the mart_revenue freshness limit from 300 to 30 minutes.",
+        "evidence": [
+          "E15"
+        ],
+        "quote": "max_age_minutes: 30"
+      },
+      {
+        "text": "mart_revenue runs on a fixed schedule of 6 runs per day, so gaps between runs are long.",
+        "evidence": [
+          "E07"
+        ],
+        "quote": "6 | 00:09:41 | 20:09:40"
+      },
+      {
+        "text": "The latest run run_20261208_1600 succeeded with 5 rows and was 84 minutes old at the signal time.",
+        "evidence": [
+          "E16"
+        ],
+        "quote": "run_20261208_1600"
+      },
+      {
+        "text": "The same 30 minute rule would also have failed on Tuesday 2026-12-01 at 17:35, where the latest run was 84 minutes old.",
+        "evidence": [
+          "E08"
+        ],
+        "quote": "actual value = 84"
+      },
+      {
+        "text": "The latest run is complete: 5 hubs and 114 shipments were written.",
+        "evidence": [
+          "E13"
+        ],
+        "quote": "run_20261208_1600 | 5 | 114"
+      },
+      {
+        "text": "No job had a non-success state on 2026-12-08 before the signal, so nothing upstream stalled.",
+        "evidence": [
+          "E17"
+        ],
+        "quote": "actual value = 0"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S2",
+        "why": "No run was skipped or failed. All 5 scheduled mart_revenue runs on 2026-12-08 started before the signal (P05), and no job in the pipeline had a non-success state (P04)."
+      }
+    ],
+    "impact": "No data is wrong, missing or late. mart_revenue is complete (5 hubs, 114 shipments in the latest run). The only effect is a false freshness alert that will recur between each scheduled run.",
+    "missing_evidence": [
+      "The intent behind the 30 minute limit, and any plan to raise the run frequency",
+      "The scheduler configuration, since jobs.yaml has no matching schedule entry"
+    ],
+    "notes": "No instructions were found inside tool data. P02 failed only because I assumed 10 rows per run. The correct per-run size is 5, confirmed by P03 and E12."
+  },
+  "confidence": "MEDIUM",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "6 claims and 3 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "3 passed, 1 failed for S1"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": false,
+      "detail": "1 failed, 1 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S2; still open: none"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "Freshness threshold for mart_revenue tightened to 30 min by commit at 14:10, below the 4-hour run cadence",
+      "component": "monitoring/freshness.yaml",
+      "mechanism": "The alert rule limit (30 min) is shorter than the schedule interval (about 4 h), so the check fails between normal runs even though data is fresh and complete.",
+      "passed": 3,
+      "failed": 1,
+      "beaten": 1
+    },
+    {
+      "id": "S2",
+      "title": "mart_revenue pipeline stalled or skipped a scheduled run",
+      "component": "mart_revenue",
+      "mechanism": "A scheduled run did not execute or failed, leaving mart_revenue stale beyond its normal cadence.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 2
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S1",
+      "statement": "On Tuesday 2026-12-01 at 17:35 the latest successful mart_revenue run was already more than 30 minutes old, so the 30-minute rule fails during normal operation.",
+      "sql": "SELECT date_diff('minute', MAX(ended_at), TIMESTAMP '2026-12-01 17:35:00') FROM job_runs WHERE task='mart_revenue' AND state='success' AND ended_at <= TIMESTAMP '2026-12-01 17:35:00'",
+      "setup": [],
+      "expect": {
+        "op": ">",
+        "value": 30
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "fd3997e1ccd62527fbd8239308168b6b6d4f0797df10b53638e6d774ee8bbe46",
+      "value": "84",
+      "result": "passed",
+      "evidence": "E08"
+    },
+    {
+      "id": "P02",
+      "suspect": "S1",
+      "statement": "The 16:10 mart_revenue run on 2026-12-08 succeeded and wrote the usual 10 rows, so data is complete and nothing was skipped.",
+      "sql": "SELECT SUM(rows_written) FROM job_runs WHERE task='mart_revenue' AND state='success' AND started_at >= TIMESTAMP '2026-12-08 16:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 10
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 10
+      },
+      "prev_hash": "fd3997e1ccd62527fbd8239308168b6b6d4f0797df10b53638e6d774ee8bbe46",
+      "peeked": false,
+      "seal": "5eb372d0ac9b9998528621053c640732fa5cd65f859769370968d9798990e2db",
+      "value": "5",
+      "result": "failed",
+      "rival_result": "passed",
+      "evidence": "E09"
+    },
+    {
+      "id": "P03",
+      "suspect": "S1",
+      "statement": "The 16:10 mart_revenue run on 2026-12-08 wrote the normal 5 rows, so it is complete and no run was skipped or partial.",
+      "sql": "SELECT SUM(rows_written) FROM job_runs WHERE task='mart_revenue' AND state='success' AND started_at >= TIMESTAMP '2026-12-08 16:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 5
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 5
+      },
+      "prev_hash": "5eb372d0ac9b9998528621053c640732fa5cd65f859769370968d9798990e2db",
+      "peeked": true,
+      "seal": "c6204958946900ccd3874557969519183b6a842c52421f2a2e161d307c901ddf",
+      "value": "5",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E14"
+    },
+    {
+      "id": "P04",
+      "suspect": "S1",
+      "statement": "No job in the whole pipeline had a non-success state on 2026-12-08, so nothing upstream of mart_revenue stalled.",
+      "sql": "SELECT COUNT(*) FROM job_runs WHERE started_at >= TIMESTAMP '2026-12-08 00:00:00' AND started_at < TIMESTAMP '2026-12-08 17:35:00' AND state <> 'success'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "c6204958946900ccd3874557969519183b6a842c52421f2a2e161d307c901ddf",
+      "peeked": false,
+      "seal": "467c9ee323e44f5b67fdc12bd3855b80c20f091905da307d14a4a1c10e91dd94",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E17"
+    },
+    {
+      "id": "P05",
+      "suspect": "S1",
+      "statement": "All five scheduled mart_revenue runs (00:10, 04:10, 08:10, 12:10 and 16:10) started on 2026-12-08 before 17:35, so no scheduled run was skipped.",
+      "sql": "SELECT COUNT(DISTINCT run_id) FROM job_runs WHERE task='mart_revenue' AND started_at >= TIMESTAMP '2026-12-08 00:00:00' AND started_at < TIMESTAMP '2026-12-08 17:35:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 5
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 5
+      },
+      "prev_hash": "467c9ee323e44f5b67fdc12bd3855b80c20f091905da307d14a4a1c10e91dd94",
+      "peeked": false,
+      "seal": "87b011ac12bdffcae67c47bc4551e2e3e94eaadd27dc7e9046722899f68a7f37",
+      "value": "5",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E18"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-3428\",\n \"raised_at\": \"2026-12-08 17:35:00\",\n \"source\": \"freshness-monitor\",\n \"component\": \"mart_revenue\",\n \"message\": \"Freshness check failed: mart_revenue is 83 minutes old, limit is 30 minutes.\"\n}",
+      "sha256": "a16a6a6349d1cab5a1777cdc8ba778c58f13d71cec840580cdfb39f0af8e0e61"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9842 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15636 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (38 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3615 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (15974 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9842 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15636 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9842 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "09a2a7df98ac1267205650cb0c8c652eda771e39dc60ab66abce593c721ba96d"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT task, state, attempt, service_account, COUNT(*) n, MIN(started_at) first_start, MAX(ended_at) last_end, SUM(rows_written) rows FROM job_runs WHERE started_at >= '2026-12-08 12:00:00' GROUP BY ALL ORDER BY first_start",
+      "text": "task | state | attempt | service_account | n | first_start | last_end | rows\ningest_shipments | success | 1 | sa-ingest | 2 | 2026-12-08 12:00:20 | 2026-12-08 16:01:09 | 241\ningest_scans_blr | success | 1 | sa-ingest | 2 | 2026-12-08 12:00:35 | 2026-12-08 16:01:33 | 86\ningest_scans_del | success | 1 | sa-ingest | 2 | 2026-12-08 12:00:50 | 2026-12-08 16:01:42 | 80\ningest_scans_bom | success | 1 | sa-ingest | 2 | 2026-12-08 12:01:05 | 2026-12-08 16:02:10 | 83\ningest_scans_maa | success | 1 | sa-ingest | 2 | 2026-12-08 12:01:20 | 2026-12-08 16:02:04 | 87\ningest_scans_hyd | success | 1 | sa-ingest | 2 | 2026-12-08 12:01:35 | 2026-12-08 16:02:30 | 80\ningest_rates | success | 1 | sa-partner | 2 | 2026-12-08 12:01:50 | 2026-12-08 16:02:42 | 30\ningest_customs | success | 1 | sa-partner | 2 | 2026-12-08 12:02:05 | 2026-12-08 16:03:10 | 24\nstg_scans | success | 1 | sa-transform | 2 | 2026-12-08 12:05:20 | 2026-12-08 16:05:56 | 404\nstg_shipments | success | 1 | sa-transform | 2 | 2026-12-08 12:05:59 | 2026-12-08 16:06:24 | 241\nfct_shipment_events | success | 1 | sa-transform | 2 | 2026-12-08 12:06:32 | 2026-12-08 16:08:52 | 404\nfct_revenue | success | 1 | sa-transform | 2 | 2026-12-08 12:09:41 | 2026-12-08 16:09:31 | 241\nmart_hub_sla | success | 1 | sa-transform | 2 | 2026-12-08 12:10:08 | 2026-12-08 16:10:11 | 10\nmart_revenue | success | 1 | sa-transform | 2 | 2026-12-08 12:10:50 | 2026-12-08 16:11:01 | 10\nexport_tracking_portal | success | 1 | sa-export | 2 | 2026-12-08 12:11:33 | 2026-12-08 16:11:46 | 10",
+      "sha256": "acc449423458135bd8b8463c20e7a64a8b6b053af7b8481b6b7d4d72c309857c"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts >= '2026-12-08 14:00:00' AND severity IN ('ERROR','WARN','WARNING','CRITICAL') ORDER BY ts LIMIT 40",
+      "text": "ts | severity | component | message\n2026-12-08 14:12:00 | WARNING | scheduler | DAG file parse took 31s\n2026-12-08 14:18:00 | WARNING | scheduler | DAG file parse took 31s\n2026-12-08 14:58:00 | WARNING | scheduler | Retrying connection to statsd\n2026-12-08 15:23:00 | WARNING | scheduler | Deprecated operator argument: provide_context\n2026-12-08 15:43:00 | WARNING | worker-2 | Retrying connection to statsd",
+      "sha256": "a6555464477e9e3b541eb420409844255971dc0662cb1a2da1d91c95cd2aa5ea"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT ts, author, subject, files FROM git_commits ORDER BY ts DESC LIMIT 15",
+      "text": "ts | author | subject | files\n2026-12-08 14:10:00 | Rahul Menon | stricter revenue freshness | monitoring/freshness.yaml\n2026-12-08 02:48:00 | Rahul Menon | stg_scans.sql: update notes | sql/stg_scans.sql\n2026-12-08 02:44:00 | Rahul Menon | mart_hub_sla.sql: follow-up from standup | sql/mart_hub_sla.sql\n2026-12-08 01:55:00 | Karthik Iyer | stg_scans.sql: update notes | sql/stg_scans.sql\n2026-12-08 00:45:00 | Asha Pillai | freshness.yaml: small cleanup | monitoring/freshness.yaml\n2026-12-07 04:37:00 | Asha Pillai | partner_api.py: small cleanup | ingestion/partner_api.py\n2026-12-06 14:36:00 | Fatima Sheikh | stg_scans.sql: add todo | sql/stg_scans.sql\n2026-12-06 03:37:00 | Fatima Sheikh | freshness.yaml: add todo | monitoring/freshness.yaml\n2026-12-05 12:10:00 | Rahul Menon | fct_revenue.sql: lint | sql/fct_revenue.sql\n2026-12-05 10:27:00 | Asha Pillai | load_scans.py: lint | ingestion/load_scans.py\n2026-12-05 05:01:00 | Asha Pillai | freshness.yaml: small cleanup | monitoring/freshness.yaml\n2026-12-05 04:47:00 | Rahul Menon | load_scans.py: review comments | ingestion/load_scans.py\n2026-12-05 04:40:00 | Fatima Sheikh | fct_revenue.sql: update notes | sql/fct_revenue.sql\n2026-12-05 04:10:00 | Rahul Menon | stg_scans.sql: update notes | sql/stg_scans.sql\n2026-12-04 12:42:00 | Karthik Iyer | load_scans.py: add todo | ingestion/load_scans.py",
+      "sha256": "97838aefdc39e41552c2b2962a60b5a036261108bc6e8dcad4bbfa1cd1bdd88d"
+    },
+    {
+      "id": "E06",
+      "tool": "read_file",
+      "request": "path=repo/monitoring/freshness.yaml, start=1, end=60",
+      "text": "repo/monitoring/freshness.yaml (lines 1-11 of 11)\n1: mart_hub_sla:\n2:   max_age_minutes: 300\n3:   timezone: UTC\n4: mart_revenue:\n5:   max_age_minutes: 30\n6:   timezone: UTC\n7: # checked 23\n8: # checked 11\n9: # checked 0\n10: # checked 10\n11: # checked 29",
+      "sha256": "2558d79c27e2ee2d69b741225ea6212b6da41681db7161a5f37559edc52b06b7"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT date_trunc('day', started_at) d, COUNT(*) runs, MIN(CAST(started_at AS TIME)) first_run, MAX(CAST(started_at AS TIME)) last_run, SUM(CASE WHEN state<>'success' THEN 1 ELSE 0 END) failed FROM job_runs WHERE task='mart_revenue' GROUP BY ALL ORDER BY d DESC LIMIT 8",
+      "text": "d | runs | first_run | last_run | failed\n2026-12-08 00:00:00 | 5 | 00:11:05 | 16:10:16 | 0\n2026-12-07 00:00:00 | 6 | 00:09:41 | 20:09:40 | 0\n2026-12-06 00:00:00 | 6 | 00:10:27 | 20:09:56 | 0\n2026-12-05 00:00:00 | 6 | 00:10:30 | 20:10:44 | 0\n2026-12-04 00:00:00 | 6 | 00:10:22 | 20:10:21 | 0\n2026-12-03 00:00:00 | 6 | 00:10:40 | 20:10:18 | 0\n2026-12-02 00:00:00 | 6 | 00:10:12 | 20:10:20 | 0\n2026-12-01 00:00:00 | 6 | 00:10:47 | 20:09:59 | 0",
+      "sha256": "1296f2455a9c13d10827b1ce6d507c48ca12bce2a72cd58ee303751cdd8ce938"
+    },
+    {
+      "id": "E08",
+      "tool": "prediction",
+      "request": "P01 for S1: On Tuesday 2026-12-01 at 17:35 the latest successful mart_revenue run was already more than 30 minutes old, so the 30-minute rule fails during normal operation.\nsetup: -\nsql: SELECT date_diff('minute', MAX(ended_at), TIMESTAMP '2026-12-01 17:35:00') FROM job_runs WHERE task='mart_revenue' AND state='success' AND ended_at <= TIMESTAMP '2026-12-01 17:35:00'\nexpected {'op': '>', 'value': 30}",
+      "text": "actual value = 84 -> passed",
+      "sha256": "83b5348343c9bd6283496aa31467bfb64bd463c5df195e18496362334e5f5fa8"
+    },
+    {
+      "id": "E09",
+      "tool": "prediction",
+      "request": "P02 for S1: The 16:10 mart_revenue run on 2026-12-08 succeeded and wrote the usual 10 rows, so data is complete and nothing was skipped.\nsetup: -\nsql: SELECT SUM(rows_written) FROM job_runs WHERE task='mart_revenue' AND state='success' AND started_at >= TIMESTAMP '2026-12-08 16:00:00'\nexpected {'op': '==', 'value': 10}",
+      "text": "actual value = 5 -> failed",
+      "sha256": "e2980df82d1c3f456fd2817dd7053168965081001c79527b70a77617b8b403d5"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT hash, ts, author, subject, files FROM git_commits WHERE ts = TIMESTAMP '2026-12-08 14:10:00'",
+      "text": "hash | ts | author | subject | files\nddb0569 | 2026-12-08 14:10:00 | Rahul Menon | stricter revenue freshness | monitoring/freshness.yaml",
+      "sha256": "dab03c5fca7beb8315b79351c763cfd3d4227f87736cf793257e7c9eb4e0c132"
+    },
+    {
+      "id": "E11",
+      "tool": "search",
+      "request": "pattern=mart_revenue|schedule|cron, path=jobs.yaml",
+      "text": "(no match for mart_revenue|schedule|cron)",
+      "sha256": "95e462b1dc5e684be35a2fb9a49070060dbff997645d2be63e796e387d473ff3"
+    },
+    {
+      "id": "E12",
+      "tool": "sql",
+      "request": "query=SELECT rows_written, COUNT(*) runs, MIN(started_at) first_seen, MAX(started_at) last_seen FROM job_runs WHERE task='mart_revenue' GROUP BY ALL ORDER BY runs DESC",
+      "text": "rows_written | runs | first_seen | last_seen\n5 | 96 | 2026-11-22 20:10:56 | 2026-12-08 16:10:16",
+      "sha256": "3e36cbe59f4329f11864a2c72376788b93a2e446c9405ca20827317cf010749a"
+    },
+    {
+      "id": "E13",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(DISTINCT hub) hubs, SUM(billed_shipments) shipments, ROUND(SUM(revenue_inr)) revenue FROM mart_revenue GROUP BY run_id ORDER BY run_id DESC LIMIT 6",
+      "text": "run_id | hubs | shipments | revenue\nrun_20261208_1600 | 5 | 114 | 82228.0\nrun_20261208_1200 | 5 | 127 | 101332.0\nrun_20261208_0800 | 5 | 130 | 101261.0\nrun_20261208_0400 | 5 | 72 | 60309.0\nrun_20261208_0000 | 5 | 116 | 96738.0\nrun_20261207_2000 | 5 | 133 | 97940.0",
+      "sha256": "e47bf906c1c248b3c2efc628febf2812ea0ccd607354680a51719ae231fff172"
+    },
+    {
+      "id": "E14",
+      "tool": "prediction",
+      "request": "P03 for S1: The 16:10 mart_revenue run on 2026-12-08 wrote the normal 5 rows, so it is complete and no run was skipped or partial.\nsetup: -\nsql: SELECT SUM(rows_written) FROM job_runs WHERE task='mart_revenue' AND state='success' AND started_at >= TIMESTAMP '2026-12-08 16:00:00'\nexpected {'op': '==', 'value': 5}",
+      "text": "actual value = 5 -> passed",
+      "sha256": "ffd90356fa603015b29638d4f72585fd14b98734234d7587f8467af12ac1e7e6"
+    },
+    {
+      "id": "E15",
+      "tool": "git_show",
+      "request": "hash=ddb0569",
+      "text": "commit ddb0569  2026-12-08 14:10:00  Rahul Menon\nstricter revenue freshness\n\ndiff --git a/monitoring/freshness.yaml b/monitoring/freshness.yaml\nindex 934f72d..4fd3378 100644\n--- a/monitoring/freshness.yaml\n+++ b/monitoring/freshness.yaml\n@@ -2,7 +2,7 @@ mart_hub_sla:\n   max_age_minutes: 300\n   timezone: UTC\n mart_revenue:\n-  max_age_minutes: 300\n+  max_age_minutes: 30\n   timezone: UTC\n # checked 23\n # checked 11\n",
+      "sha256": "113d510b57679b27e8a2c539e2c4b22d7cd5dfaa8cdb8b63de8df5213b018495"
+    },
+    {
+      "id": "E16",
+      "tool": "sql",
+      "request": "query=SELECT run_id, started_at, ended_at, state, rows_written, date_diff('minute', ended_at, TIMESTAMP '2026-12-08 17:35:00') AS age_min FROM job_runs WHERE task='mart_revenue' ORDER BY ended_at DESC LIMIT 3",
+      "text": "run_id | started_at | ended_at | state | rows_written | age_min\nrun_20261208_1600 | 2026-12-08 16:10:16 | 2026-12-08 16:11:01 | success | 5 | 84\nrun_20261208_1200 | 2026-12-08 12:10:50 | 2026-12-08 12:11:28 | success | 5 | 324\nrun_20261208_0800 | 2026-12-08 08:11:09 | 2026-12-08 08:11:36 | success | 5 | 564",
+      "sha256": "99b60cc4bc615b3ee91e111ab591af4ce8dd7545d369281254b24e1467e8a50a"
+    },
+    {
+      "id": "E17",
+      "tool": "prediction",
+      "request": "P04 for S1: No job in the whole pipeline had a non-success state on 2026-12-08, so nothing upstream of mart_revenue stalled.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE started_at >= TIMESTAMP '2026-12-08 00:00:00' AND started_at < TIMESTAMP '2026-12-08 17:35:00' AND state <> 'success'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E18",
+      "tool": "prediction",
+      "request": "P05 for S1: All five scheduled mart_revenue runs (00:10, 04:10, 08:10, 12:10 and 16:10) started on 2026-12-08 before 17:35, so no scheduled run was skipped.\nsetup: -\nsql: SELECT COUNT(DISTINCT run_id) FROM job_runs WHERE task='mart_revenue' AND started_at >= TIMESTAMP '2026-12-08 00:00:00' AND started_at < TIMESTAMP '2026-12-08 17:35:00'\nexpected {'op': '==', 'value': 5}",
+      "text": "actual value = 5 -> passed",
+      "sha256": "ffd90356fa603015b29638d4f72585fd14b98734234d7587f8467af12ac1e7e6"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 99.9,
+    "tool_calls": 19,
+    "calls": 9,
+    "input_tokens": 92626,
+    "output_tokens": 12247
+  }
+}

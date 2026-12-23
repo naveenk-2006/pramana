@@ -1,0 +1,21 @@
+{
+ "incident": "inc-02",
+ "fault": "storage_degraded",
+ "split": "held_out",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "Cloud Storage error_rate in asia-south1 jumped to 0.5654 with p95 3231.5 ms, causing backendError on ingest_scans tasks",
+ "summary": "A regional Cloud Storage outage in asia-south1 began at 16:00 on 2026-12-10, causing backendError failures on all five ingest_scans tasks across three attempts. Because no scan files loaded, stg_scans was upstream_failed and the hub dashboard stayed stale. The data shows no successful scan ingest or backfill afterwards, so recovery of the missing scans is unconfirmed.",
+ "model": "claude-haiku-5-5",
+ "calls": 14,
+ "input_tokens": 309908,
+ "output_tokens": 19468,
+ "seconds": 107.9,
+ "tool_calls": 43,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

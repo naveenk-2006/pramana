@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-7538",
+  "raised_at": "2026-12-09 20:48:00",
+  "source": "data-monitor",
+  "component": "fct_shipment_events",
+  "message": "Some scans in fct_shipment_events have a scanned_at later than the run that loaded them."
+}

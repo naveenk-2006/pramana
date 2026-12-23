@@ -1,0 +1,16 @@
+[
+ {
+  "event_time": "2026-12-02 12:00:00",
+  "principal": "fatima@parcel.example",
+  "method": "storage.buckets.update",
+  "resource": "parcel-archive",
+  "detail": "{\"lifecycle_days\": 90}"
+ },
+ {
+  "event_time": "2026-12-08 11:05:00",
+  "principal": "netops@parcel.example",
+  "method": "compute.firewalls.patch",
+  "resource": "allow-office-vpn",
+  "detail": "{\"before\": {\"ports\": [\"443\"]}, \"after\": {\"ports\": [\"443\", \"8443\"]}}"
+ }
+]

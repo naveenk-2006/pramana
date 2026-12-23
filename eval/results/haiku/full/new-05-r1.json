@@ -1,0 +1,21 @@
+{
+ "incident": "new-05",
+ "fault": "having_filter",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 0bbe51c by Fatima Sheikh added HAVING count(*) >= 40 to sql/mart_hub_sla.sql, so any hub with fewer than 40 scan events in a run is dropped from the mart.",
+ "summary": "Since commit 0bbe51c added HAVING count(*) >= 40 to mart_hub_sla, each run removes hubs with fewer than 40 scan events. Six consecutive runs since 2026-12-14 16:09 show only 0 to 4 of 5 hubs, while the upstream scans still hold all 5 hubs and every job reports success.",
+ "model": "claude-haiku-5-5",
+ "calls": 6,
+ "input_tokens": 72875,
+ "output_tokens": 15853,
+ "seconds": 79.6,
+ "tool_calls": 19,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

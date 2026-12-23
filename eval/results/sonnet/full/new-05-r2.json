@@ -1,0 +1,21 @@
+{
+ "incident": "new-05",
+ "fault": "having_filter",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 0bbe51c 'mart_hub_sla: hide tiny groups' added HAVING count(*) >= 40 to sql/mart_hub_sla.sql, dropping every hub with fewer than 40 scan events per run",
+ "summary": "Commit 0bbe51c (2026-12-14 15:23) added HAVING count(*) >= 40 to mart_hub_sla.sql. Any hub with fewer than 40 scan events in a run is now dropped from the dashboard mart, even though fct_shipment_events still holds its rows. No task fails, which matches the support report. The filter is a 'hide tiny groups' change, but the threshold is too high for normal per-hub volume.",
+ "model": "claude-sonnet-5-5",
+ "calls": 7,
+ "input_tokens": 78697,
+ "output_tokens": 9903,
+ "seconds": 77.8,
+ "tool_calls": 12,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "new-03",
+ "fault": "quiet_sunday_busy",
+ "split": "set_b",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "No fault found. The alert compares against the previous day (Saturday, 135) rather than the same weekday, so normal Sunday volume (38) looks like a drop.",
+ "summary": "The alert compares Sunday's 20:00 run (38 billed shipments) with the same slot on Saturday (135). Sundays are always much lower than other days, at 40, 43 and 38 for the last three Sundays. The run reconciles end to end and all jobs succeeded, so this is normal weekly seasonality and not an incident.",
+ "model": "claude-sonnet-5-5",
+ "calls": 3,
+ "input_tokens": 18431,
+ "output_tokens": 4063,
+ "seconds": 34.5,
+ "tool_calls": 8,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

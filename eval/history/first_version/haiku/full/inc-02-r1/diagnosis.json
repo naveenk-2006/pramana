@@ -1,0 +1,694 @@
+{
+  "incident": "inc-02",
+  "signal": {
+    "signal_id": "SIG-4247",
+    "raised_at": "2026-12-10 16:48:00",
+    "source": "composer",
+    "component": "stg_scans",
+    "message": "stg_scans was skipped in run_20261210_1600, hub dashboard is stale."
+  },
+  "answer": {
+    "verdict": "incident",
+    "suspect": "S1",
+    "domain": "cloud service",
+    "severity": "high",
+    "severity_reason": "All five hub scan feeds failed in run_20261210_1600, so stg_scans, fct_shipment_events and mart_hub_sla were skipped and the hub dashboard is stale. Earlier data is intact, and the outage's end time is unknown.",
+    "summary": "The 2026-12-10 16:00 run failed to load all five hub scan feeds because Cloud Storage in asia-south1 returned 503 backendError on every attempt. That caused stg_scans, fct_shipment_events and mart_hub_sla to skip, leaving the hub dashboard stale. The 15:05 commit fd0cab8 only changed a docstring and does not explain the failures.",
+    "root_cause": {
+      "component": "cloud-storage",
+      "what": "Cloud Storage asia-south1 backendError 503 on reads from gs://parcel-landing for the five ingest_scans_* tasks",
+      "when": "2026-12-10 16:01:30",
+      "origin": "cloud_service",
+      "evidence": [
+        "E04",
+        "E29"
+      ],
+      "quote": "503 Service Unavailable: storage.googleapis.com asia-south1 backendError"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-10 16:01:30",
+        "component": "cloud-storage",
+        "event": "Cloud Storage asia-south1 returns 503 backendError to ingest_scans_bom, the first failed attempt",
+        "evidence": [
+          "E04"
+        ],
+        "quote": "503 Service Unavailable: storage.googleapis.com asia-south1 backendError"
+      },
+      {
+        "ts": "2026-12-10 16:11:35",
+        "component": "ingest_scans_hyd",
+        "event": "After three attempts, ingest_scans_hyd is marked failed with 0 rows written",
+        "evidence": [
+          "E03"
+        ],
+        "quote": "ingest_scans_hyd | sa-ingest | 2026-12-10 16:11:35 | 2026-12-10 16:12:01 | failed | 0 | 3"
+      },
+      {
+        "ts": "2026-12-10 16:05:20",
+        "component": "stg_scans",
+        "event": "stg_scans is skipped because its upstream did not succeed",
+        "evidence": [
+          "E04"
+        ],
+        "quote": "Skipped: upstream task did not succeed"
+      },
+      {
+        "ts": "2026-12-10 16:06:33",
+        "component": "mart_hub_sla",
+        "event": "mart_hub_sla is skipped because its upstream did not succeed, leaving the hub dashboard stale",
+        "evidence": [
+          "E04"
+        ],
+        "quote": "Skipped: upstream task did not succeed"
+      }
+    ],
+    "claims": [
+      {
+        "text": "Cloud Storage in asia-south1 had an error rate of 0.5654 at 16:00 while the other asia-south1 services stayed at or below 0.0036.",
+        "evidence": [
+          "E29"
+        ],
+        "quote": "cloud-storage | asia-south1 | 0.5654"
+      },
+      {
+        "text": "All five ingest_scans_* tasks failed with 0 rows written in run_20261210_1600, and the three non-scans ingests succeeded.",
+        "evidence": [
+          "E15",
+          "E31"
+        ],
+        "quote": "run_20261210_1600 | ingest_scans_blr | failed | 1 | 2026-12-10 16:00:35 | 0"
+      },
+      {
+        "text": "No 503 errors appear in the logs before 16:00 on 2026-12-10, and none appear in any component other than the scans ingests.",
+        "evidence": [
+          "E30",
+          "E31"
+        ],
+        "quote": "n503_before"
+      },
+      {
+        "text": "The 15:05 commit fd0cab8 changed only a docstring in load_scans.py, so it does not explain the failures.",
+        "evidence": [
+          "E10",
+          "E11"
+        ],
+        "quote": "fix docstring in load_scans"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S2",
+        "why": "S2 (code fault from fd0cab8) predicted failures that storage health would not explain. P02, P03 and P04 failed against it, and every scans failure carried the storage 503 text."
+      }
+    ],
+    "impact": "The 16:00 run wrote 0 rows to raw_scans for all five feeds (the 12:00 run wrote 199 rows), so stg_scans has no run_20261210_1600 rows, and fct_shipment_events and mart_hub_sla were skipped.",
+    "missing_evidence": [
+      "Cloud Storage status or incident record for asia-south1 on 2026-12-10",
+      "service_metrics rows for cloud-storage after 16:00 to show when the outage ended (the series stops at 16:00)",
+      "A rerun of run_20261210_1600 or a later scans run showing whether the feeds recovered",
+      "lineage entries linking cloud-storage to ingest_scans_* (lineage returned none)"
+    ],
+    "notes": "The dependency path cloud-storage -> ingest_scans_* rests on load_scans.py reading gs://parcel-landing (E11, E39), not on lineage. P01 failed because service_metrics has no cloud-storage rows after 16:00. The outage duration is unknown."
+  },
+  "confidence": "LOW",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "4 claims and 4 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "7 passed, 1 failed for S1"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": false,
+      "detail": "1 failed, 0 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S2; still open: S0"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: cloud_service"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": false,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": false,
+      "detail": "gaps: cloud-storage -> ingest_scans_hyd"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "Cloud Storage regional outage in asia-south1",
+      "component": "cloud-storage",
+      "mechanism": "storage.googleapis.com returns 503 backendError in asia-south1, so every load_scans read from gs://parcel-landing fails after retries and ingest_scans_* writes 0 rows, which leaves stg_scans upstream_failed and skipped.",
+      "passed": 7,
+      "failed": 1,
+      "beaten": 0
+    },
+    {
+      "id": "S2",
+      "title": "Code fault introduced by commit fd0cab8 in load_scans",
+      "component": "load_scans",
+      "mechanism": "The 15:05 deploy of fd0cab8 changed load_scans.py and broke how it reads gs://parcel-landing, so the scans ingests fail on every attempt regardless of storage health.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 7
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S1",
+      "statement": "Cloud Storage in asia-south1 stayed degraded after 16:15, so the maximum error_rate in that later window is above 0.1.",
+      "sql": "SELECT MAX(error_rate) FROM service_metrics WHERE service = 'cloud-storage' AND region = 'asia-south1' AND ts BETWEEN '2026-12-10 16:15:00' AND '2026-12-10 17:00:00'",
+      "setup": [],
+      "expect": {
+        "op": ">",
+        "value": 0.1
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<=",
+        "value": 0.01
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "ea1614f0662c0f1d07579a59a329ac021597fdbd6de77ae0ae8f6d8e05d2418b",
+      "value": "None",
+      "result": "failed",
+      "rival_result": "tie",
+      "evidence": "E17"
+    },
+    {
+      "id": "P02",
+      "suspect": "S1",
+      "statement": "Only the five ingest_scans_* tasks in run_20261210_1600 failed with a storage 503, and every other task in that run that reads from an external service succeeded, so the failure is scoped to the cloud-storage path.",
+      "sql": "SELECT COUNT(*) FROM job_runs WHERE run_id = 'run_20261210_1600' AND state = 'success' AND task NOT LIKE 'ingest_scans_%' AND task IN ('ingest_rates','ingest_customs','ingest_shipments')",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 3
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "==",
+        "value": 0
+      },
+      "prev_hash": "ea1614f0662c0f1d07579a59a329ac021597fdbd6de77ae0ae8f6d8e05d2418b",
+      "peeked": false,
+      "seal": "5e25a78369cd4b62408987ce5b11aa39e00edfded6fb97e3d5fcc42c59f31301",
+      "value": "3",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E28"
+    },
+    {
+      "id": "P03",
+      "suspect": "S1",
+      "statement": "No 503 backendError lines exist in logs for any component other than the five ingest_scans_* tasks, so the storage 503 is confined to the scans reads.",
+      "sql": "SELECT COUNT(*) FROM logs WHERE message LIKE '%503%' AND component NOT LIKE 'ingest_scans_%'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "5e25a78369cd4b62408987ce5b11aa39e00edfded6fb97e3d5fcc42c59f31301",
+      "peeked": false,
+      "seal": "ce4d6b735c10ddcdef2a854653d77ca4e28fbdcfbfb1bfc3627a427f2aa2b681",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E31"
+    },
+    {
+      "id": "P04",
+      "suspect": "S1",
+      "statement": "The 16:00 run wrote zero rows to raw_scans, so no run_20261210_1600 rows exist in stg_scans.",
+      "sql": "SELECT COUNT(*) FROM stg_scans WHERE run_id = 'run_20261210_1600'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "ce4d6b735c10ddcdef2a854653d77ca4e28fbdcfbfb1bfc3627a427f2aa2b681",
+      "peeked": false,
+      "seal": "730bd2fce6912bf53cedae14b3725ea95fdc7768c2a67794789d9069ce4eb885",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E34"
+    },
+    {
+      "id": "P05",
+      "suspect": "S1",
+      "statement": "Every ingest_scans_* task in run_20261210_1600 logged its first 503 within 60 seconds after its own start, so the failure is tied to the storage read at task start rather than to a later step.",
+      "sql": "SELECT COUNT(*) FROM logs l JOIN job_runs j ON l.component = j.task AND j.run_id = 'run_20261210_1600' WHERE l.message LIKE '%Attempt 1 failed: 503%' AND l.ts BETWEEN j.started_at AND j.started_at + INTERVAL 60 SECOND",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 5
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 5
+      },
+      "prev_hash": "730bd2fce6912bf53cedae14b3725ea95fdc7768c2a67794789d9069ce4eb885",
+      "peeked": false,
+      "seal": "7c90b66530b07b495a58dec6500b74995df32815f945fdee8557c895ab4b0ead",
+      "value": "5",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E37"
+    },
+    {
+      "id": "P06",
+      "suspect": "S1",
+      "statement": "Only ingest_scans_* tasks wrote to raw_scans in run_20261210_1600, and the one other ingest that reads from a storage path, ingest_shipments, wrote its rows through shipments-db rather than gs://parcel-landing, so its success is consistent with a storage-only fault.",
+      "sql": "SELECT COUNT(*) FROM job_runs WHERE run_id = 'run_20261210_1600' AND task = 'ingest_shipments' AND state = 'success' AND rows_written > 0",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 1
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "==",
+        "value": 0
+      },
+      "prev_hash": "7c90b66530b07b495a58dec6500b74995df32815f945fdee8557c895ab4b0ead",
+      "peeked": false,
+      "seal": "d0803239dc102d5c956df678e729b4043cbe990d3d441a9ea71cf7ccc32f4c23",
+      "value": "1",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E38"
+    },
+    {
+      "id": "P07",
+      "suspect": "S1",
+      "statement": "Every ingest_scans_* task in run_20261210_1600 failed on all three attempts with the same 503 backendError text, so no scans task got a non-503 error message.",
+      "sql": "SELECT COUNT(*) FROM logs WHERE component LIKE 'ingest_scans_%' AND ts BETWEEN '2026-12-10 16:00:00' AND '2026-12-10 16:15:00' AND severity = 'ERROR' AND message NOT LIKE '%503 Service Unavailable: storage.googleapis.com asia-south1 backendError%'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "d0803239dc102d5c956df678e729b4043cbe990d3d441a9ea71cf7ccc32f4c23",
+      "peeked": false,
+      "seal": "fcc7da0a3f1b0b1423e22100a5dccbd1bc653759519053374a50d74e2992a88e",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E41"
+    },
+    {
+      "id": "P08",
+      "suspect": "S1",
+      "statement": "The 16:00 run's raw_scans rows for all five feeds are zero, but the 12:00 run had nonzero rows for every feed, so the outage removed data that the earlier healthy run had.",
+      "sql": "SELECT COUNT(DISTINCT task) FROM job_runs WHERE run_id = 'run_20261210_1200' AND task LIKE 'ingest_scans_%' AND state = 'success' AND rows_written > 0",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 5
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 5
+      },
+      "prev_hash": "fcc7da0a3f1b0b1423e22100a5dccbd1bc653759519053374a50d74e2992a88e",
+      "peeked": false,
+      "seal": "ab49b913624d2f8e5839bad4d78d92be39c839910bf90bcaf123f79b8787755f",
+      "value": "5",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E43"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-4247\",\n \"raised_at\": \"2026-12-10 16:48:00\",\n \"source\": \"composer\",\n \"component\": \"stg_scans\",\n \"message\": \"stg_scans was skipped in run_20261210_1600, hub dashboard is stale.\"\n}",
+      "sha256": "8db1ab7cf30149e66065534e586ff58ccd85d9f5c55cbf8c230e1c0c04257346"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9944 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15755 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (4 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1450 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3096 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (475 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16091 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9944 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15755 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9944 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "75a6fe1673b81297bacdeda10bd438f12db807fce3092cdd4061014d80e675dc"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, service_account, started_at, ended_at, state, rows_written, attempt FROM job_runs WHERE run_id LIKE 'run_20261210%' OR (task LIKE '%scan%') ORDER BY started_at DESC LIMIT 40",
+      "text": "run_id | task | service_account | started_at | ended_at | state | rows_written | attempt\nrun_20261210_1600 | ingest_scans_hyd | sa-ingest | 2026-12-10 16:11:35 | 2026-12-10 16:12:01 | failed | 0 | 3\nrun_20261210_1600 | ingest_scans_maa | sa-ingest | 2026-12-10 16:11:20 | 2026-12-10 16:11:56 | failed | 0 | 3\nrun_20261210_1600 | ingest_scans_bom | sa-ingest | 2026-12-10 16:11:05 | 2026-12-10 16:11:30 | failed | 0 | 3\nrun_20261210_1600 | ingest_scans_del | sa-ingest | 2026-12-10 16:10:50 | 2026-12-10 16:11:43 | failed | 0 | 3\nrun_20261210_1600 | ingest_scans_blr | sa-ingest | 2026-12-10 16:10:35 | 2026-12-10 16:11:31 | failed | 0 | 3\nrun_20261210_1600 | export_tracking_portal | sa-export | 2026-12-10 16:07:22 | 2026-12-10 16:07:22 | upstream_failed | 0 | 0\nrun_20261210_1600 | ingest_scans_hyd | sa-ingest | 2026-12-10 16:06:35 | 2026-12-10 16:07:01 | failed | 0 | 2\nrun_20261210_1600 | mart_revenue | sa-transform | 2026-12-10 16:06:33 | 2026-12-10 16:07:17 | success | 5 | 1\nrun_20261210_1600 | mart_hub_sla | sa-transform | 2026-12-10 16:06:33 | 2026-12-10 16:06:33 | upstream_failed | 0 | 0\nrun_20261210_1600 | ingest_scans_maa | sa-ingest | 2026-12-10 16:06:20 | 2026-12-10 16:06:56 | failed | 0 | 2\nrun_20261210_1600 | ingest_scans_bom | sa-ingest | 2026-12-10 16:06:05 | 2026-12-10 16:06:30 | failed | 0 | 2\nrun_20261210_1600 | ingest_scans_del | sa-ingest | 2026-12-10 16:05:50 | 2026-12-10 16:06:43 | failed | 0 | 2\nrun_20261210_1600 | fct_revenue | sa-transform | 2026-12-10 16:05:47 | 2026-12-10 16:06:28 | success | 135 | 1\nrun_20261210_1600 | fct_shipment_events | sa-transform | 2026-12-10 16:05:47 | 2026-12-10 16:05:47 | upstream_failed | 0 | 0\nrun_20261210_1600 | ingest_scans_blr | sa-ingest | 2026-12-10 16:05:35 | 2026-12-10 16:06:31 | failed | 0 | 2\nrun_20261210_1600 | stg_shipments | sa-transform | 2026-12-10 16:05:20 | 2026-12-10 16:05:42 | success | 135 | 1\nrun_20261210_1600 | stg_scans | sa-transform | 2026-12-10 16:05:20 | 2026-12-10 16:05:20 | upstream_failed | 0 | 0\nrun_20261210_1600 | ingest_customs | sa-partner | 2026-12-10 16:02:05 | 2026-12-10 16:02:46 | success | 12 | 1\nrun_20261210_1600 | ingest_rates | sa-partner | 2026-12-10 16:01:50 | 2026-12-10 16:02:44 | success | 15 | 1\nrun_20261210_1600 | ingest_scans_hyd | sa-ingest | 2026-12-10 16:01:35 | 2026-12-10 16:02:01 | failed | 0 | 1\nrun_20261210_1600 | ingest_scans_maa | sa-ingest | 2026-12-10 16:01:20 | 2026-12-10 16:01:56 | failed | 0 | 1\nrun_20261210_1600 | ingest_scans_bom | sa-ingest | 2026-12-10 16:01:05 | 2026-12-10 16:01:30 | failed | 0 | 1\nrun_20261210_1600 | ingest_scans_del | sa-ingest | 2026-12-10 16:00:50 | 2026-12-10 16:01:43 | failed | 0 | 1\nrun_20261210_1600 | ingest_scans_blr | sa-ingest | 2026-12-10 16:00:35 | 2026-12-10 16:01:31 | failed | 0 | 1\nrun_20261210_1600 | ingest_shipments | sa-ingest | 2026-12-10 16:00:20 | 2026-12-10 16:00:57 | success | 135 | 1\nrun_20261210_1200 | export_tracking_portal | sa-export | 2026-12-10 12:11:40 | 2026-12-10 12:12:20 | success | 5 | 1\nrun_20261210_1200 | mart_revenue | sa-transform | 2026-12-10 12:10:59 | 2026-12-10 12:11:35 | success | 5 | 1\nrun_20261210_1200 | mart_hub_sla | sa-transform | 2026-12-10 12:10:37 | 2026-12-10 12:10:54 | success | 5 | 1\nrun_20261210_1200 | fct_revenue | sa-transform | 2026-12-10 12:09:47 | 2026-12-10 12:10:32 | success | 111 | 1\nrun_20261210_1200 | fct_shipment_events | sa-transform | 2026-12-10 12:06:56 | 2026-12-10 12:09:42 | success | 194 | 1\nrun_20261210_1200 | stg_shipments | sa-transform | 2026-12-10 12:06:09 | 2026-12-10 12:06:51 | success | 111 | 1\nrun_20261210_1200 | stg_scans | sa-transform | 2026-12-10 12:05:20 | 2026-12-10 12:06:04 | success | 194 | 1\nrun_20261210_1200 | ingest_customs | sa-partner | 2026-12-10 12:02:05 | 2026-12-10 12:03:08 | success | 12 | 1\nrun_20261210_1200 | ingest_rates | sa-partner | 2026-12-10 12:01:50 | 2026-12-10 12:02:27 | success | 15 | 1\nrun_20261210_1200 | ingest_scans_hyd | sa-ingest | 2026-12-10 12:01:35 | 2026-12-10 12:02:44 | success | 45 | 1\nrun_20261210_1200 | ingest_scans_maa | sa-ingest | 2026-12-10 12:01:20 | 2026-12-10 12:02:20 | success | 38 | 1\nrun_20261210_1200 | ingest_scans_bom | sa-ingest | 2026-12-10 12:01:05 | 2026-12-10 12:02:11 | success | 42 | 1\nrun_20261210_1200 | ingest_scans_del | sa-ingest | 2026-12-10 12:00:50 | 2026-12-10 12:01:44 | success | 38 | 1\nrun_20261210_1200 | ingest_scans_blr | sa-ingest | 2026-12-10 12:00:35 | 2026-12-10 12:01:25 | success | 36 | 1\nrun_20261210_1200 | ingest_shipments | sa-\n... cut, ask for a smaller part",
+      "sha256": "997d8dec2bf357be77296c75c5680ec5149a780063d1b7c7aef71c6de22380bd"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts BETWEEN '2026-12-10 15:00:00' AND '2026-12-10 17:00:00' ORDER BY ts LIMIT 80",
+      "text": "ts | severity | component | message\n2026-12-10 15:07:00 | INFO | cloud-build | Deployed parcel-platform: fix docstring in load_scans\n2026-12-10 16:00:20 | INFO | ingest_shipments | Starting attempt 1 of 3\n2026-12-10 16:00:35 | INFO | ingest_scans_blr | Starting attempt 1 of 3\n2026-12-10 16:00:50 | INFO | ingest_scans_del | Starting attempt 1 of 3\n2026-12-10 16:00:57 | INFO | ingest_shipments | Finished, rows_written=135\n2026-12-10 16:01:05 | INFO | ingest_scans_bom | Starting attempt 1 of 3\n2026-12-10 16:01:20 | INFO | ingest_scans_maa | Starting attempt 1 of 3\n2026-12-10 16:01:30 | ERROR | ingest_scans_bom | Attempt 1 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:01:31 | ERROR | ingest_scans_blr | Attempt 1 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3\n2026-12-10 16:01:43 | ERROR | ingest_scans_del | Attempt 1 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-10 16:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-10 16:01:56 | ERROR | ingest_scans_maa | Attempt 1 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:02:01 | ERROR | ingest_scans_hyd | Attempt 1 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:02:05 | INFO | ingest_customs | Starting attempt 1 of 3\n2026-12-10 16:02:08 | INFO | ingest_customs | GET /v2/customs total_rows=1800 size=500 pages=4\n2026-12-10 16:02:44 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-10 16:02:46 | INFO | ingest_customs | Finished, rows_written=12\n2026-12-10 16:05:20 | WARNING | stg_scans | Skipped: upstream task did not succeed\n2026-12-10 16:05:20 | INFO | stg_shipments | Starting attempt 1 of 3\n2026-12-10 16:05:35 | INFO | ingest_scans_blr | Starting attempt 2 of 3\n2026-12-10 16:05:42 | INFO | stg_shipments | Finished, rows_written=135\n2026-12-10 16:05:47 | WARNING | fct_shipment_events | Skipped: upstream task did not succeed\n2026-12-10 16:05:47 | INFO | fct_revenue | Starting attempt 1 of 3\n2026-12-10 16:05:50 | INFO | ingest_scans_del | Starting attempt 2 of 3\n2026-12-10 16:06:05 | INFO | ingest_scans_bom | Starting attempt 2 of 3\n2026-12-10 16:06:20 | INFO | ingest_scans_maa | Starting attempt 2 of 3\n2026-12-10 16:06:28 | INFO | fct_revenue | Finished, rows_written=135\n2026-12-10 16:06:30 | ERROR | ingest_scans_bom | Attempt 2 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:06:31 | ERROR | ingest_scans_blr | Attempt 2 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:06:33 | WARNING | mart_hub_sla | Skipped: upstream task did not succeed\n2026-12-10 16:06:33 | INFO | mart_revenue | Starting attempt 1 of 3\n2026-12-10 16:06:35 | INFO | ingest_scans_hyd | Starting attempt 2 of 3\n2026-12-10 16:06:43 | ERROR | ingest_scans_del | Attempt 2 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:06:56 | ERROR | ingest_scans_maa | Attempt 2 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:07:01 | ERROR | ingest_scans_hyd | Attempt 2 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:07:17 | INFO | mart_revenue | Finished, rows_written=5\n2026-12-10 16:10:35 | INFO | ingest_scans_blr | Starting attempt 3 of 3\n2026-12-10 16:10:50 | INFO | ingest_scans_del | Starting attempt 3 of 3\n2026-12-10 16:11:05 | INFO | ingest_scans_bom | Starting attempt 3 of 3\n2026-12-10 16:11:20 | INFO | ingest_scans_maa | Starting attempt 3 of 3\n2026-12-10 16:11:30 | ERROR | ingest_scans_bom | Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:11:31 | ERROR | ingest_scans_blr | Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:11:35 | INFO | ingest_scans_hyd | Starting attempt 3 of 3\n2026-12-10 16:11:43 | ERROR | ingest_scans_del | Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:11:56 | ERROR | ingest_scans_maa | Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:12:01 | ERROR | ingest_\n... cut, ask for a smaller part",
+      "sha256": "8c978e41dd0b0621e6ccbecebbe2ba3845ab62c733005892593f8bd4a2c4fe43"
+    },
+    {
+      "id": "E05",
+      "tool": "read_file",
+      "request": "path=logs/composer.jsonl, start=1, end=80",
+      "text": "logs/composer.jsonl (lines 1-80 of 3096)\n1: {\"timestamp\": \"2026-11-24T20:00:20Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\n2: {\"timestamp\": \"2026-11-24T20:00:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_blr\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\n3: {\"timestamp\": \"2026-11-24T20:00:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_del\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\n4: {\"timestamp\": \"2026-11-24T20:00:57Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Finished, rows_written=135\"}\n5: {\"timestamp\": \"2026-11-24T20:01:05Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_bom\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\n6: {\"timestamp\": \"2026-11-24T20:01:15Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_blr\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Finished, rows_written=36\"}\n7: {\"timestamp\": \"2026-11-24T20:01:20Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_maa\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\n8: {\"timestamp\": \"2026-11-24T20:01:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\n9: {\"timestamp\": \"2026-11-24T20:01:49Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_del\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Finished, rows_written=38\"}\n10: {\"timestamp\": \"2026-11-24T20:01:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\n11: {\"timestamp\": \"2026-11-24T20:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\n12: {\"timestamp\": \"2026-11-24T20:01:59Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_maa\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Finished, rows_written=43\"}\n13: {\"timestamp\": \"2026-11-24T20:02:03Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_bom\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Finished, rows_written=36\"}\n14: {\"timestamp\": \"2026-11-24T20:02:05Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\n15: {\"timestamp\": \"2026-11-24T20:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261124_2000\"}, \"textPayload\": \"GE\n... cut, ask for a smaller part",
+      "sha256": "1c6fbc8d12f030565a3cb01f0cd9fa57af8e480b8a5396a3a3d795619351b733"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, attempt, rows_written FROM job_runs WHERE task LIKE 'ingest_scans_%' AND started_at BETWEEN '2026-12-03 00:00:00' AND '2026-12-10 23:59:59' ORDER BY started_at DESC LIMIT 60",
+      "text": "run_id | task | state | attempt | rows_written\nrun_20261210_1600 | ingest_scans_hyd | failed | 3 | 0\nrun_20261210_1600 | ingest_scans_maa | failed | 3 | 0\nrun_20261210_1600 | ingest_scans_bom | failed | 3 | 0\nrun_20261210_1600 | ingest_scans_del | failed | 3 | 0\nrun_20261210_1600 | ingest_scans_blr | failed | 3 | 0\nrun_20261210_1600 | ingest_scans_hyd | failed | 2 | 0\nrun_20261210_1600 | ingest_scans_maa | failed | 2 | 0\nrun_20261210_1600 | ingest_scans_bom | failed | 2 | 0\nrun_20261210_1600 | ingest_scans_del | failed | 2 | 0\nrun_20261210_1600 | ingest_scans_blr | failed | 2 | 0\nrun_20261210_1600 | ingest_scans_hyd | failed | 1 | 0\nrun_20261210_1600 | ingest_scans_maa | failed | 1 | 0\nrun_20261210_1600 | ingest_scans_bom | failed | 1 | 0\nrun_20261210_1600 | ingest_scans_del | failed | 1 | 0\nrun_20261210_1600 | ingest_scans_blr | failed | 1 | 0\nrun_20261210_1200 | ingest_scans_hyd | success | 1 | 45\nrun_20261210_1200 | ingest_scans_maa | success | 1 | 38\nrun_20261210_1200 | ingest_scans_bom | success | 1 | 42\nrun_20261210_1200 | ingest_scans_del | success | 1 | 38\nrun_20261210_1200 | ingest_scans_blr | success | 1 | 36\nrun_20261210_0800 | ingest_scans_hyd | success | 1 | 39\nrun_20261210_0800 | ingest_scans_maa | success | 1 | 38\nrun_20261210_0800 | ingest_scans_bom | success | 1 | 38\nrun_20261210_0800 | ingest_scans_del | success | 1 | 42\nrun_20261210_0800 | ingest_scans_blr | success | 1 | 41\nrun_20261210_0400 | ingest_scans_hyd | success | 1 | 20\nrun_20261210_0400 | ingest_scans_maa | success | 1 | 25\nrun_20261210_0400 | ingest_scans_bom | success | 1 | 20\nrun_20261210_0400 | ingest_scans_del | success | 1 | 20\nrun_20261210_0400 | ingest_scans_blr | success | 1 | 23\nrun_20261210_0000 | ingest_scans_hyd | success | 1 | 46\nrun_20261210_0000 | ingest_scans_maa | success | 1 | 46\nrun_20261210_0000 | ingest_scans_bom | success | 1 | 41\nrun_20261210_0000 | ingest_scans_del | success | 1 | 36\nrun_20261210_0000 | ingest_scans_blr | success | 1 | 41\nrun_20261209_2000 | ingest_scans_hyd | success | 1 | 39\nrun_20261209_2000 | ingest_scans_maa | success | 1 | 38\nrun_20261209_2000 | ingest_scans_bom | success | 1 | 43\nrun_20261209_2000 | ingest_scans_del | success | 1 | 45\nrun_20261209_2000 | ingest_scans_blr | success | 1 | 36\nrun_20261209_1600 | ingest_scans_hyd | success | 1 | 37\nrun_20261209_1600 | ingest_scans_maa | success | 1 | 34\nrun_20261209_1600 | ingest_scans_bom | success | 1 | 43\nrun_20261209_1600 | ingest_scans_del | success | 1 | 45\nrun_20261209_1600 | ingest_scans_blr | success | 1 | 46\nrun_20261209_1200 | ingest_scans_hyd | success | 1 | 40\nrun_20261209_1200 | ingest_scans_maa | success | 1 | 43\nrun_20261209_1200 | ingest_scans_bom | success | 1 | 36\nrun_20261209_1200 | ingest_scans_del | success | 1 | 42\nrun_20261209_1200 | ingest_scans_blr | success | 1 | 45\nrun_20261209_0800 | ingest_scans_hyd | success | 1 | 40\nrun_20261209_0800 | ingest_scans_maa | success | 1 | 37\nrun_20261209_0800 | ingest_scans_bom | success | 1 | 38\nrun_20261209_0800 | ingest_scans_del | success | 1 | 45\nrun_20261209_0800 | ingest_scans_blr | success | 1 | 43\nrun_20261209_0400 | ingest_scans_hyd | success | 1 | 19\nrun_20261209_0400 | ingest_scans_maa | success | 1 | 18\nrun_20261209_0400 | ingest_scans_bom | success | 1 | 23\nrun_20261209_0400 | ingest_scans_del | success | 1 | 24\nrun_20261209_0400 | ingest_scans_blr | success | 1 | 23",
+      "sha256": "2dfa197c5a294724069507fa0d1d3e89977b2c37ce2e9b5e3563901d58758501"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT ts, component, severity, message FROM logs WHERE message LIKE '%503%' OR message LIKE '%backendError%' ORDER BY ts LIMIT 40",
+      "text": "ts | component | severity | message\n2026-12-10 16:01:30 | ingest_scans_bom | ERROR | Attempt 1 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:01:31 | ingest_scans_blr | ERROR | Attempt 1 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:01:43 | ingest_scans_del | ERROR | Attempt 1 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:01:56 | ingest_scans_maa | ERROR | Attempt 1 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:02:01 | ingest_scans_hyd | ERROR | Attempt 1 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:06:30 | ingest_scans_bom | ERROR | Attempt 2 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:06:31 | ingest_scans_blr | ERROR | Attempt 2 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:06:43 | ingest_scans_del | ERROR | Attempt 2 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:06:56 | ingest_scans_maa | ERROR | Attempt 2 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:07:01 | ingest_scans_hyd | ERROR | Attempt 2 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:11:30 | ingest_scans_bom | ERROR | Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:11:31 | ingest_scans_blr | ERROR | Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:11:43 | ingest_scans_del | ERROR | Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:11:56 | ingest_scans_maa | ERROR | Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\n2026-12-10 16:12:01 | ingest_scans_hyd | ERROR | Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError",
+      "sha256": "91b92330eab2abe3c00bdf37638e7410de3107935fbfc4269b5211745e00a985"
+    },
+    {
+      "id": "E08",
+      "tool": "search",
+      "request": "pattern=scans|storage|bucket|load_scans, path=monitoring",
+      "text": "(no match for scans|storage|bucket|load_scans)",
+      "sha256": "9de2782062aab55dd8c3bcddfbc418177d387169cf8131367459d46c67183e9f"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts BETWEEN '2026-12-10 14:30:00' AND '2026-12-10 15:30:00' ORDER BY ts LIMIT 40",
+      "text": "ts | severity | component | message\n2026-12-10 15:07:00 | INFO | cloud-build | Deployed parcel-platform: fix docstring in load_scans",
+      "sha256": "e8bda995cd5b3a0e4c4a6f7997f9d7e9e17f61c13794444f30e125ba53d975ad"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT hash, ts, author, subject, files FROM git_commits WHERE ts BETWEEN '2026-12-09 00:00:00' AND '2026-12-10 23:59:59' ORDER BY ts",
+      "text": "hash | ts | author | subject | files\nfd0cab8 | 2026-12-10 15:05:00 | Rahul Menon | fix docstring in load_scans | ingestion/load_scans.py",
+      "sha256": "f58190304331b9bab83a3d4d3e5e56617d2fc883a46d921841444c50e100eaad"
+    },
+    {
+      "id": "E11",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_scans.py, start=1, end=80",
+      "text": "repo/ingestion/load_scans.py (lines 1-9 of 9)\n1: \"\"\"Load handheld scanner files. Each hub drops a file in gs://parcel-landing.\"\"\"\n2: from ingestion.common import gcs, warehouse, with_retry\n3: \n4: \n5: @with_retry(attempts=3)\n6: def load(feed, run_id, window):\n7:     rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed}/{window}.json\")\n8:     warehouse.execute(\"DELETE FROM raw_scans WHERE run_id = ? AND feed = ?\", run_id, feed)\n9:     warehouse.append(\"raw_scans\", rows, run_id=run_id, feed=feed)",
+      "sha256": "438cfe122d2644de1572d2dff1128ef2c2d77d48b2c7612891c607c7b9c621f2"
+    },
+    {
+      "id": "E12",
+      "tool": "sql",
+      "request": "query=SELECT COUNT(*) AS n503 FROM logs WHERE message LIKE '%503%' AND ts BETWEEN '2026-11-01 00:00:00' AND '2026-12-09 23:59:59'",
+      "text": "n503\n0",
+      "sha256": "22f730e0969c9f9280734f21cac096d126e921ba538e05682327017bd68b6b4a"
+    },
+    {
+      "id": "E13",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events",
+      "text": "event_time | principal | method | resource | detail\n2026-12-04 16:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}",
+      "sha256": "f808e90ea7a0720f1299cbd62cca71abe263bae6e8605c3780557b99a5ef3350"
+    },
+    {
+      "id": "E14",
+      "tool": "sql",
+      "request": "query=SELECT ts, service, region, error_rate, p95_latency_ms FROM service_metrics WHERE ts BETWEEN '2026-12-10 15:30:00' AND '2026-12-10 17:00:00' AND region = 'asia-south1' ORDER BY ts, service LIMIT 60",
+      "text": "ts | service | region | error_rate | p95_latency_ms\n2026-12-10 16:00:00 | bigquery | asia-south1 | 0.0012 | 85.1\n2026-12-10 16:00:00 | cloud-storage | asia-south1 | 0.5654 | 3231.5\n2026-12-10 16:00:00 | partner-api | asia-south1 | 0.0036 | 132.9\n2026-12-10 16:00:00 | shipments-db | asia-south1 | 0.0015 | 115.9",
+      "sha256": "c177110ebc23b9808b61b7071c923e8415b0eb9553e4de209c835aade1ca593e"
+    },
+    {
+      "id": "E15",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, attempt, started_at, rows_written FROM job_runs WHERE task LIKE 'ingest_%' AND started_at >= '2026-12-10 16:00:00' ORDER BY started_at LIMIT 60",
+      "text": "run_id | task | state | attempt | started_at | rows_written\nrun_20261210_1600 | ingest_shipments | success | 1 | 2026-12-10 16:00:20 | 135\nrun_20261210_1600 | ingest_scans_blr | failed | 1 | 2026-12-10 16:00:35 | 0\nrun_20261210_1600 | ingest_scans_del | failed | 1 | 2026-12-10 16:00:50 | 0\nrun_20261210_1600 | ingest_scans_bom | failed | 1 | 2026-12-10 16:01:05 | 0\nrun_20261210_1600 | ingest_scans_maa | failed | 1 | 2026-12-10 16:01:20 | 0\nrun_20261210_1600 | ingest_scans_hyd | failed | 1 | 2026-12-10 16:01:35 | 0\nrun_20261210_1600 | ingest_rates | success | 1 | 2026-12-10 16:01:50 | 15\nrun_20261210_1600 | ingest_customs | success | 1 | 2026-12-10 16:02:05 | 12\nrun_20261210_1600 | ingest_scans_blr | failed | 2 | 2026-12-10 16:05:35 | 0\nrun_20261210_1600 | ingest_scans_del | failed | 2 | 2026-12-10 16:05:50 | 0\nrun_20261210_1600 | ingest_scans_bom | failed | 2 | 2026-12-10 16:06:05 | 0\nrun_20261210_1600 | ingest_scans_maa | failed | 2 | 2026-12-10 16:06:20 | 0\nrun_20261210_1600 | ingest_scans_hyd | failed | 2 | 2026-12-10 16:06:35 | 0\nrun_20261210_1600 | ingest_scans_blr | failed | 3 | 2026-12-10 16:10:35 | 0\nrun_20261210_1600 | ingest_scans_del | failed | 3 | 2026-12-10 16:10:50 | 0\nrun_20261210_1600 | ingest_scans_bom | failed | 3 | 2026-12-10 16:11:05 | 0\nrun_20261210_1600 | ingest_scans_maa | failed | 3 | 2026-12-10 16:11:20 | 0\nrun_20261210_1600 | ingest_scans_hyd | failed | 3 | 2026-12-10 16:11:35 | 0",
+      "sha256": "5279e7f26bab607c43448627ce5521323a7326729733351d6c5e680bf677a9e4"
+    },
+    {
+      "id": "E16",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_shipments.py, start=1, end=40",
+      "text": "repo/ingestion/load_shipments.py (lines 1-15 of 15)\n1: \"\"\"Pull new bookings from shipments-db (Cloud SQL) into raw_shipments.\"\"\"\n2: from ingestion.common import connect, warehouse, with_retry\n3: \n4: COLUMNS = [\"shipment_id\", \"hub\", \"service\", \"weight_kg\",\n5:            \"consignee_email\", \"consignee_phone\", \"booked_at\"]\n6: \n7: \n8: @with_retry(attempts=3)\n9: def load(run_id, window):\n10:     rows = connect(\"shipments-db\").fetch(window)\n11:     rows = [{c: r.get(c) for c in COLUMNS} for r in rows]\n12:     # safe to retry: clear whatever this run already wrote\n13:     warehouse.execute(\"DELETE FROM raw_shipments WHERE run_id = ?\", run_id)\n14:     warehouse.append(\"raw_shipments\", rows, run_id=run_id)\n15:     connect(\"shipments-db\").ack(window)",
+      "sha256": "c9e05cc4ec4d633c08a82b76dabb01856894e15c807eaf18702a824533b74775"
+    },
+    {
+      "id": "E17",
+      "tool": "prediction",
+      "request": "P01 for S1: Cloud Storage in asia-south1 stayed degraded after 16:15, so the maximum error_rate in that later window is above 0.1.\nsetup: -\nsql: SELECT MAX(error_rate) FROM service_metrics WHERE service = 'cloud-storage' AND region = 'asia-south1' AND ts BETWEEN '2026-12-10 16:15:00' AND '2026-12-10 17:00:00'\nexpected {'op': '>', 'value': 0.1}",
+      "text": "actual value = None -> failed",
+      "sha256": "f2f89b11876d0b6ff0f013da93b6a5ec2d5b1e60806fdefd323b26a701698972"
+    },
+    {
+      "id": "E18",
+      "tool": "sql",
+      "request": "query=SELECT MIN(ts) AS first_ts, MAX(ts) AS last_ts, COUNT(*) AS n FROM service_metrics WHERE service = 'cloud-storage' AND region = 'asia-south1'",
+      "text": "first_ts | last_ts | n\n2026-11-24 20:00:00 | 2026-12-10 16:00:00 | 96",
+      "sha256": "2a5b966e3859f68950dcd07f08f2bcbbad6bb0121c578e7e74b32db05522940e"
+    },
+    {
+      "id": "E19",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, attempt, rows_written, started_at FROM job_runs WHERE task LIKE 'ingest_scans_%' AND started_at >= '2026-12-10 16:15:00' ORDER BY started_at LIMIT 40",
+      "text": "(no rows)",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
+    },
+    {
+      "id": "E20",
+      "tool": "sql",
+      "request": "query=SELECT ts, component, severity, message FROM logs WHERE component LIKE 'ingest_scans_%' AND ts > '2026-12-10 16:15:00' ORDER BY ts LIMIT 40",
+      "text": "(no rows)",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
+    },
+    {
+      "id": "E21",
+      "tool": "read_file",
+      "request": "path=repo/monitoring/freshness.yaml, start=1, end=60",
+      "text": "repo/monitoring/freshness.yaml (lines 1-6 of 6)\n1: mart_hub_sla:\n2:   max_age_minutes: 300\n3:   timezone: UTC\n4: mart_revenue:\n5:   max_age_minutes: 300\n6:   timezone: UTC",
+      "sha256": "67904859311f8e03341099e5491008c3d6059c8e209d0f22baccd008c9fa335e"
+    },
+    {
+      "id": "E22",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, attempt, rows_written, started_at FROM job_runs WHERE task LIKE 'ingest_scans_%' AND started_at > '2026-12-10 16:15:00' ORDER BY started_at",
+      "text": "(no rows)",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
+    },
+    {
+      "id": "E23",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts > '2026-12-10 16:15:00' ORDER BY ts LIMIT 40",
+      "text": "(no rows)",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
+    },
+    {
+      "id": "E24",
+      "tool": "sql",
+      "request": "query=SELECT ts, service, region, error_rate, p95_latency_ms FROM service_metrics WHERE service = 'cloud-storage' AND region = 'asia-south1' AND ts BETWEEN '2026-12-10 12:00:00' AND '2026-12-10 16:00:00' ORDER BY ts",
+      "text": "ts | service | region | error_rate | p95_latency_ms\n2026-12-10 12:00:00 | cloud-storage | asia-south1 | 0.0027 | 102.7\n2026-12-10 16:00:00 | cloud-storage | asia-south1 | 0.5654 | 3231.5",
+      "sha256": "b0a271ba7957262fe363e10d01c069737bbfd8eb03e3732816959403f0eaf171"
+    },
+    {
+      "id": "E25",
+      "tool": "search",
+      "request": "pattern=gs://parcel-landing|backendError|retry, path=ingestion",
+      "text": "7 matches\nrepo/ingestion/load_scans.py:1: \"\"\"Load handheld scanner files. Each hub drops a file in gs://parcel-landing.\"\"\"\nrepo/ingestion/load_scans.py:2: from ingestion.common import gcs, warehouse, with_retry\nrepo/ingestion/load_scans.py:5: @with_retry(attempts=3)\nrepo/ingestion/load_scans.py:7:     rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed}/{window}.json\")\nrepo/ingestion/load_shipments.py:2: from ingestion.common import connect, warehouse, with_retry\nrepo/ingestion/load_shipments.py:8: @with_retry(attempts=3)\nrepo/ingestion/load_shipments.py:12:     # safe to retry: clear whatever this run already wrote",
+      "sha256": "2e507d56fb4e4c4fbef5da45c42fe6d800ce0a8e9112180d8c3d3932961afd83"
+    },
+    {
+      "id": "E26",
+      "tool": "sql",
+      "request": "query=SELECT ts, component, severity, message FROM logs WHERE component LIKE 'ingest_%' AND message LIKE '%Starting%' AND ts BETWEEN '2026-12-10 15:55:00' AND '2026-12-10 16:20:00' ORDER BY ts LIMIT 40",
+      "text": "ts | component | severity | message\n2026-12-10 16:00:20 | ingest_shipments | INFO | Starting attempt 1 of 3\n2026-12-10 16:00:35 | ingest_scans_blr | INFO | Starting attempt 1 of 3\n2026-12-10 16:00:50 | ingest_scans_del | INFO | Starting attempt 1 of 3\n2026-12-10 16:01:05 | ingest_scans_bom | INFO | Starting attempt 1 of 3\n2026-12-10 16:01:20 | ingest_scans_maa | INFO | Starting attempt 1 of 3\n2026-12-10 16:01:35 | ingest_scans_hyd | INFO | Starting attempt 1 of 3\n2026-12-10 16:01:50 | ingest_rates | INFO | Starting attempt 1 of 3\n2026-12-10 16:02:05 | ingest_customs | INFO | Starting attempt 1 of 3\n2026-12-10 16:05:35 | ingest_scans_blr | INFO | Starting attempt 2 of 3\n2026-12-10 16:05:50 | ingest_scans_del | INFO | Starting attempt 2 of 3\n2026-12-10 16:06:05 | ingest_scans_bom | INFO | Starting attempt 2 of 3\n2026-12-10 16:06:20 | ingest_scans_maa | INFO | Starting attempt 2 of 3\n2026-12-10 16:06:35 | ingest_scans_hyd | INFO | Starting attempt 2 of 3\n2026-12-10 16:10:35 | ingest_scans_blr | INFO | Starting attempt 3 of 3\n2026-12-10 16:10:50 | ingest_scans_del | INFO | Starting attempt 3 of 3\n2026-12-10 16:11:05 | ingest_scans_bom | INFO | Starting attempt 3 of 3\n2026-12-10 16:11:20 | ingest_scans_maa | INFO | Starting attempt 3 of 3\n2026-12-10 16:11:35 | ingest_scans_hyd | INFO | Starting attempt 3 of 3",
+      "sha256": "32575e0e7262b5aa1b91bee481fcbb79566ee85b7961d965e8d3aef3b411e510"
+    },
+    {
+      "id": "E27",
+      "tool": "lineage",
+      "request": "component=load_scans",
+      "text": "upstream of load_scans: (none known)\ndownstream of load_scans: (none known)",
+      "sha256": "544d9ab950782f14265b810031bb9c2d76e010cbef9ac8143f7867c28beb20b4"
+    },
+    {
+      "id": "E28",
+      "tool": "prediction",
+      "request": "P02 for S1: Only the five ingest_scans_* tasks in run_20261210_1600 failed with a storage 503, and every other task in that run that reads from an external service succeeded, so the failure is scoped to the cloud-storage path.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE run_id = 'run_20261210_1600' AND state = 'success' AND task NOT LIKE 'ingest_scans_%' AND task IN ('ingest_rates','ingest_customs','ingest_shipments')\nexpected {'op': '==', 'value': 3}",
+      "text": "actual value = 3 -> passed",
+      "sha256": "b68140a20cbb43c8edeed7ff2f89e19c3d6e314632bd2db871e78260db8cee5b"
+    },
+    {
+      "id": "E29",
+      "tool": "sql",
+      "request": "query=SELECT ts, service, region, error_rate FROM service_metrics WHERE region = 'asia-south1' AND ts BETWEEN '2026-12-10 15:00:00' AND '2026-12-10 16:00:00' ORDER BY ts, service",
+      "text": "ts | service | region | error_rate\n2026-12-10 16:00:00 | bigquery | asia-south1 | 0.0012\n2026-12-10 16:00:00 | cloud-storage | asia-south1 | 0.5654\n2026-12-10 16:00:00 | partner-api | asia-south1 | 0.0036\n2026-12-10 16:00:00 | shipments-db | asia-south1 | 0.0015",
+      "sha256": "ca611f9f576391769fd63af178a9f5aea14308ec24fcee4f3d8f21075fa7254b"
+    },
+    {
+      "id": "E30",
+      "tool": "sql",
+      "request": "query=SELECT COUNT(*) AS n503_before FROM logs WHERE message LIKE '%503%' AND ts < '2026-12-10 16:00:00'",
+      "text": "n503_before\n0",
+      "sha256": "9860ee6c3f4edb8ff08c3cc6109dbbf8f770981a1f1256f2038fd75c22d4469e"
+    },
+    {
+      "id": "E31",
+      "tool": "prediction",
+      "request": "P03 for S1: No 503 backendError lines exist in logs for any component other than the five ingest_scans_* tasks, so the storage 503 is confined to the scans reads.\nsetup: -\nsql: SELECT COUNT(*) FROM logs WHERE message LIKE '%503%' AND component NOT LIKE 'ingest_scans_%'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E32",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS scan_rows FROM stg_scans WHERE run_id IN ('run_20261210_1200','run_20261210_1600') GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | scan_rows\nrun_20261210_1200 | 194",
+      "sha256": "3bbc49b490507db113fe627b316ae60303c4dbf125c342bd770b4b7b40296b6f"
+    },
+    {
+      "id": "E33",
+      "tool": "sql",
+      "request": "query=SELECT run_id, SUM(rows_written) AS raw_scan_rows FROM job_runs WHERE task LIKE 'ingest_scans_%' AND run_id IN ('run_20261210_1200','run_20261210_1600') GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | raw_scan_rows\nrun_20261210_1200 | 199\nrun_20261210_1600 | 0",
+      "sha256": "fb8d20cbe2b48236f31f52691d344e5d4365482d5b7863c4a9872d81c488f2bb"
+    },
+    {
+      "id": "E34",
+      "tool": "prediction",
+      "request": "P04 for S1: The 16:00 run wrote zero rows to raw_scans, so no run_20261210_1600 rows exist in stg_scans.\nsetup: -\nsql: SELECT COUNT(*) FROM stg_scans WHERE run_id = 'run_20261210_1600'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E35",
+      "tool": "lineage",
+      "request": "component=cloud-storage",
+      "text": "upstream of cloud-storage: (none known)\ndownstream of cloud-storage: (none known)",
+      "sha256": "2688895baaa55b3114e1f188e5627e47f791927c6f5b05108457dc8bae46084c"
+    },
+    {
+      "id": "E36",
+      "tool": "lineage",
+      "request": "component=ingest_scans_hyd",
+      "text": "upstream of ingest_scans_hyd: (none known)\ndownstream of ingest_scans_hyd: (none known)",
+      "sha256": "65e3fba484fe9e917aae897877149820264e2183b605d886684799a1cd774ced"
+    },
+    {
+      "id": "E37",
+      "tool": "prediction",
+      "request": "P05 for S1: Every ingest_scans_* task in run_20261210_1600 logged its first 503 within 60 seconds after its own start, so the failure is tied to the storage read at task start rather than to a later step.\nsetup: -\nsql: SELECT COUNT(*) FROM logs l JOIN job_runs j ON l.component = j.task AND j.run_id = 'run_20261210_1600' WHERE l.message LIKE '%Attempt 1 failed: 503%' AND l.ts BETWEEN j.started_at AND j.started_at + INTERVAL 60 SECOND\nexpected {'op': '==', 'value': 5}",
+      "text": "actual value = 5 -> passed",
+      "sha256": "ffd90356fa603015b29638d4f72585fd14b98734234d7587f8467af12ac1e7e6"
+    },
+    {
+      "id": "E38",
+      "tool": "prediction",
+      "request": "P06 for S1: Only ingest_scans_* tasks wrote to raw_scans in run_20261210_1600, and the one other ingest that reads from a storage path, ingest_shipments, wrote its rows through shipments-db rather than gs://parcel-landing, so its success is consistent with a storage-only fault.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE run_id = 'run_20261210_1600' AND task = 'ingest_shipments' AND state = 'success' AND rows_written > 0\nexpected {'op': '==', 'value': 1}",
+      "text": "actual value = 1 -> passed",
+      "sha256": "e7a0ac47f629084c58686c94ede404e8e7439ccda0151e0575d06fa47ec10fb9"
+    },
+    {
+      "id": "E39",
+      "tool": "search",
+      "request": "pattern=gs://parcel-landing, path=ingestion",
+      "text": "2 matches\nrepo/ingestion/load_scans.py:1: \"\"\"Load handheld scanner files. Each hub drops a file in gs://parcel-landing.\"\"\"\nrepo/ingestion/load_scans.py:7:     rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed}/{window}.json\")",
+      "sha256": "8d84b5e93ed089fcebd45828903c1d7b1db9c5cb6fd4c879a2419c9974970d0b"
+    },
+    {
+      "id": "E40",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, started_at FROM job_runs WHERE task LIKE 'ingest_scans_%' AND started_at > '2026-12-10 16:15:00' ORDER BY started_at",
+      "text": "(no rows)",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
+    },
+    {
+      "id": "E41",
+      "tool": "prediction",
+      "request": "P07 for S1: Every ingest_scans_* task in run_20261210_1600 failed on all three attempts with the same 503 backendError text, so no scans task got a non-503 error message.\nsetup: -\nsql: SELECT COUNT(*) FROM logs WHERE component LIKE 'ingest_scans_%' AND ts BETWEEN '2026-12-10 16:00:00' AND '2026-12-10 16:15:00' AND severity = 'ERROR' AND message NOT LIKE '%503 Service Unavailable: storage.googleapis.com asia-south1 backendError%'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E42",
+      "tool": "sql",
+      "request": "query=SELECT COUNT(*) AS n_scans_503 FROM logs WHERE component LIKE 'ingest_scans_%' AND message LIKE '%503%' AND ts BETWEEN '2026-12-10 16:00:00' AND '2026-12-10 16:15:00'",
+      "text": "n_scans_503\n15",
+      "sha256": "80938997153653736f1ddcab66f565eb917065ae944e3b4f83c0c76fd593e7de"
+    },
+    {
+      "id": "E43",
+      "tool": "prediction",
+      "request": "P08 for S1: The 16:00 run's raw_scans rows for all five feeds are zero, but the 12:00 run had nonzero rows for every feed, so the outage removed data that the earlier healthy run had.\nsetup: -\nsql: SELECT COUNT(DISTINCT task) FROM job_runs WHERE run_id = 'run_20261210_1200' AND task LIKE 'ingest_scans_%' AND state = 'success' AND rows_written > 0\nexpected {'op': '==', 'value': 5}",
+      "text": "actual value = 5 -> passed",
+      "sha256": "ffd90356fa603015b29638d4f72585fd14b98734234d7587f8467af12ac1e7e6"
+    },
+    {
+      "id": "E44",
+      "tool": "sql",
+      "request": "query=SELECT task, COUNT(*) AS failed_attempts FROM job_runs WHERE run_id = 'run_20261210_1600' AND task LIKE 'ingest_scans_%' AND state = 'failed' GROUP BY task ORDER BY task",
+      "text": "task | failed_attempts\ningest_scans_blr | 3\ningest_scans_bom | 3\ningest_scans_del | 3\ningest_scans_hyd | 3\ningest_scans_maa | 3",
+      "sha256": "b976d9586b6230cb2a760be01168458e27d1a5bd5f4249f60f34ef704470d43d"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-haiku-5-5",
+    "temperature": "default",
+    "seconds": 100.5,
+    "tool_calls": 45,
+    "calls": 17,
+    "input_tokens": 359255,
+    "output_tokens": 14860
+  }
+}

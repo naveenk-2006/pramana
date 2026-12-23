@@ -1,0 +1,21 @@
+{
+ "incident": "new-09",
+ "fault": "disabled_secret",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Version 7 of the shipments-db-password secret was disabled on 2026-12-08 02:54 by service account [REDACTED]... (principal [EMAIL-2ba2]) after version 8 was added on 2026-12-07 21:54. The ingest_shipments task now fails with 'Permission denied reading secret shipments-db-password/versions/7: state is DISABLED' on every attempt, so the upstream chain stg_shipments, fct_shipment_events, fct_revenue, mart_hub_sla, mart_revenue, and export_tracking_portal is skipped as upstream_failed.",
+ "summary": "mart_hub_sla has been stale since run_20261208_0000 because ingest_shipments fails on all three retries of every run, which causes all downstream shipment tasks to be skipped. The cause is that the secret version the job reads (version 7) was disabled on 2026-12-08 02:54 after a newer version 8 was added, and the job still references version 7 explicitly. The fix is to point the job at the latest enabled version or re-enable version 7 after confirming with the secret owner; the recent commits touching partner_api.py and freshness.yaml contain only comment changes and are not related.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36703,
+ "output_tokens": 530,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

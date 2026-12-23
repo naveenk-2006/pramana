@@ -1,0 +1,21 @@
+{
+ "incident": "new-03",
+ "fault": "quiet_sunday_busy",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "false_alarm",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "MEDIUM",
+ "root_cause": "Shipment and scan volume dropped sharply, and the drop is already present at ingestion. ingest_shipments wrote 38-46 rows per run, and mart_revenue billed_shipments fell from about 135 per run to about 38. The same pattern appears in mart_hub_sla scan_events, which fell from about 30-46 per hub to about 6-16. Every job reports success, so the loss is silent. All recent commits are comment-only and do not change any filter or join logic.",
+ "summary": "The signal is real: billed_shipments for run_20261213_2000 is 38 against 135 for the same slot on 12-12, and the shortfall has persisted for about five runs since 12-13 04:00. The row counts already drop at ingestion (ingest_shipments and the scan feeds) while every job still reports success, and the recent commits are comment-only changes that cannot explain a 04:00 drop. Confidence is MEDIUM because the logs do not include 12-12 ingestion row counts or the source-system state, so I cannot rule out a partner-side feed truncation versus an ingestion-side filter.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35600,
+ "output_tokens": 2852,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

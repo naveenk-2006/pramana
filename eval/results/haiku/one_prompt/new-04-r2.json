@@ -1,0 +1,21 @@
+{
+ "incident": "new-04",
+ "fault": "usd_rates",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "Revenue is understated in downstream marts. The fct_revenue run output shows per-row revenue_inr values that are sometimes far below the expected STANDARD/FREIGHT rate-times-weight value (e.g. EXPRESS rows with ~1-2 INR per kg-scale amounts; STANDARD rows at 48-53 INR/kg priced correctly), while mart_revenue for run_20261208_1200 totals about 38,000 INR against a comparable week-earlier total of about 106,000. The most likely cause is a change in fct_revenue.sql or the rate join, but the logs do not show the rate join or the SQL body; the diffs in the commits only add comment lines.",
+ "summary": "The finance signal is consistent with a real revenue understatement: mart_revenue totals fell sharply starting with the 04:00 run on 2026-12-08, and run_20261208_1200 is about a third of the week-earlier level. Recent commits to fct_revenue.sql only add comment lines, so they do not explain the drop by themselves, and the logs do not show the rate join or the SQL logic that computes revenue_inr. Confidence is MEDIUM because the root cause needs the actual fct_revenue SQL, the raw_rates join, and the per-service rate application checked before it can be confirmed.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35890,
+ "output_tokens": 637,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

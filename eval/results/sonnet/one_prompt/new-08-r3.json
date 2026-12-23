@@ -1,0 +1,21 @@
+{
+ "incident": "new-08",
+ "fault": "silent_auth_failure",
+ "split": "set_b",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "undetermined",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "HIGH",
+ "root_cause": "ingest_rates fails on all 3 attempts every run since at least run_20261210_1200, with 0 rows written to raw_rates. raw_rates has no data after run_20261210_0800. fct_revenue then ends upstream_failed, and mart_revenue is upstream_failed with 0 rows. ingest_customs, run by the same sa-partner account against the same partner-api source, fails the same way. The most likely trigger is the commit d35b985 (2026-12-10 11:13) that lowered ingest_rates timeout_seconds from 300 to 240. It landed between the last good run (0800) and the first failing run (1200). That commit does not explain the ingest_customs failures, and no error text is available, so the cause is not confirmed.",
+ "summary": "mart_revenue is empty for run_20261210_2000 because fct_revenue was skipped as upstream_failed. That happened because ingest_rates and ingest_customs, both on sa-partner and partner-api, failed all retries. The same failure has recurred in the 1200, 1600 and 2000 runs, so revenue data has been stale since 0800. The partner-api service metrics look normal, and ingest_scans, stg_scans and the other ingest and staging steps are fine. The timeout reduction on ingest_rates is the leading suspect, but ingest_customs failing too points to a shared sa-partner or partner-api credential, access or auth problem. The ingest error logs are needed to separate the two causes. Note that mart_hub_sla and export_tracking_portal still report success, which hides the problem.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 32724,
+ "output_tokens": 641,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}
