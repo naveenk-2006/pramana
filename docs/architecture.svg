@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 560" font-family="Archivo, Segoe UI, Arial, sans-serif"><rect width="1120" height="560" fill="#fff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5b1fa6"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff7a1a"/></marker></defs>
+<rect x="20" y="30" width="215" height="192" rx="10" fill="#f4f0fb" stroke="none" stroke-width="2" />
+<text x="36" y="58" font-size="17" font-weight="700" fill="#2e0a57">Incident folder</text>
+<text x="36" y="82" font-size="14" fill="#5f5870">signal: monitor, ticket</text>
+<text x="36" y="103" font-size="14" fill="#5f5870">  or your own words</text>
+<text x="36" y="124" font-size="14" fill="#5f5870">logs, audit log</text>
+<text x="36" y="145" font-size="14" fill="#5f5870">tables, run history</text>
+<text x="36" y="166" font-size="14" fill="#5f5870">config, lineage, git</text>
+<text x="36" y="187" font-size="14" fill="#5f5870">past incidents</text>
+<rect x="20" y="300" width="215" height="132" rx="10" fill="#f4f0fb" stroke="none" stroke-width="2" />
+<text x="36" y="328" font-size="17" font-weight="700" fill="#2e0a57">Workspace</text>
+<text x="36" y="352" font-size="14" fill="#5f5870">private copy in DuckDB</text>
+<text x="36" y="373" font-size="14" fill="#5f5870">locked: SELECT only</text>
+<text x="36" y="394" font-size="14" fill="#5f5870">secrets masked</text>
+<text x="36" y="415" font-size="14" fill="#5f5870">SHA-256 before and after</text>
+<path d="M127 222V296" fill="none" stroke="#5b1fa6" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="290" y="30" width="500" height="402" rx="14" fill="#2e0a57"/>
+<text x="312" y="64" font-size="19" font-weight="700" fill="#fff">Investigation loop, one LLM</text><text x="312" y="86" font-size="14" fill="#cdb8f0">It chooses every step. There is no fixed order.</text>
+<rect x="312" y="104" width="222" height="94" rx="10" fill="#47207a" stroke="none" stroke-width="2" />
+<text x="328" y="132" font-size="17" font-weight="700" fill="#fff">1  First scan and groups</text>
+<text x="328" y="156" font-size="14" fill="#d9caf5">what changed, and which</text>
+<text x="328" y="177" font-size="14" fill="#d9caf5">alerts belong together</text>
+<rect x="546" y="104" width="222" height="94" rx="10" fill="#47207a" stroke="none" stroke-width="2" />
+<text x="562" y="132" font-size="17" font-weight="700" fill="#fff">2  Suspects</text>
+<text x="562" y="156" font-size="14" fill="#d9caf5">at least two, always with</text>
+<text x="562" y="177" font-size="14" fill="#d9caf5">&quot;nothing is broken&quot;</text>
+<rect x="546" y="212" width="222" height="94" rx="10" fill="#47207a" stroke="none" stroke-width="2" />
+<text x="562" y="240" font-size="17" font-weight="700" fill="#fff">3  Sealed prediction</text>
+<text x="562" y="264" font-size="14" fill="#d9caf5">result written and hashed</text>
+<text x="562" y="285" font-size="14" fill="#d9caf5">before the query runs</text>
+<rect x="312" y="212" width="222" height="94" rx="10" fill="#47207a" stroke="none" stroke-width="2" />
+<text x="328" y="240" font-size="17" font-weight="700" fill="#fff">4  Look, read-only</text>
+<text x="328" y="264" font-size="14" fill="#d9caf5">sql, read_file, search,</text>
+<text x="328" y="285" font-size="14" fill="#d9caf5">git_show, lineage</text>
+<rect x="312" y="320" width="456" height="94" rx="10" fill="#47207a" stroke="none" stroke-width="2" />
+<text x="328" y="348" font-size="17" font-weight="700" fill="#fff">Playbooks, one YAML file per failure class</text>
+<text x="328" y="372" font-size="14" fill="#d9caf5">10 classes and a generic fallback. They suggest where to look,</text>
+<text x="328" y="393" font-size="14" fill="#d9caf5">never the answer. A new class is a new file.</text>
+<path d="M534 150H544" fill="none" stroke="#ff7a1a" stroke-width="2.5" marker-end="url(#b)"/>
+<path d="M657 198V210" fill="none" stroke="#ff7a1a" stroke-width="2.5" marker-end="url(#b)"/>
+<path d="M546 258H536" fill="none" stroke="#ff7a1a" stroke-width="2.5" marker-end="url(#b)"/>
+<path d="M423 212V200" fill="none" stroke="#ff7a1a" stroke-width="2.5" marker-end="url(#b)"/>
+<path d="M235 366H286" fill="none" stroke="#5b1fa6" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="240" y="356" font-size="13" fill="#5f5870" text-anchor="start">tools</text>
+<rect x="850" y="30" width="250" height="136" rx="10" fill="#fff3ea" stroke="#ff7a1a" stroke-width="2" />
+<text x="866" y="58" font-size="17" font-weight="700" fill="#2e0a57">Checker, plain Python</text>
+<text x="866" y="82" font-size="14" fill="#5f5870">did the prediction come true?</text>
+<text x="866" y="103" font-size="14" fill="#5f5870">is the quote really there?</text>
+<text x="866" y="124" font-size="14" fill="#5f5870">do the numbers match?</text>
+<text x="866" y="145" font-size="14" fill="#5f5870">sets the confidence level</text>
+<path d="M790 98H846" fill="none" stroke="#5b1fa6" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="797" y="89" font-size="13" fill="#5f5870" text-anchor="start">answer</text>
+<path d="M850 142H794" fill="none" stroke="#ff7a1a" stroke-width="2.5" marker-end="url(#b)"/>
+<text x="797" y="161" font-size="13" fill="#ff7a1a" text-anchor="start">send</text>
+<text x="797" y="177" font-size="13" fill="#ff7a1a" text-anchor="start">back</text>
+<rect x="850" y="206" width="250" height="112" rx="10" fill="#f4f0fb" stroke="none" stroke-width="2" />
+<text x="866" y="234" font-size="17" font-weight="700" fill="#2e0a57">Impact and proposed fix</text>
+<text x="866" y="258" font-size="14" fill="#5f5870">timeline, blast radius, severity</text>
+<text x="866" y="279" font-size="14" fill="#5f5870">patch, risks, validation, rollback</text>
+<text x="866" y="300" font-size="14" fill="#5f5870">PROPOSED, NOT APPLIED</text>
+<path d="M975 166V202" fill="none" stroke="#5b1fa6" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="850" y="358" width="250" height="74" rx="10" fill="#f4f0fb" stroke="none" stroke-width="2" />
+<text x="866" y="386" font-size="17" font-weight="700" fill="#2e0a57">Approval package</text>
+<text x="866" y="410" font-size="14" fill="#5f5870">JSON, web report and trace</text>
+<path d="M975 318V354" fill="none" stroke="#5b1fa6" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="480" y="476" width="310" height="64" rx="10" fill="#ff7a1a" stroke="none" stroke-width="2" />
+<text x="496" y="504" font-size="17" font-weight="700" fill="#1d1027">Engineer: approve, reject, ask more</text>
+<text x="496" y="528" font-size="14" fill="#3b1d05">the agent stops and waits here</text>
+<path d="M975 432V508H794" fill="none" stroke="#5b1fa6" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M480 508H400V436" fill="none" stroke="#ff7a1a" stroke-width="2.5" marker-end="url(#b)"/>
+<text x="392" y="500" font-size="13" fill="#ff7a1a" text-anchor="end">&quot;check this too&quot;</text>
+</svg>

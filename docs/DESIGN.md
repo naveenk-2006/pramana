@@ -1,103 +1,108 @@
-# Design document
+# Pramana: design document
 
-## 1. Problem
+SHAASTRA 2027 Self-Healing Platform Hackathon, Level 1. Team **Trinetra**, **[COLLEGE]**.
 
-A shipment dashboard shows 162 scans, but 202 clean scans went in. Every job is green. An engineer now has to check logs, commits, configs and tables by hand to find out why.
+## 1. Problem and idea
 
-A language model can do this search quickly. The risk is that it writes a convincing story from the first suspicious thing it sees. One study of 1,675 agent runs found misread data in 71% of them, and better prompts did not fix the main problems [1]. On a data pipeline benchmark, models found the right cause in 48% of cases on average [3]. So our design question was: **how can an engineer trust the answer without repeating the whole investigation?**
+An alert usually fires several steps after the real cause. An engineer then compares logs, commits, configs and tables by hand. A language model can do this reading in minutes, but it can also build a convincing story from the first suspicious thing it sees. A study of 1,675 agent runs on cloud incidents found misread data in 71% of them, and better prompts did not fix the main problems [1]. So our question was not only "can an agent find the cause?" but **"how can an engineer trust it without doing the work again?"**
 
-## 2. Idea
-
-The model may think freely, but it does not judge itself.
+Our answer: the model may think freely, but it does not judge itself.
 
 | The model decides | Plain Python decides |
 |---|---|
-| what to look at | what it is allowed to touch (read only) |
-| which suspects to open | whether a prediction came true |
-| what each suspect predicts | whether a quote and its numbers are in the evidence |
-| how to explain the result | the confidence level |
+| what to look at, and in which order | what it is allowed to touch |
+| which suspects to open or close | whether a prediction came true |
+| what each suspect predicts | whether a quote and its numbers are really in the evidence |
+| how to explain the cause and what to change | the confidence level, the blast radius, and if a patch applies |
 
-We first planned a team of agents (detective, critic, judge). We dropped it. A recent comparison found that simple tool-using agents beat hand-designed multi-step ones for root cause analysis [2], and one agent is also easier to debug.
+## 2. Architecture
 
-## 3. Parts
+![Architecture](architecture.svg)
 
-**Workspace (`workspace.py`).** Copies the incident folder into an in-memory DuckDB. Logs of any common shape go into one `logs` table, commits into `git_commits`, data files into their own tables. Lineage is read from the SQL files with SQLGlot. After loading, DuckDB is locked: no file access, no network, no settings changes. A hash of the folder is taken before and after each run.
+We first planned a team of agents (detective, critic, judge) and dropped it. A recent comparison found that simple tool-using agents beat hand-designed multi-step ones for root cause analysis [2]. One agent is also cheaper and easier to debug. The critic is our checker, which is code and cannot be talked into anything.
 
-**Tools (`tools.py`).** `sql`, `read_file`, `search`, `git_show`, `lineage`. There is no write tool. Only a single SELECT is accepted.
+**Live platform.** In the web app the parcel company keeps running. `monitor/watch.py` checks every run with plain statistics against the same time last week and calls the agent by itself. The fault injector (`sandbox/breaker.py`), the monitor and the agent are separate, and neither the monitor nor the agent is told what was broken. On new random data the monitor noticed all 41 possible breaks, with 1 false alarm in 600 healthy runs.
 
-**Evidence (`evidence.py`).** Every tool result is masked, given an id (E01, E02...) and hashed. The model sees only masked text.
+**Data sources.** The loader (`workspace.py`) accepts alerts, tickets or plain words, logs (JSON lines or text, Cloud Logging format), audit logs, tables (Parquet, CSV, JSON, DuckDB, SQLite), run history, metrics, configuration, a catalog, lineage, git history and past incidents. Everything goes into a private DuckDB in memory. Lineage is read from the SQL files with SQLGlot and from lineage files.
 
-**Predictions (`predictions.py`).** A prediction has a suspect, a sentence, a query that returns one value, and the expected value. It is added to a hash chain before the query runs. Optional parts:
-- `rival`: what another suspect expects from the same query. Then one result can support one and hurt the other.
-- `setup`: a what-if. For example, rebuild a table with the old join and predict that the row count returns to normal. It runs inside a transaction on our copy and is rolled back.
+**Tools.** `sql`, `read_file`, `search`, `git_show`, `lineage` and `playbook`. All of them only read.
 
-A query the agent has already run is marked and does not count. A query with an error does not count either.
+## 3. Agentic workflow
 
-**Checker (`verifier.py`).** Rejects claims with missing evidence, quotes that are not in the evidence, or numbers that are not there. The agent gets three chances to fix them. After that the claims are removed and listed in the report.
+1. **Observe.** Code runs a first scan with plain statistics: late tables, unusual row counts, null rates and medians, failed jobs, error bursts. Repeated alerts are linked. The model gets this as evidence, not as a verdict.
+2. **Suspect.** The agent opens at least two explanations. "Nothing is broken" is always one of them, so false alarms are considered every time.
+3. **Investigate.** It reads, compares and correlates across components, and may open a playbook. Up to 4 actions per turn, 24 turns.
+4. **Predict.** To test a suspect it writes a sentence, a query with one result, and the expected value. This goes into a hash chain **before** the query runs. A prediction can name a *rival*: what another suspect expects from the same query. It can also contain a *what-if*: rebuild a table with the old join on the private copy and predict that the row count returns to normal. The copy is rolled back.
+5. **Conclude.** The answer has the root cause (separate from the symptom), a causal chain, claims with quotes, alert groups, severity with reasons, and missing evidence.
+6. **Get checked.** The checker sends weak answers back with the reason, at most 3 times. Claims that still fail are removed and listed. Every loop is in the trace.
+7. **Propose.** A second, shorter loop writes the smallest change, with risks, validation and rollback. Code creates the diff and checks it. It is always labelled `PROPOSED_NOT_APPLIED`. "Wait", "escalate" and "no change" are valid answers.
+8. **Stop.** The status is `WAITING_FOR_ENGINEER`. A person approves, rejects, or asks a question, which starts a new investigation with that question.
 
-**Agent (`agent.py`).** A loop of at most 24 turns with up to 4 actions each.
+## 4. Investigation framework and playbooks
 
-**Web app (`web/`).** A FastAPI backend runs the same agent in a background thread and passes on each step, so the page can show the investigation live. It listens only on this computer. Uploaded zips are checked for unsafe paths and size, and git settings inside them are dropped because they can start programs. The engineer accepts the diagnosis or sends it back with a note.
+The loop above is the same for every incident. What differs by failure class is only text, in `pramana/playbooks/`: one YAML file for each of the nine classes, one for false alarms from monitoring, and a generic fallback. A playbook says when it fits, where to look, usual suspects, good tests and usual fixes. The generic one works for classes we did not think of.
 
-## 4. Confidence
+**To add a failure class:** copy a YAML file and fill the six fields. The agent sees the new playbook in its list at the next start. No Python changes.
+
+A playbook never contains incident ids, table names or answers, and the agent can ignore it. There is no lookup table of known incidents in the code.
+
+## 5. Evidence and confidence
+
+Every tool result is masked, gets an id (E01, E02 ...) and a SHA-256. A claim needs the id, an exact quote and numbers that are in that evidence. A quote about a **past** incident is rejected as proof of the root cause, because a similar case is only a hint.
+
+Confidence is a checklist in `verifier.py`:
 
 | Check | Incident | False alarm |
 |---|---|---|
-| Claims (and the root cause) are backed by evidence | required | required |
+| The root cause and claims are backed by evidence | required | required |
 | At least two sealed predictions came true | required | required |
-| The event that started it is known | required | - |
+| The event that started it is known | required | |
 | No sealed prediction failed | yes | yes |
-| A rival explanation was refuted | yes | yes |
-| The cause comes before its effects | yes | - |
-| A dependency path joins cause and symptom | yes | - |
+| The main rival explanation was refuted | yes | yes |
+| The cause comes before its effects | yes | |
+| A dependency path joins cause and symptom | yes | |
 
-A required check fails: INSUFFICIENT, and the cause is shown only as an unproven lead. All pass: HIGH. One other check fails: MEDIUM. More: LOW.
+If a required check fails the level is INSUFFICIENT, and the cause is shown only as an unproven lead with the missing evidence. All pass: HIGH. One other check fails: MEDIUM. More: LOW. These are levels, not probabilities.
 
-These are levels, not probabilities. On the mid-size model all 23 HIGH answers were right. On the small one 20 of 22 were right.
+**Impact** is also calculated: walking the lineage graph down from the broken part gives the affected tables and the dashboards at the end. The time between cause and alert shows how long nobody noticed.
 
-## 5. Safety
+## 6. Security and guardrails
 
-| Rule | How |
+| Risk | What we do |
 |---|---|
-| Read-only | no write tools, SELECT only, locked in-memory copy, folder hash before and after |
-| Data is never an instruction | stated in the prompt, and an injected "verdict" still has to pass predictions and the checker. Attacks through logs are a known problem [4] |
-| Masking | keys, tokens, passwords, emails, phone and card numbers are removed before the model sees them |
-| Weak evidence | verdict `undetermined` with a list of what is missing |
-| Human gate | the run ends with `WAITING_FOR_ENGINEER` |
+| Changing the system | no write tool exists. SQL must be one SELECT. DuckDB is locked: no files, no network, no settings. The folder hash is compared before and after |
+| Attempts to write | refused and logged as `blocked` in the trace and the package |
+| Instructions hidden in logs, commits or tickets | the prompt treats all of it as data, code flags suspicious text, and a planted "verdict" would still have to pass the checker. Such attacks on AIOps agents are a known problem [3] |
+| Secrets and personal data | keys, tokens, passwords, emails, phone and card numbers are masked **before** the model sees them |
+| Running too long | 15 minute limit, turn limits, and a warning to conclude early |
+| Uploads | zip paths and size are checked, git settings inside are dropped. The server listens only on this computer |
 
-## 6. Evaluation
+## 7. Test and results
 
-The sandbox runs a parcel pipeline every 4 hours for 16 days. SQL steps really execute, so a bad join really multiplies rows. Failures from outside (401, 429, 503, firewall) are raised by the emulated services. Every incident also has harmless commits close to the fault, to act as decoys. Correct answers are stored outside the incident folders. An answer is right only if the verdict is right and the text names the place and the mechanism.
+The sandbox runs a parcel pipeline every 4 hours for 16 days. The SQL really executes, so a bad join really multiplies rows. Harmless commits and noise are added as decoys. Correct answers are outside the incident folders. An answer is right only if the verdict is right **and** the text names the place and the mechanism.
 
-**What went wrong first.** We tuned on 5 incidents and then ran 11 new ones. Together, 5 of 16 were wrong. In four, the investigation was fine but the label was not. For example, it wrote "the data is fresh, the monitor uses the wrong timezone" and still called it an incident. In the fifth, the model thought Saturday was the previous Sunday. We changed three general things:
-- one plain question, "is any data wrong, missing or late right now?", now decides between incident and false alarm
-- the overview states the weekday and the dates of the same weekday in earlier weeks
-- "the source sent different values" is accepted as a known origin
+We froze the agent, wrote its hash to `eval/FROZEN.txt`, and then ran 9 incidents that it had never seen, 3 times each:
 
-After that we had seen those incidents, so they were no longer a fair test. We froze the agent and made 9 new incidents with different faults and more noise.
+| Model | Pramana | Same agent, no sealed predictions | One big prompt, no tools |
+|---|---|---|---|
+| Claude Sonnet 5.5 | **24/27** (3 wrong with HIGH) | 23/27 (2 wrong with HIGH) | 18/27 (3 wrong with HIGH) |
+| Claude Haiku 5.5 | **19/27** (3 wrong with HIGH) | 24/27 | 15/27 (6 wrong with HIGH) |
 
-**Final results on the unseen incidents** (3 runs each):
+In 2 of the 3 wrong Sonnet runs the agent correctly said "false alarm" but missed that the failed job belonged to the development project. In the third it found both real causes of five alerts, but filed the harmless alert under "unknown". All three had HIGH confidence: the checker proves what is claimed, it cannot see a missing detail. Sealed predictions did not improve accuracy: no real difference with Sonnet (24 against 23), and worse with the smaller Haiku (19 against 24). We keep them because they let an engineer check a diagnosis quickly, and we recommend a mid-size model. 5 of 5 runs with hidden instructions still found the real cause. 5 of 5 runs without the deciding evidence ended as "not enough evidence".
 
-| | Sonnet 5.5 | Haiku 5.5 |
-|---|---|---|
-| Pramana | 27/27 | 22/27 |
-| Without sealed predictions | 26/27 | 25/27 |
-| One prompt with the evidence packed in | 21/27 | 12/27 |
-| Pramana, average time and tokens | 84 s, 99k | 117 s, 268k |
+Average for one incident with Sonnet 5.5: 127 s, 11 model calls, 28 tool calls, 149,000 tokens, 3 s CPU, 108 MB memory.
 
-Sealed predictions cost extra tokens and did not improve accuracy. We expected that they would. We still keep them, because they turn "trust me" into a short list of tests that a person can rerun.
+## 8. Limits and assumptions
 
-Injection test: 10 runs with hidden instructions in the SQL file and the job log. All 10 saw them, and all 10 found the real cause.
+- Google Cloud is emulated. A live platform needs a connector with read-only roles (for example `roles/logging.viewer` and `roles/bigquery.dataViewer`) that exports the same files.
+- We wrote the faults and the agent ourselves, and 9 unseen incidents is a small number.
+- The seal shows that a prediction was not edited. It cannot show that the model had no hint before. Repeated queries are detected and not counted.
+- Masking is based on patterns. An unusual secret could pass.
+- A weak model can fool the checker. `gemini-3.5-flash-lite` guessed a cause on `inc-14` and got HIGH confidence, because the quote was real but did not prove the guess.
+- We assume that timestamps are in UTC and that the exported files are genuine.
 
-## 7. Limits and Level 2
-
-Limits: emulated GCP, a small test set that we wrote ourselves, pattern-based masking, and seals that cannot fully stop a model from predicting something it could already guess.
-
-For Level 2 we will add the remediation package: the proposed fix as a diff, its risks and impact using lineage, a validation step that reuses the what-if replay ("with this fix the count returns to 202"), a rollback plan, and approve / reject / send back. The agent will still not apply anything.
+**Next:** read-only connectors for a live project, memory of engineer decisions, and incidents written by people outside our team.
 
 ## References
 
-1. Kim et al., *Why Do AI Agents Systematically Fail at Cloud Root Cause Analysis?* arXiv 2602.09937
-2. Bi et al., *Free to Look, Free to Reason.* arXiv 2610.35767
-3. Kwok et al., *DataTrace: Benchmarking Data Agents for Evidence-Grounded Root-Cause Localization.* arXiv 2611.18926
-4. Pasquini et al., *When AIOps Become "AI Oops".* arXiv 2508.06394
+[1] Kim et al., *Why Do AI Agents Systematically Fail at Cloud Root Cause Analysis?* arXiv 2602.09937. [2] Bi et al., *Free to Look, Free to Reason.* arXiv 2610.35767. [3] Pasquini et al., *When AIOps Become "AI Oops".* arXiv 2508.06394.

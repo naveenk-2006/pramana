@@ -1,0 +1,569 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Pramana approval package",
+ "description": "One document per incident. Written by pramana/package.py.",
+ "type": "object",
+ "required": [
+  "schema_version",
+  "incident",
+  "signal",
+  "root_cause",
+  "causal_chain",
+  "timeline",
+  "hypotheses",
+  "claims",
+  "dependencies",
+  "confidence",
+  "limits",
+  "recommendation",
+  "investigation",
+  "evidence",
+  "approval",
+  "usage"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "1.0"
+  },
+  "created_at": {
+   "type": "string"
+  },
+  "incident": {
+   "type": "object",
+   "description": "Identifier, summary, classification, severity and affected parts",
+   "required": [
+    "id",
+    "verdict",
+    "summary",
+    "severity",
+    "affected_components"
+   ],
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "verdict": {
+     "enum": [
+      "incident",
+      "false_alarm",
+      "undetermined"
+     ]
+    },
+    "summary": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "failure_class": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "name of the playbook class"
+    },
+    "severity": {
+     "type": "object",
+     "description": "level and reason from the model, factors with evidence, and values measured by code",
+     "required": [
+      "level",
+      "factors",
+      "measured"
+     ],
+     "properties": {
+      "level": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "reason": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "factors": {
+       "type": "object"
+      },
+      "measured": {
+       "type": "object"
+      }
+     }
+    },
+    "symptom": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "first_affected_component": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "affected_components": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "impact": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "signal": {
+   "type": "object",
+   "description": "The alerts as they came in, and how they belong together",
+   "required": [
+    "alerts",
+    "groups"
+   ],
+   "properties": {
+    "alerts": {
+     "type": "array"
+    },
+    "groups": {
+     "type": "array",
+     "description": "alerts, kind (main, independent, false_alarm, unknown), why, evidence"
+    },
+    "repeated_alerts": {
+     "type": "object",
+     "description": "later alert: earlier alert with the same content"
+    }
+   }
+  },
+  "root_cause": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "component, what, when, origin, evidence, quote. null unless it is proven"
+  },
+  "unproven_lead": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "best idea when it is not proven"
+  },
+  "causal_chain": {
+   "type": "array",
+   "description": "ts, component, event, evidence, quote: from the first cause to the symptom"
+  },
+  "timeline": {
+   "type": "array",
+   "description": "all dated events in order: causes, harmless context and alerts"
+  },
+  "hypotheses": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "outcome"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "component": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "outcome": {
+      "enum": [
+       "accepted",
+       "rejected",
+       "open",
+       "not proven"
+      ]
+     },
+     "reason": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "predictions_passed": {
+      "type": "integer"
+     },
+     "predictions_failed": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  "claims": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "text",
+     "evidence",
+     "quote"
+    ],
+    "properties": {
+     "text": {
+      "type": "string"
+     },
+     "evidence": {
+      "type": [
+       "array",
+       "string"
+      ]
+     },
+     "quote": {
+      "type": "string"
+     }
+    }
+   },
+   "description": "every claim with an exact quote from the evidence"
+  },
+  "dependencies": {
+   "type": "object",
+   "description": "from the lineage graph",
+   "required": [
+    "upstream",
+    "downstream"
+   ],
+   "properties": {
+    "upstream": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "downstream": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "confidence": {
+   "type": "object",
+   "description": "Computed by code",
+   "required": [
+    "level",
+    "checks"
+   ],
+   "properties": {
+    "level": {
+     "enum": [
+      "HIGH",
+      "MEDIUM",
+      "LOW",
+      "INSUFFICIENT"
+     ]
+    },
+    "checks": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "check",
+       "ok",
+       "detail"
+      ],
+      "properties": {
+       "check": {
+        "type": "string"
+       },
+       "ok": {
+        "type": "boolean"
+       },
+       "detail": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "set_by": {
+     "type": "string"
+    }
+   }
+  },
+  "limits": {
+   "type": "object",
+   "description": "What is not known",
+   "required": [
+    "missing_evidence",
+    "unavailable_sources",
+    "assumptions",
+    "removed_claims"
+   ],
+   "properties": {
+    "missing_evidence": {
+     "type": [
+      "array",
+      "string"
+     ]
+    },
+    "unavailable_sources": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "assumptions": {
+     "type": [
+      "array",
+      "string"
+     ]
+    },
+    "removed_claims": {
+     "type": "array"
+    }
+   }
+  },
+  "recommendation": {
+   "type": "object",
+   "description": "What should change. The agent never applies it.",
+   "required": [
+    "status",
+    "action",
+    "title"
+   ],
+   "properties": {
+    "status": {
+     "const": "PROPOSED_NOT_APPLIED"
+    },
+    "action": {
+     "enum": [
+      "code_change",
+      "config_change",
+      "infrastructure_change",
+      "permission_change",
+      "data_correction",
+      "alert_rule_change",
+      "wait",
+      "escalate",
+      "collect_evidence",
+      "no_change",
+      null
+     ]
+    },
+    "title": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "why": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "target": {
+     "type": [
+      "object",
+      "string",
+      "null"
+     ],
+     "description": "repository, path and component to change"
+    },
+    "diff": {
+     "type": "string",
+     "description": "unified diff made by code from the proposed edits, empty when no file changes"
+    },
+    "checks": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "what code verified about the diff"
+    },
+    "open_problems": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "what the checker could not accept"
+    },
+    "steps": {
+     "type": [
+      "array",
+      "string",
+      "null"
+     ],
+     "description": "steps for the engineer when no file changes"
+    },
+    "data_repair": {
+     "description": "stored windows to rebuild, and in which order"
+    },
+    "risks": {
+     "type": [
+      "array",
+      "string",
+      "null"
+     ],
+     "description": "risk and mitigation"
+    },
+    "validation": {
+     "type": [
+      "array",
+      "string",
+      "null"
+     ],
+     "description": "checks after the change with expected values"
+    },
+    "rollback": {
+     "type": [
+      "array",
+      "string",
+      "null"
+     ],
+     "description": "how and when to undo it"
+    },
+    "alternatives": {},
+    "what_if": {
+     "type": "array",
+     "description": "the fix replayed on a private copy of the tables, as sealed predictions"
+    },
+    "impacted_components": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "everything downstream of the change, from lineage"
+    }
+   }
+  },
+  "investigation": {
+   "type": "object",
+   "description": "How the agent worked. The full trace is in trace.jsonl",
+   "required": [
+    "steps",
+    "loops",
+    "playbooks",
+    "suspicious_text",
+    "blocked_requests",
+    "predictions",
+    "trace_file"
+   ],
+   "properties": {
+    "steps": {
+     "type": "integer"
+    },
+    "tool_calls": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "loops": {
+     "type": "array",
+     "description": "times the checker sent the work back, with the reason"
+    },
+    "sources_used": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "playbooks": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "suspicious_text": {
+     "type": "array",
+     "description": "text in the evidence that tries to give orders to the agent"
+    },
+    "blocked_requests": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "requests refused because they do not only read"
+    },
+    "predictions": {
+     "type": "array",
+     "description": "sealed predictions with query, expected value, real value and hash"
+    },
+    "trace_file": {
+     "type": "string"
+    }
+   }
+  },
+  "evidence": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "tool",
+     "request",
+     "sha256",
+     "text"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "tool": {
+      "type": "string"
+     },
+     "request": {},
+     "sha256": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "approval": {
+   "type": "object",
+   "description": "Filled in by the engineer in the web app",
+   "required": [
+    "status",
+    "options",
+    "decision",
+    "applied_by_agent"
+   ],
+   "properties": {
+    "status": {
+     "type": "string"
+    },
+    "options": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "decision": {
+     "enum": [
+      "approve",
+      "reject",
+      "request_investigation",
+      null
+     ]
+    },
+    "applied_by_agent": {
+     "const": false
+    }
+   }
+  },
+  "usage": {
+   "type": "object",
+   "description": "model, calls, tokens, time, CPU, memory and external services"
+  }
+ }
+}
