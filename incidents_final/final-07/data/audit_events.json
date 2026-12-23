@@ -1,0 +1,23 @@
+[
+ {
+  "event_time": "2026-12-02 20:00:00",
+  "principal": "fatima@parcel.example",
+  "method": "storage.buckets.update",
+  "resource": "parcel-archive",
+  "detail": "{\"lifecycle_days\": 90}"
+ },
+ {
+  "event_time": "2026-12-08 11:26:00",
+  "principal": "netops@parcel.example",
+  "method": "cloudsql.instances.patch",
+  "resource": "shipments-db",
+  "detail": "{\"before\": {\"max_connections\": 200}, \"after\": {\"max_connections\": 20}}"
+ },
+ {
+  "event_time": "2026-12-08 13:01:00",
+  "principal": "fatima@parcel.example",
+  "method": "partner.clients.update",
+  "resource": "sa-partner",
+  "detail": "{\"action\": \"REMOVE\", \"scope\": \"customs.read\"}"
+ }
+]

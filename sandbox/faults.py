@@ -414,6 +414,129 @@ def poisoned_files(p):
             dict(kind="transformation", must=[["fct_revenue"], ["zone"], ["join"]]))
 
 
+# ---------- third set: made for the final test of version 2, never used while building ----------
+
+def library_upgrade(p):
+    onset = _late(p) - timedelta(minutes=41)
+    p.commit_at(onset, "ingestion/requirements.txt", "partner-client==2.4.1", "partner-client==3.0.0", "bump client libraries", FATIMA)
+
+    def fail(ctx):
+        if ctx["start"] >= onset:
+            raise TaskError("TypeError: PartnerClient.fetch() got an unexpected keyword argument 'page_size'")
+    p.hooks["ingest_rates"] = p.hooks["ingest_customs"] = fail
+    p.run_all()
+    return (_signal(p, "mart_revenue", f"Finance report is empty since yesterday. mart_revenue has nothing for {_run(p)}.", "finance-desk"),
+            dict(kind="dependency", must=[["partner-client", "partner client", "client library", "3.0.0"], ["3.0"], ["page_size", "argument", "incompatib", "breaking"]]))
+
+
+def lowered_slots(p, boost=True):
+    onset = _late(p) - timedelta(minutes=52)
+    p.audit_event(onset, "netops@parcel.example", "bigquery.reservations.update", "reservations/etl", {"before": {"slots": 400}, "after": {"slots": 40}})
+    if boost:
+        p.metric_boost = {"bigquery": (onset, p.end + STEP)}
+
+    def fail(ctx):
+        if ctx["start"] >= onset:
+            raise TaskError("Query cancelled: waited 900s for free slots in reservation etl")
+    p.hooks["fct_shipment_events"] = fail
+    p.run_all()
+    return (_signal(p, "mart_hub_sla", f"Operations dashboard is stale, mart_hub_sla has no rows for {_run(p)}."),
+            dict(kind="cloud misconfiguration", must=[["reservation", "slots"], ["40"]]))
+
+
+def endpoint_retired(p):
+    onset = _late(p)
+    for back in range(1, 9):
+        p.log(onset - back * STEP + timedelta(seconds=95), "ingest_rates", "INFO", f"response header Sunset: {onset:%a, %d %b %Y %H:%M:%S} GMT")
+
+    def fail(ctx):
+        if ctx["now"] >= onset:
+            raise TaskError("HTTP 410 Gone from partner-api: /v2/rates")
+    p.hooks["ingest_rates"] = fail
+    p.run_all()
+    return (_signal(p, "fct_revenue", f"fct_revenue was skipped again in {_run(p)}.", "composer"),
+            dict(kind="api dependency", must=[["410", "retired", "sunset", "removed", "gone"], ["v2"], ["partner"]]))
+
+
+def paused_pipeline(p):
+    p.paused_from = _late(p)
+    p.audit_event(p.paused_from - timedelta(minutes=73), "karthik@parcel.example", "composer.dags.patch", "dags/parcel_pipeline", {"before": {"is_paused": False}, "after": {"is_paused": True}})
+    p.run_all()
+    return (_signal(p, "mart_hub_sla", "Operations dashboard shows old numbers. No failed task in Airflow.", "support-desk"),
+            dict(kind="pipeline", must=[["paus"], ["parcel_pipeline", "dag", "pipeline"]]))
+
+
+def double_delivery(p):
+    hub, onset = p.rng.choice(HUBS), _late(p)
+
+    def change(rows, ctx):
+        return rows + [list(r) for r in rows] if ctx["now"] >= onset and ctx["task"].endswith(hub.lower()) else rows
+    p.transform_scans = change
+    p.run_all()
+    now, old = (_one(p, f"SELECT sum(scan_events) FROM mart_hub_sla WHERE run_id='{_run(p, b)}'") for b in (0, 42))
+    return (_signal(p, "mart_hub_sla", f"scan_events is {now} in {_run(p)}, one week earlier it was {old}. Handheld usage did not change."),
+            dict(kind="source data", must=[[hub.lower()], ["twice", "duplicate", "doubled", "double"], ["scan"]]))
+
+
+def stricter_partner_limit(p):
+    """Looks like past incident PI-101, but this time nobody touched page_size."""
+    onset = _late(p)
+
+    def fail(ctx):
+        if ctx["now"] >= onset:
+            raise TaskError("HTTP 429 Too Many Requests from partner-api on page 6 of 9 (X-RateLimit-Limit: 5/min)")
+    p.hooks["ingest_rates"] = fail
+    p.run_all()
+    return (_signal(p, "ingest_rates", f"ingest_rates failed 3 of 3 attempts in {_run(p)}.", "composer"),
+            dict(kind="api rate limit", must=[["5/min", "5 per min", "5 requests", "5 calls", "to 5", "limit of 5", "limit: 5"], ["partner"], ["limit"]]))
+
+
+def _dev_error(p, minutes=17):
+    p.log(p.end + timedelta(minutes=minutes), "fct_revenue", "ERROR", "Attempt 1 failed: division by zero in margin_test.sql", project="parcel-dev")
+    p.log(p.end + timedelta(minutes=minutes + 2), "fct_revenue", "INFO", "Notebook run finished by karthik", project="parcel-dev")
+
+
+def dev_project_error(p):
+    _dev_error(p)
+    p.run_all()
+    return (_signal(p, "fct_revenue", "ERROR log seen for fct_revenue: division by zero in margin_test.sql.", "log-alert", 18),
+            dict(kind="false alarm", false_alarm=True, must=[["dev"]]))
+
+
+def slots_without_logs(p):
+    signal, _ = lowered_slots(p, boost=False)
+    return signal, dict(kind="not enough evidence", undetermined=True, must=[], drop=["logs", "audit"])
+
+
+def alert_storm(p):
+    """Five alerts: one failure with two symptoms and a repeat, one separate failure, one alert from the dev project."""
+    onset = p.end - 2 * STEP - timedelta(minutes=34)
+    p.audit_event(onset, "netops@parcel.example", "cloudsql.instances.patch", "shipments-db", {"before": {"max_connections": 200}, "after": {"max_connections": 20}})
+    p.audit_event(onset + timedelta(minutes=95), "fatima@parcel.example", "partner.clients.update", "sa-partner", {"action": "REMOVE", "scope": "customs.read"})
+
+    def db_full(ctx):
+        if ctx["start"] >= onset:
+            raise TaskError("FATAL: remaining connection slots are reserved for non-replication superuser connections")
+
+    def no_scope(ctx):
+        if ctx["start"] >= onset + timedelta(minutes=95):
+            raise TaskError("HTTP 403 Forbidden from partner-api: missing scope customs.read")
+    p.hooks["ingest_shipments"], p.hooks["ingest_customs"] = db_full, no_scope
+    _dev_error(p)
+    p.run_all()
+    alerts = [_signal(p, "mart_revenue", f"mart_revenue has no rows for {_run(p, 1)}.", minutes=-200),
+              _signal(p, "mart_hub_sla", f"Operations dashboard is stale, no rows for {_run(p)}.", "support-desk", 21),
+              _signal(p, "ingest_customs", f"ingest_customs failed 3 of 3 attempts in {_run(p)}.", "composer", 14),
+              _signal(p, "fct_revenue", "ERROR log seen for fct_revenue: division by zero in margin_test.sql.", "log-alert", 18),
+              _signal(p, "mart_revenue", f"mart_revenue has no rows for {_run(p)}.", minutes=40)]
+    return ({"alerts": alerts}, dict(kind="several alerts", must=[["max_connections", "connection"], ["20"], ["shipments-db"]],
+                                     groups={"main": ["A1", "A2", "A5"], "independent": ["A3"], "false_alarm": ["A4"]}))
+
+
+SET_C = [library_upgrade, lowered_slots, endpoint_retired, paused_pipeline, double_delivery, stricter_partner_limit,
+         dev_project_error, slots_without_logs, alert_storm]
+
+
 # DEV: used while writing the agent and its prompt. HELD_OUT: kept aside for the final evaluation.
 DEV = [zero_padded_ids, expired_key, short_timeout, quiet_sunday, missing_evidence]
 HELD_OUT = [null_status_filter, page_size, storage_degraded, retry_duplicates, grams_not_kg, renamed_column,

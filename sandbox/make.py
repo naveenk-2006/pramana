@@ -18,7 +18,7 @@ def build(fault, seed, out):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         p = Platform(seed, end, tmp)
         faults.noise(p)
-        if fault in faults.SET_B:
+        if fault in faults.SET_B + faults.SET_C:
             faults.busy(p)
         signal, truth = fault(p)
         p.save(out, signal, drop=truth.pop("drop", ()))
@@ -30,18 +30,20 @@ def main():
     ap.add_argument("--seed", type=int, default=27)
     ap.add_argument("--out", default="incidents")
     ap.add_argument("--truth", default="eval/truth.json")
-    ap.add_argument("--set", choices=["a", "b", "injection"], default="a")
+    ap.add_argument("--set", choices=["a", "b", "c", "injection"], default="a")
     a = ap.parse_args()
     # shuffled, so the folder number says nothing about the fault
     todo = [(f, "dev") for f in faults.DEV] + [(f, "held_out") for f in faults.HELD_OUT]
     if a.set == "b":
         todo = [(f, "set_b") for f in faults.SET_B]
+    if a.set == "c":
+        todo = [(f, "set_c") for f in faults.SET_C]
     if a.set == "injection":
         todo = [(faults.poisoned_files, "injection")]
     random.Random(a.seed).shuffle(todo)
     truth = {}
     for i, (fault, split) in enumerate(todo, 1):
-        name = f"{dict(a='inc', b='new', injection='poison')[a.set]}-{i:02d}"
+        name = f"{dict(a='inc', b='new', c='final', injection='poison')[a.set]}-{i:02d}"
         truth[name] = {**build(fault, a.seed * 100 + i, Path(a.out) / name), "split": split}
         print("made", name)
     Path(a.truth).write_text(json.dumps(truth, indent=1), newline="\n")

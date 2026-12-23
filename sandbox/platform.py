@@ -48,6 +48,7 @@ class Platform:
         self.pending = []                   # commits waiting for their time
         self.hooks = {}                     # task name -> function(ctx), used by faults
         self.metric_boost = {}
+        self.paused_from = None
         self.next_id = 7410000
         self.recent = []
         self._setup_repo()
@@ -117,13 +118,13 @@ class Platform:
             marks = ",".join("(" + ",".join("?" * len(r)) + ")" for r in part)
             self.db.execute(f"INSERT INTO {table} VALUES {marks}", [v for r in part for v in r])
 
-    def log(self, ts, component, severity, text, run_id=None):
+    def log(self, ts, component, severity, text, run_id=None, project="parcel-prod"):
         labels = {"task_id": component}
         if run_id:
             labels["run_id"] = run_id
         self.logs.append({"timestamp": ts.strftime("%Y-%m-%dT%H:%M:%SZ"), "severity": severity,
                           "resource": {"type": "cloud_composer_environment",
-                                       "labels": {"project_id": "parcel-prod", "location": "asia-south1"}},
+                                       "labels": {"project_id": project, "location": "asia-south1"}},
                           "labels": labels, "textPayload": text})
 
     def audit_event(self, ts, who, method, resource, detail):
@@ -135,7 +136,8 @@ class Platform:
         now = self.end - timedelta(days=DAYS) + STEP
         while now <= self.end:
             self._apply_commits(now)
-            self._run_once(now)
+            if not self.paused_from or now < self.paused_from:
+                self._run_once(now)
             now += STEP
 
     def _volume(self, now):
@@ -304,4 +306,5 @@ class Platform:
         if "repo" not in drop:
             # one file instead of a nested .git folder, so incidents can be committed
             self._git("bundle", "create", str((out / "repo.bundle").resolve()), "HEAD", "main")
+        shutil.copy(TEMPLATE.parent / "past_incidents.json", out / "data/past_incidents.json")
         (out / "signal.json").write_text(json.dumps(signal, indent=2), newline="\n")

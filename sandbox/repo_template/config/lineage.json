@@ -1,0 +1,23 @@
+{"edges": [
+ ["shipments-db", "ingest_shipments"],
+ ["ingest_shipments", "raw_shipments"],
+ ["partner-api", "ingest_rates"],
+ ["partner-api", "ingest_customs"],
+ ["ingest_rates", "raw_rates"],
+ ["ingest_customs", "raw_customs"],
+ ["raw_customs", "customs_worklist"],
+ ["mart_hub_sla", "operations_dashboard"],
+ ["mart_hub_sla", "export_tracking_portal"],
+ ["export_tracking_portal", "customer_tracking_portal"],
+ ["mart_revenue", "finance_report"],
+ ["cloud-storage", "ingest_scans_blr"],
+ ["ingest_scans_blr", "raw_scans"],
+ ["cloud-storage", "ingest_scans_del"],
+ ["ingest_scans_del", "raw_scans"],
+ ["cloud-storage", "ingest_scans_bom"],
+ ["ingest_scans_bom", "raw_scans"],
+ ["cloud-storage", "ingest_scans_maa"],
+ ["ingest_scans_maa", "raw_scans"],
+ ["cloud-storage", "ingest_scans_hyd"],
+ ["ingest_scans_hyd", "raw_scans"]
+]}

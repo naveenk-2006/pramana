@@ -1,0 +1,16 @@
+[
+ {
+  "event_time": "2026-12-03 16:00:00",
+  "principal": "fatima@parcel.example",
+  "method": "storage.buckets.update",
+  "resource": "parcel-archive",
+  "detail": "{\"lifecycle_days\": 90}"
+ },
+ {
+  "event_time": "2026-12-07 22:47:00",
+  "principal": "karthik@parcel.example",
+  "method": "composer.dags.patch",
+  "resource": "dags/parcel_pipeline",
+  "detail": "{\"before\": {\"is_paused\": false}, \"after\": {\"is_paused\": true}}"
+ }
+]

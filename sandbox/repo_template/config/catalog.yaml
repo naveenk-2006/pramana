@@ -1,0 +1,24 @@
+# Who owns what, how important it is and how fresh it has to be.
+mart_hub_sla:
+  owner: operations
+  tier: 1
+  sla: fresh within 300 minutes
+  used_by: [operations dashboard, customer tracking portal]
+mart_revenue:
+  owner: finance
+  tier: 1
+  sla: fresh within 300 minutes
+  used_by: [daily finance report]
+fct_shipment_events:
+  owner: data-platform
+  tier: 2
+  used_by: [mart_hub_sla]
+fct_revenue:
+  owner: data-platform
+  tier: 2
+  used_by: [mart_revenue]
+raw_customs:
+  owner: customs desk
+  tier: 3
+  sla: complete by the end of the day
+  used_by: [customs desk worklist]

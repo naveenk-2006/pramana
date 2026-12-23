@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-3245",
+  "raised_at": "2026-12-08 12:48:00",
+  "source": "composer",
+  "component": "fct_revenue",
+  "message": "fct_revenue was skipped again in run_20261208_1200."
+}

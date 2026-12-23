@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-4780",
+  "raised_at": "2026-12-17 12:48:00",
+  "source": "data-monitor",
+  "component": "mart_hub_sla",
+  "message": "scan_events is 225 in run_20261217_1200, one week earlier it was 191. Handheld usage did not change."
+}

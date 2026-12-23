@@ -1,0 +1,39 @@
+{
+  "alerts": [
+    {
+      "signal_id": "SIG-4565",
+      "raised_at": "2026-12-08 16:40:00",
+      "source": "data-monitor",
+      "component": "mart_revenue",
+      "message": "mart_revenue has no rows for run_20261208_1600."
+    },
+    {
+      "signal_id": "SIG-6065",
+      "raised_at": "2026-12-08 20:21:00",
+      "source": "support-desk",
+      "component": "mart_hub_sla",
+      "message": "Operations dashboard is stale, no rows for run_20261208_2000."
+    },
+    {
+      "signal_id": "SIG-1714",
+      "raised_at": "2026-12-08 20:14:00",
+      "source": "composer",
+      "component": "ingest_customs",
+      "message": "ingest_customs failed 3 of 3 attempts in run_20261208_2000."
+    },
+    {
+      "signal_id": "SIG-6266",
+      "raised_at": "2026-12-08 20:18:00",
+      "source": "log-alert",
+      "component": "fct_revenue",
+      "message": "ERROR log seen for fct_revenue: division by zero in margin_test.sql."
+    },
+    {
+      "signal_id": "SIG-6727",
+      "raised_at": "2026-12-08 20:40:00",
+      "source": "data-monitor",
+      "component": "mart_revenue",
+      "message": "mart_revenue has no rows for run_20261208_2000."
+    }
+  ]
+}

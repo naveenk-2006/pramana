@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-6213",
+  "raised_at": "2026-12-15 16:48:00",
+  "source": "composer",
+  "component": "ingest_rates",
+  "message": "ingest_rates failed 3 of 3 attempts in run_20261215_1600."
+}

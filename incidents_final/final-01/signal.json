@@ -1,0 +1,7 @@
+{
+  "signal_id": "SIG-3899",
+  "raised_at": "2026-12-16 20:48:00",
+  "source": "finance-desk",
+  "component": "mart_revenue",
+  "message": "Finance report is empty since yesterday. mart_revenue has nothing for run_20261216_2000."
+}

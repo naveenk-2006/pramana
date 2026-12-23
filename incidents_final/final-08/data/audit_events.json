@@ -1,0 +1,16 @@
+[
+ {
+  "event_time": "2026-12-05 12:00:00",
+  "principal": "fatima@parcel.example",
+  "method": "storage.buckets.update",
+  "resource": "parcel-archive",
+  "detail": "{\"lifecycle_days\": 90}"
+ },
+ {
+  "event_time": "2026-12-10 03:08:00",
+  "principal": "netops@parcel.example",
+  "method": "bigquery.reservations.update",
+  "resource": "reservations/etl",
+  "detail": "{\"before\": {\"slots\": 400}, \"after\": {\"slots\": 40}}"
+ }
+]
