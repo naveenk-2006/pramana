@@ -5,23 +5,51 @@
     "raised_at": "2026-12-18 20:48:00",
     "source": "support-desk",
     "component": "export_tracking_portal",
-    "message": "Customer tracking portal shows data older than 4 hours."
+    "message": "Customer tracking portal shows data older than 4 hours.",
+    "alert": "A1"
   },
+  "alerts": [
+    {
+      "signal_id": "SIG-9998",
+      "raised_at": "2026-12-18 20:48:00",
+      "source": "support-desk",
+      "component": "export_tracking_portal",
+      "message": "Customer tracking portal shows data older than 4 hours.",
+      "alert": "A1"
+    }
+  ],
+  "repeated_alerts": {},
   "answer": {
     "harm": "yes",
     "verdict": "undetermined",
     "suspect": "S1",
-    "domain": "data pipeline",
+    "domain": "auth, permissions or connectivity",
     "severity": "medium",
-    "severity_reason": "The customer-facing portal has been stale for more than 4 hours, but upstream data is intact and fresh and nothing is lost, so the backlog can be exported once the task works again.",
-    "summary": "The export_tracking_portal task failed on all 3 attempts for run_20261218_2000 (20:10 to 20:20 UTC) after 95 straight successes, so the portal still shows the 16:10 export. All upstream ingest, staging, fact and mart tasks succeeded and the data is fresh to 19:59. Logs and commits are empty, so the reason for the failure cannot be determined from the available evidence.",
+    "severity_reason": "The customer tracking portal has been stale for about 277 minutes. The upstream marts are complete, so only the export is affected and nothing is corrupted. It stays stale until the export is fixed.",
+    "severity_factors": {
+      "freshness": {
+        "text": "The last successful export ended at 16:11:08 and the portal was 277 minutes stale when the signal was raised.",
+        "evidence": [
+          "E22"
+        ]
+      },
+      "criticality": {
+        "text": "export_tracking_portal feeds the customer tracking portal. A past stale-portal incident was also handled as a real incident.",
+        "evidence": [
+          "E12"
+        ]
+      }
+    },
+    "symptom": "The customer tracking portal shows data older than 4 hours.",
+    "first_affected": "export_tracking_portal",
+    "summary": "export_tracking_portal failed 3 times in run_20261218_2000 and wrote 0 rows, so the portal kept the 16:00 data. All upstream tasks and marts for that run succeeded and look normal, so the fault is in the export step. The cause cannot be proven because logs, git history, config and audit events are not available. An expired or revoked sa-export credential, as in PI-112, is plausible but not confirmed.",
     "root_cause": {
       "component": "export_tracking_portal",
-      "what": "The export_tracking_portal task (service account sa-export) began failing at run_20261218_2000 with 0 rows written on every attempt. The reason is not recorded: logs and git history are empty.",
+      "what": "The export task under sa-export started failing with 0 rows at the 20:00 run, after 95 successful exports. The reason for the failure is not visible in the available data.",
       "when": "2026-12-18 20:10:57",
       "origin": "unknown",
       "evidence": [
-        "E06"
+        "E04"
       ],
       "quote": "2026-12-18 20:10:57"
     },
@@ -29,25 +57,25 @@
       {
         "ts": "2026-12-18 20:10:57",
         "component": "export_tracking_portal",
-        "event": "First export attempt for run_20261218_2000 failed with 0 rows written",
+        "event": "The first export attempt of run_20261218_2000 failed and wrote 0 rows.",
         "evidence": [
-          "E06"
+          "E04"
         ],
         "quote": "2026-12-18 20:10:57"
       },
       {
         "ts": "2026-12-18 20:20:57",
         "component": "export_tracking_portal",
-        "event": "Third and final attempt failed, so no export succeeded after 16:10",
+        "event": "The third and last retry failed too, so the portal was not refreshed.",
         "evidence": [
-          "E06"
+          "E04"
         ],
-        "quote": "failed | 0 | 3"
+        "quote": "2026-12-18 20:20:57"
       },
       {
         "ts": "2026-12-18 20:48:00",
         "component": "export_tracking_portal",
-        "event": "Support desk reported portal data older than 4 hours",
+        "event": "Support desk reported that the portal data is older than 4 hours.",
         "evidence": [
           "E01"
         ],
@@ -56,71 +84,207 @@
     ],
     "claims": [
       {
-        "text": "All three attempts of export_tracking_portal for run_20261218_2000 failed with 0 rows written, while the earlier runs wrote 5 rows each.",
+        "text": "All 3 attempts of export_tracking_portal in run_20261218_2000 failed with 0 rows written, while all upstream tasks of that run succeeded.",
         "evidence": [
-          "E15"
+          "E04"
         ],
-        "quote": "failed | 3 | 40 | 40 | 0 | 0"
+        "quote": "failed | 0 | 3"
       },
       {
-        "text": "The last successful export started at 16:10:28, 278 minutes before the signal at 20:48.",
+        "text": "The only non-successful job runs in the whole history are these 3 export attempts under sa-export, which points to the export step and not to ingest or transform.",
         "evidence": [
-          "E21"
+          "E18"
         ],
-        "quote": "278"
+        "quote": "export_tracking_portal | sa-export | failed | 3"
       },
       {
-        "text": "Upstream data is fresh: the newest scan in the raw, staging and fact tables is 19:59, so the staleness comes from the export step and not from ingestion.",
+        "text": "The 20:00 marts hold valid values: 5 hubs and no null or non-positive revenue or counts. The export rejecting bad data was tested as S2 and ruled out.",
         "evidence": [
-          "E03"
-        ],
-        "quote": "2026-12-18 19:59:00"
-      },
-      {
-        "text": "Every other task in run_20261218_2000, including mart_hub_sla and mart_revenue, succeeded, and the failure is limited to the export task.",
-        "evidence": [
+          "E13",
           "E14"
         ],
-        "quote": "mart_revenue | run_20261218_2000 | success | 5"
+        "quote": "run_20261218_2000 | 5 | 0 | 0"
       },
       {
-        "text": "No failed job run exists outside the sa-export account, which fits an export-specific problem but does not show its cause.",
+        "text": "The last successful export ended at 16:11:08, so the portal was 277 minutes stale when the signal was raised.",
         "evidence": [
-          "E20"
+          "E22"
         ],
-        "quote": "actual value = 0"
+        "quote": "2026-12-18 16:11:08 | 2026-12-18 20:21:37 | 277"
+      },
+      {
+        "text": "A past incident, PI-112, had the same symptom (stale tracking portal) and was caused by an expired service account key. This is a hint only and is not evidence for this case.",
+        "evidence": [
+          "E12"
+        ],
+        "quote": "The service account key had expired"
       }
     ],
     "ruled_out": [
       {
         "suspect": "S2",
-        "why": "A dependency outage would show elevated error rates or latency near 20:00. The maximum error rate was 0.006, and the dependency metrics at 20:00 were normal. The prediction failed and the rival passed."
+        "why": "The 20:00 mart_revenue and mart_hub_sla rows have no nulls or non-positive values, so the prediction that the data is bad failed (E14)."
       },
       {
         "suspect": "S0",
-        "why": "Not a false alarm: the export has failed since 20:10 and the portal is serving the 16:10 snapshot, 278 minutes old at the time of the signal."
+        "why": "Nothing is normal here. The export wrote 0 rows in 3 attempts and the portal was 277 minutes stale, which is a real harm."
       }
     ],
-    "impact": "The customer tracking portal serves the 16:10 export, 278 minutes old at 20:48. The run_20261218_2000 export (5 rows per run) was never delivered. Upstream tables are complete and current to 19:59.",
+    "impact": "The customer tracking portal still shows the 16:00 run. It missed the 20:00 refresh and was 277 minutes stale at 20:48. Upstream tables and marts are complete: 5 hubs in mart_hub_sla and mart_revenue for run_20261218_2000.",
     "missing_evidence": [
-      "Application logs for export_tracking_portal attempts at 20:10, 20:15 and 20:20 (the logs table is empty)",
-      "Git or deploy history for the export job and its config (git_commits is empty)",
-      "IAM or credential audit for sa-export, including key or token expiry around 20:10",
-      "Health and error responses from the portal or export destination, since service_metrics does not cover it"
+      "Export task logs with the actual error, for example an authentication error or a portal timeout",
+      "Audit or IAM events for sa-export and the expiry date of its key",
+      "Portal or export endpoint status around 20:10",
+      "Git or config history for the export job"
     ],
-    "notes": "S1 (access problem for sa-export) is only supported by the fact that all failures belong to sa-export, and only one task uses that account. It is not confirmed, so the origin is unknown. No instructions embedded in tool data were found."
+    "assumptions": [
+      "The failure is in the export step or its access to the portal, because upstream succeeded and the marts look valid.",
+      "The portal shows the output of the last successful export, from 16:11."
+    ],
+    "other_events": [
+      {
+        "ts": "2026-12-18 16:11:08",
+        "component": "export_tracking_portal",
+        "event": "Last successful export, after which the portal was no longer refreshed.",
+        "evidence": [
+          "E22"
+        ]
+      }
+    ],
+    "alert_groups": [
+      {
+        "alerts": [
+          "A1"
+        ],
+        "kind": "main",
+        "why": "The stale portal is explained by the failed exports in run_20261218_2000.",
+        "evidence": [
+          "E04",
+          "E22"
+        ]
+      }
+    ],
+    "notes": "S1 (sa-export credential or access) passed 2 predictions, but both were weak. Only the export task ever failed, so those checks cannot tell an expired credential from a portal-side fault. The three failed attempts took 40 seconds, the same as the successful ones (E17), which does not support a quick credential rejection. Verdict is undetermined because the available data does not show why the export failed."
   },
+  "impact": {
+    "first_affected": "export_tracking_portal",
+    "broken": [],
+    "downstream": [],
+    "upstream": [],
+    "end_consumers": [],
+    "downstream_count": 0,
+    "minutes_before_alert": null,
+    "graph": {
+      "edges": [],
+      "signal": []
+    }
+  },
+  "timeline": [
+    {
+      "ts": "2026-12-18 16:11:08",
+      "component": "export_tracking_portal",
+      "event": "Last successful export, after which the portal was no longer refreshed.",
+      "evidence": [
+        "E22"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-18 20:10:57",
+      "component": "export_tracking_portal",
+      "event": "The first export attempt of run_20261218_2000 failed and wrote 0 rows.",
+      "evidence": [
+        "E04"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-18 20:20:57",
+      "component": "export_tracking_portal",
+      "event": "The third and last retry failed too, so the portal was not refreshed.",
+      "evidence": [
+        "E04"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-18 20:48:00",
+      "component": "export_tracking_portal",
+      "event": "Support desk reported that the portal data is older than 4 hours.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-18 20:48:00",
+      "component": "export_tracking_portal",
+      "event": "Alert A1: Customer tracking portal shows data older than 4 hours.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "collect_evidence",
+    "title": "Collect the missing evidence before changing anything",
+    "why": "The cause is not proven, so any change would be a guess.",
+    "steps": [
+      "Export task logs with the actual error, for example an authentication error or a portal timeout",
+      "Audit or IAM events for sa-export and the expiry date of its key",
+      "Portal or export endpoint status around 20:10",
+      "Git or config history for the export job"
+    ],
+    "diff": "",
+    "checks": [],
+    "risks": [
+      {
+        "risk": "The problem continues while evidence is collected",
+        "mitigation": "Ask the owner of the failing component to look at it in parallel"
+      }
+    ],
+    "validation": [
+      "Run the investigation again when the missing evidence is available"
+    ],
+    "rollback": [
+      "Nothing was changed"
+    ],
+    "what_if": []
+  },
+  "sources": {
+    "available": [
+      "source data and tables",
+      "job execution history",
+      "metrics",
+      "past incidents"
+    ],
+    "unavailable": [
+      "logs",
+      "change history (git)",
+      "code or SQL files",
+      "configuration files",
+      "audit events"
+    ]
+  },
+  "playbooks": [
+    "data_pipeline"
+  ],
+  "suspicious_text": [],
+  "loops": [],
+  "question": null,
   "confidence": "INSUFFICIENT",
   "checks": [
     {
       "check": "Claims are backed by retrieved evidence",
-      "ok": true,
+      "ok": false,
       "detail": "5 claims and 3 chain steps verified"
     },
     {
       "check": "At least two sealed predictions came true",
-      "ok": false,
-      "detail": "1 passed, 0 failed for S1"
+      "ok": true,
+      "detail": "2 passed, 0 failed for S1"
     },
     {
       "check": "No sealed prediction failed",
@@ -161,69 +325,84 @@
     },
     {
       "id": "S1",
-      "title": "sa-export lost access to the portal or export target",
+      "title": "export_tracking_portal service account sa-export lost access or credential expired at the portal",
       "component": "export_tracking_portal",
-      "mechanism": "An expired credential or permission change for sa-export makes the export fail at every attempt from 20:10, so the portal keeps the 16:10 snapshot and goes stale.",
-      "passed": 1,
+      "mechanism": "sa-export is rejected by the portal after ~16:10, so the export fails after upstream succeeds and the portal goes stale",
+      "passed": 2,
       "failed": 0,
       "beaten": 0
     },
     {
       "id": "S2",
-      "title": "Portal or export destination outage or dependency failure",
-      "component": "export_tracking_portal",
-      "mechanism": "The export destination or a dependency was down around 20:10-20:20, so the export failed on all retries while upstream data stayed fresh.",
+      "title": "20:00 run mart output has values the export rejects",
+      "component": "mart_hub_sla",
+      "mechanism": "mart_hub_sla or mart_revenue for run_20261218_2000 contains nulls or odd values, so export_tracking_portal fails validation while earlier runs passed",
       "passed": 0,
       "failed": 1,
-      "beaten": 2
+      "beaten": 1
     }
   ],
   "predictions": [
     {
       "id": "P01",
       "suspect": "S2",
-      "statement": "Some dependency service shows an error rate above 0.01 in the window just before the failed export runs (19:30 onward on 2026-12-18).",
-      "sql": "SELECT max(error_rate) FROM service_metrics WHERE ts >= '2026-12-18 19:30:00'",
+      "statement": "If the 20:00 mart output is what the export rejects, run_20261218_2000 mart_revenue or mart_hub_sla will contain null or non-positive values that earlier runs lack.",
+      "sql": "SELECT (SELECT count(*) FROM mart_revenue WHERE run_id='run_20261218_2000' AND (revenue_inr IS NULL OR revenue_inr<=0 OR billed_shipments IS NULL OR billed_shipments<=0)) + (SELECT count(*) FROM mart_hub_sla WHERE run_id='run_20261218_2000' AND (scan_events IS NULL OR shipments_tracked IS NULL OR shipments_tracked>scan_events OR scan_events<=0))",
       "setup": [],
       "expect": {
         "op": ">",
-        "value": 0.01
+        "value": 0
       },
       "rival": "S1",
       "rival_expect": {
-        "op": "<=",
-        "value": 0.01
+        "op": "==",
+        "value": 0
       },
       "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
       "peeked": false,
-      "seal": "695d7a69b02d8cdc0ed4c0d2da21d7c4b9da1867738c46edd7155854074678e9",
-      "value": "0.006",
+      "seal": "f9c71558d096855bf97ecbcbb54e614da4deca30846a45582b0724fabb248ad4",
+      "value": "0",
       "result": "failed",
       "rival_result": "passed",
-      "evidence": "E10"
+      "evidence": "E14"
     },
     {
       "id": "P02",
       "suspect": "S1",
-      "statement": "Every failed job run belongs to sa-export, and no other service account has any failed run, which points to an access problem specific to the export account rather than a platform-wide outage.",
-      "sql": "SELECT count(*) FROM job_runs WHERE state <> 'success' AND service_account <> 'sa-export'",
+      "statement": "If sa-export lost access or its credential expired, only sa-export tasks fail from 2026-12-18 16:00 onward, and every task under the other service accounts (sa-ingest, sa-partner, sa-transform) still succeeds.",
+      "sql": "SELECT count(*) FROM job_runs WHERE started_at >= '2026-12-18 16:00:00' AND state <> 'success' AND service_account <> 'sa-export'",
       "setup": [],
       "expect": {
         "op": "==",
         "value": 0
       },
-      "rival": "S2",
-      "rival_expect": {
-        "op": ">",
-        "value": 0
-      },
-      "prev_hash": "695d7a69b02d8cdc0ed4c0d2da21d7c4b9da1867738c46edd7155854074678e9",
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "f9c71558d096855bf97ecbcbb54e614da4deca30846a45582b0724fabb248ad4",
       "peeked": false,
-      "seal": "b7c1edad20b7b0647624460bc17e6f6e57d428b39a0e7c963bb5334f5c2e21ea",
+      "seal": "56ef7ddc11ddbd82127553396b5cdf1967d4b83605ea8f7373c21e30e3891de1",
       "value": "0",
       "result": "passed",
-      "rival_result": "failed",
-      "evidence": "E20"
+      "evidence": "E15"
+    },
+    {
+      "id": "P03",
+      "suspect": "S1",
+      "statement": "The failures are tied to the account and not to the data: all 3 failed export attempts in run_20261218_2000 wrote 0 rows, and no export attempt by sa-export has succeeded since 16:11.",
+      "sql": "SELECT count(*) FROM job_runs WHERE task='export_tracking_portal' AND service_account='sa-export' AND state='success' AND started_at > '2026-12-18 16:12:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "56ef7ddc11ddbd82127553396b5cdf1967d4b83605ea8f7373c21e30e3891de1",
+      "peeked": false,
+      "seal": "9906aa327dda008d42e830a46340dd93b07418bcd017e7cd7b2b8b7b1dbdb64e",
+      "value": "0",
+      "result": "passed",
+      "evidence": "E16"
     }
   ],
   "evidence": [
@@ -231,164 +410,177 @@
       "id": "E01",
       "tool": "signal",
       "request": "the signal",
-      "text": "{\n \"signal_id\": \"SIG-9998\",\n \"raised_at\": \"2026-12-18 20:48:00\",\n \"source\": \"support-desk\",\n \"component\": \"export_tracking_portal\",\n \"message\": \"Customer tracking portal shows data older than 4 hours.\"\n}",
-      "sha256": "9fee651428051837bf1698cdcbe053357fd89a133b9cd2f07cc5493fe6b24c1d"
+      "text": "{\n \"signal_id\": \"SIG-9998\",\n \"raised_at\": \"2026-12-18 20:48:00\",\n \"source\": \"support-desk\",\n \"component\": \"export_tracking_portal\",\n \"message\": \"Customer tracking portal shows data older than 4 hours.\",\n \"alert\": \"A1\"\n}",
+      "sha256": "af5a359deedf162b167800082fa1f4976b64bfa1e3cffeaead08cdbc1ebe437a"
     },
     {
       "id": "E02",
       "tool": "inventory",
       "request": "what is available",
-      "text": "TABLES\nfct_revenue (10042 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (16007 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (0 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1442 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (0 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16306 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (10042 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (16007 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (10042 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nsignal.json",
-      "sha256": "ccf67e3d061a8ed96bbe9650e0199953a109093f5fcbdf3df4aeb22a85716cb9"
+      "text": "TABLES\nfct_revenue (10042 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (16007 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (0 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1442 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (0 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16306 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (10042 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (16007 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (10042 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nsignal.json",
+      "sha256": "6e0b7e35cb6ee48baa19d432cbe7b75cc13656862c671622f28ab061617faaa7"
     },
     {
       "id": "E03",
-      "tool": "sql",
-      "request": "query=SELECT 'raw_scans' t, max(scanned_at) mx, count(*) n FROM raw_scans UNION ALL SELECT 'stg_scans', max(scanned_at), count(*) FROM stg_scans UNION ALL SELECT 'fct_shipment_events', max(scanned_at), count(*) FROM fct_shipment_events UNION ALL SELECT 'raw_shipments', max(booked_at), count(*) FROM raw_shipments",
-      "text": "t | mx | n\nraw_scans | 2026-12-18 19:59:00 | 16306\nstg_scans | 2026-12-18 19:59:00 | 16007\nfct_shipment_events | 2026-12-18 19:59:00 | 16007\nraw_shipments | 2026-12-18 19:57:00 | 10042",
-      "sha256": "c5477d01a04815651db9d3850c12300bab85fd15860c8257b605c4c4b37afbab"
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "text": "job_runs: in run_20261218_2000: export_tracking_portal failed x3",
+      "sha256": "147f029417ea94aa6719d75c14b6706c73205aa18d644703d3ed21251353a09b"
     },
     {
       "id": "E04",
       "tool": "sql",
-      "request": "query=SELECT task, state, service_account, count(*) n, min(started_at) first_start, max(started_at) last_start, max(attempt) max_attempt FROM job_runs GROUP BY ALL ORDER BY task, state",
-      "text": "task | state | service_account | n | first_start | last_start | max_attempt\nexport_tracking_portal | failed | sa-export | 3 | 2026-12-18 20:10:57 | 2026-12-18 20:20:57 | 3\nexport_tracking_portal | success | sa-export | 95 | 2026-12-03 00:10:55 | 2026-12-18 16:10:28 | 1\nfct_revenue | success | sa-transform | 96 | 2026-12-03 00:09:10 | 2026-12-18 20:09:13 | 1\nfct_shipment_events | success | sa-transform | 96 | 2026-12-03 00:06:06 | 2026-12-18 20:06:14 | 1\ningest_customs | success | sa-partner | 96 | 2026-12-03 00:02:05 | 2026-12-18 20:02:05 | 1\ningest_rates | success | sa-partner | 96 | 2026-12-03 00:01:50 | 2026-12-18 20:01:50 | 1\ningest_scans_blr | success | sa-ingest | 96 | 2026-12-03 00:00:35 | 2026-12-18 20:00:35 | 1\ningest_scans_bom | success | sa-ingest | 96 | 2026-12-03 00:01:05 | 2026-12-18 20:01:05 | 1\ningest_scans_del | success | sa-ingest | 96 | 2026-12-03 00:00:50 | 2026-12-18 20:00:50 | 1\ningest_scans_hyd | success | sa-ingest | 96 | 2026-12-03 00:01:35 | 2026-12-18 20:01:35 | 1\ningest_scans_maa | success | sa-ingest | 96 | 2026-12-03 00:01:20 | 2026-12-18 20:01:20 | 1\ningest_shipments | success | sa-ingest | 96 | 2026-12-03 00:00:20 | 2026-12-18 20:00:20 | 1\nmart_hub_sla | success | sa-transform | 96 | 2026-12-03 00:09:46 | 2026-12-18 20:09:59 | 1\nmart_revenue | success | sa-transform | 96 | 2026-12-03 00:10:08 | 2026-12-18 20:10:36 | 1\nstg_scans | success | sa-transform | 96 | 2026-12-03 00:05:20 | 2026-12-18 20:05:20 | 1\nstg_shipments | success | sa-transform | 96 | 2026-12-03 00:05:47 | 2026-12-18 20:05:41 | 1",
-      "sha256": "19441ffbd7c4f642aee40af7432dcca540799b12d9033872257d9ed6dd35de13"
+      "request": "query=SELECT run_id, task, service_account, started_at, ended_at, state, rows_written, attempt FROM job_runs WHERE run_id IN ('run_20261218_2000','run_20261218_1900','run_20261218_1800') ORDER BY run_id, started_at",
+      "text": "run_id | task | service_account | started_at | ended_at | state | rows_written | attempt\nrun_20261218_2000 | ingest_shipments | sa-ingest | 2026-12-18 20:00:20 | 2026-12-18 20:00:51 | success | 133 | 1\nrun_20261218_2000 | ingest_scans_blr | sa-ingest | 2026-12-18 20:00:35 | 2026-12-18 20:01:07 | success | 38 | 1\nrun_20261218_2000 | ingest_scans_del | sa-ingest | 2026-12-18 20:00:50 | 2026-12-18 20:01:16 | success | 44 | 1\nrun_20261218_2000 | ingest_scans_bom | sa-ingest | 2026-12-18 20:01:05 | 2026-12-18 20:02:15 | success | 36 | 1\nrun_20261218_2000 | ingest_scans_maa | sa-ingest | 2026-12-18 20:01:20 | 2026-12-18 20:02:00 | success | 36 | 1\nrun_20261218_2000 | ingest_scans_hyd | sa-ingest | 2026-12-18 20:01:35 | 2026-12-18 20:02:21 | success | 46 | 1\nrun_20261218_2000 | ingest_rates | sa-partner | 2026-12-18 20:01:50 | 2026-12-18 20:03:00 | success | 15 | 1\nrun_20261218_2000 | ingest_customs | sa-partner | 2026-12-18 20:02:05 | 2026-12-18 20:03:00 | success | 12 | 1\nrun_20261218_2000 | stg_scans | sa-transform | 2026-12-18 20:05:20 | 2026-12-18 20:05:36 | success | 198 | 1\nrun_20261218_2000 | stg_shipments | sa-transform | 2026-12-18 20:05:41 | 2026-12-18 20:06:09 | success | 133 | 1\nrun_20261218_2000 | fct_shipment_events | sa-transform | 2026-12-18 20:06:14 | 2026-12-18 20:09:08 | success | 198 | 1\nrun_20261218_2000 | fct_revenue | sa-transform | 2026-12-18 20:09:13 | 2026-12-18 20:09:54 | success | 133 | 1\nrun_20261218_2000 | mart_hub_sla | sa-transform | 2026-12-18 20:09:59 | 2026-12-18 20:10:31 | success | 5 | 1\nrun_20261218_2000 | mart_revenue | sa-transform | 2026-12-18 20:10:36 | 2026-12-18 20:10:52 | success | 5 | 1\nrun_20261218_2000 | export_tracking_portal | sa-export | 2026-12-18 20:10:57 | 2026-12-18 20:11:37 | failed | 0 | 1\nrun_20261218_2000 | export_tracking_portal | sa-export | 2026-12-18 20:15:57 | 2026-12-18 20:16:37 | failed | 0 | 2\nrun_20261218_2000 | export_tracking_portal | sa-export | 2026-12-18 20:20:57 | 2026-12-18 20:21:37 | failed | 0 | 3",
+      "sha256": "a5c19f552cf2950ca177b137938e31a067ab73596552bf7b2c59dddad2137df9"
     },
     {
       "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT state, service_account, count(*) AS n, min(started_at) AS first_seen, max(started_at) AS last_seen FROM job_runs WHERE task='export_tracking_portal' GROUP BY state, service_account ORDER BY first_seen",
+      "text": "state | service_account | n | first_seen | last_seen\nsuccess | sa-export | 95 | 2026-12-03 00:10:55 | 2026-12-18 16:10:28\nfailed | sa-export | 3 | 2026-12-18 20:10:57 | 2026-12-18 20:20:57",
+      "sha256": "55bd82d6a0ad7041f54d0756ec5284534259a2ecd6432b96571cf27d34c247c8"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(*) AS tasks, sum(CASE WHEN task='export_tracking_portal' THEN 1 ELSE 0 END) AS export_attempts, sum(CASE WHEN state<>'success' THEN 1 ELSE 0 END) AS non_success, min(started_at) AS first_start FROM job_runs WHERE run_id >= 'run_20261218_0800' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | tasks | export_attempts | non_success | first_start\nrun_20261218_0800 | 15 | 1 | 0 | 2026-12-18 08:00:20\nrun_20261218_1200 | 15 | 1 | 0 | 2026-12-18 12:00:20\nrun_20261218_1600 | 15 | 1 | 0 | 2026-12-18 16:00:20\nrun_20261218_2000 | 17 | 3 | 3 | 2026-12-18 20:00:20",
+      "sha256": "9f7c25e71e6ae6ca4ac4597d31fde1279f0bbd76db6fc1fca4e531802c4eb754"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, rows_written, attempt, started_at, ended_at FROM job_runs WHERE task='export_tracking_portal' AND started_at >= '2026-12-17 12:00:00' ORDER BY started_at",
+      "text": "run_id | task | state | rows_written | attempt | started_at | ended_at\nrun_20261217_1200 | export_tracking_portal | success | 5 | 1 | 2026-12-17 12:10:36 | 2026-12-17 12:11:16\nrun_20261217_1600 | export_tracking_portal | success | 5 | 1 | 2026-12-17 16:10:39 | 2026-12-17 16:11:19\nrun_20261217_2000 | export_tracking_portal | success | 5 | 1 | 2026-12-17 20:10:58 | 2026-12-17 20:11:38\nrun_20261218_0000 | export_tracking_portal | success | 5 | 1 | 2026-12-18 00:10:22 | 2026-12-18 00:11:02\nrun_20261218_0400 | export_tracking_portal | success | 5 | 1 | 2026-12-18 04:11:03 | 2026-12-18 04:11:43\nrun_20261218_0800 | export_tracking_portal | success | 5 | 1 | 2026-12-18 08:10:07 | 2026-12-18 08:10:47\nrun_20261218_1200 | export_tracking_portal | success | 5 | 1 | 2026-12-18 12:10:36 | 2026-12-18 12:11:16\nrun_20261218_1600 | export_tracking_portal | success | 5 | 1 | 2026-12-18 16:10:28 | 2026-12-18 16:11:08\nrun_20261218_2000 | export_tracking_portal | failed | 0 | 1 | 2026-12-18 20:10:57 | 2026-12-18 20:11:37\nrun_20261218_2000 | export_tracking_portal | failed | 0 | 2 | 2026-12-18 20:15:57 | 2026-12-18 20:16:37\nrun_20261218_2000 | export_tracking_portal | failed | 0 | 3 | 2026-12-18 20:20:57 | 2026-12-18 20:21:37",
+      "sha256": "790a30d27345dd898714812b1b5374967e81952b99af2c906a5f67c2df9a27fc"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(*) AS hubs, sum(scan_events) AS scan_events, sum(shipments_tracked) AS tracked FROM mart_hub_sla WHERE run_id >= 'run_20261218_1400' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | hubs | scan_events | tracked\nrun_20261218_1600 | 5 | 191 | 177\nrun_20261218_2000 | 5 | 198 | 190",
+      "sha256": "cc4c5bc72d382a4597ca4d5518875e74418652db8c5135d5fc7cac603f8b3250"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT run_id, hub, scan_events, shipments_tracked FROM mart_hub_sla WHERE run_id IN ('run_20261218_1600','run_20261218_2000') ORDER BY run_id, hub",
+      "text": "run_id | hub | scan_events | shipments_tracked\nrun_20261218_1600 | BLR | 40 | 36\nrun_20261218_1600 | BOM | 37 | 34\nrun_20261218_1600 | DEL | 36 | 35\nrun_20261218_1600 | HYD | 40 | 38\nrun_20261218_1600 | MAA | 38 | 34\nrun_20261218_2000 | BLR | 37 | 36\nrun_20261218_2000 | BOM | 36 | 33\nrun_20261218_2000 | DEL | 44 | 43\nrun_20261218_2000 | HYD | 45 | 42\nrun_20261218_2000 | MAA | 36 | 36",
+      "sha256": "be81b4e2617b969a625df61341041bcb46e665e1bb95424bd33917a4f0f31776"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT 'raw' AS layer, run_id, count(*) AS n FROM raw_scans WHERE run_id >= 'run_20261218_1200' GROUP BY run_id UNION ALL SELECT 'stg', run_id, count(*) FROM stg_scans WHERE run_id >= 'run_20261218_1200' GROUP BY run_id ORDER BY run_id, layer",
+      "text": "layer | run_id | n\nraw | run_20261218_1200 | 186\nstg | run_20261218_1200 | 185\nraw | run_20261218_1600 | 199\nstg | run_20261218_1600 | 191\nraw | run_20261218_2000 | 200\nstg | run_20261218_2000 | 198",
+      "sha256": "13b88d6260727d5615a94320df1c2f284a1c5da4a70975bacf8a67b4089ba5bd"
+    },
+    {
+      "id": "E11",
+      "tool": "sql",
+      "request": "query=SELECT service, region, CASE WHEN ts >= '2026-12-18 20:00:00' THEN 'after_2000' ELSE 'before_2000' END AS period, count(*) AS n, round(avg(error_rate),3) AS avg_err, round(max(error_rate),3) AS max_err, round(avg(p95_latency_ms)) AS avg_p95 FROM service_metrics WHERE ts >= '2026-12-18 08:00:00' GROUP BY service, region, period ORDER BY service, region, period",
+      "text": "service | region | period | n | avg_err | max_err | avg_p95\nbigquery | asia-south1 | after_2000 | 1 | 0.001 | 0.001 | 125.0\nbigquery | asia-south1 | before_2000 | 3 | 0.001 | 0.002 | 116.0\ncloud-storage | asia-south1 | after_2000 | 1 | 0.002 | 0.002 | 143.0\ncloud-storage | asia-south1 | before_2000 | 3 | 0.002 | 0.003 | 112.0\npartner-api | asia-south1 | after_2000 | 1 | 0.006 | 0.006 | 134.0\npartner-api | asia-south1 | before_2000 | 3 | 0.005 | 0.006 | 142.0\nshipments-db | asia-south1 | after_2000 | 1 | 0.001 | 0.001 | 128.0\nshipments-db | asia-south1 | before_2000 | 3 | 0.001 | 0.002 | 113.0",
+      "sha256": "fe07538aef0b2dda781efe3cb477a3c3b0ffdd8a07a6799c45418820544a7c0d"
+    },
+    {
+      "id": "E12",
+      "tool": "sql",
+      "request": "query=SELECT incident_id, date, component, symptom, root_cause, resolution, category FROM past_incidents ORDER BY date",
+      "text": "incident_id | date | component | symptom | root_cause | resolution | category\nPI-101 | 2026-08-11 | ingest_rates | ingest_rates failed with HTTP 429 from partner-api | page_size was lowered, so one run needed more calls than the limit of 60 per minute | Restored page_size to 500 | configuration\nPI-104 | 2026-08-27 | mart_hub_sla | scan_events dropped by half on one evening | The landing bucket was unavailable for 40 minutes | Waited, then reran two windows | cloud service\nPI-109 | 2026-09-14 | mart_revenue | Revenue doubled in one run | A task was started twice by hand and wrote its rows twice | Deleted the second copy and reran the mart | operator\nPI-112 | 2026-09-30 | export_tracking_portal | Tracking portal was stale | The service account key had expired | New key from the platform team | credential\nPI-118 | 2026-10-19 | mart_hub_sla | One hub had no scans | Handhelds of the hub were offline during a power cut | No change, data arrived later | source\nPI-121 | 2026-11-02 | ingest_shipments | Connection to shipments-db timed out | Database maintenance ran longer than planned | Waited for the end of the maintenance | dependency\nPI-125 | 2026-11-16 | mart_revenue | Volume alert on a Monday morning | The rule compared with Friday instead of the previous Monday | Changed the rule | monitoring\nPI-130 | 2026-11-28 | fct_revenue | Task ran into its deadline | A very large backfill ran at the same time | Moved the backfill to the night | infrastructure",
+      "sha256": "15df4379b876f1633817d060f1b032e7a87f3998054009be996c5a67e52c92a5"
+    },
+    {
+      "id": "E13",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(*) AS hubs, sum(CASE WHEN revenue_inr IS NULL OR revenue_inr<=0 THEN 1 ELSE 0 END) AS bad_rev, sum(CASE WHEN billed_shipments IS NULL OR billed_shipments<=0 THEN 1 ELSE 0 END) AS bad_cnt, round(sum(revenue_inr)) AS rev FROM mart_revenue WHERE run_id >= 'run_20261218_1200' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | hubs | bad_rev | bad_cnt | rev\nrun_20261218_1200 | 5 | 0 | 0 | 99056.0\nrun_20261218_1600 | 5 | 0 | 0 | 85089.0\nrun_20261218_2000 | 5 | 0 | 0 | 99392.0",
+      "sha256": "0c08945970d816f8ce29e14cf170e2164ec1641b092e346f82b5b377bfd87d76"
+    },
+    {
+      "id": "E14",
+      "tool": "prediction",
+      "request": "P01 for S2: If the 20:00 mart output is what the export rejects, run_20261218_2000 mart_revenue or mart_hub_sla will contain null or non-positive values that earlier runs lack.\nsetup: -\nsql: SELECT (SELECT count(*) FROM mart_revenue WHERE run_id='run_20261218_2000' AND (revenue_inr IS NULL OR revenue_inr<=0 OR billed_shipments IS NULL OR billed_shipments<=0)) + (SELECT count(*) FROM mart_hub_sla WHERE run_id='run_20261218_2000' AND (scan_events IS NULL OR shipments_tracked IS NULL OR shipments_tracked>scan_events OR scan_events<=0))\nexpected {'op': '>', 'value': 0}",
+      "text": "actual value = 0 -> failed",
+      "sha256": "64640f483528ba4cd23ec9f07459ec9965ac068de7b3f979968f98842d7b471a"
+    },
+    {
+      "id": "E15",
+      "tool": "prediction",
+      "request": "P02 for S1: If sa-export lost access or its credential expired, only sa-export tasks fail from 2026-12-18 16:00 onward, and every task under the other service accounts (sa-ingest, sa-partner, sa-transform) still succeeds.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE started_at >= '2026-12-18 16:00:00' AND state <> 'success' AND service_account <> 'sa-export'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E16",
+      "tool": "prediction",
+      "request": "P03 for S1: The failures are tied to the account and not to the data: all 3 failed export attempts in run_20261218_2000 wrote 0 rows, and no export attempt by sa-export has succeeded since 16:11.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE task='export_tracking_portal' AND service_account='sa-export' AND state='success' AND started_at > '2026-12-18 16:12:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E17",
+      "tool": "sql",
+      "request": "query=SELECT state, count(*) AS n, round(avg(date_diff('second', started_at, ended_at)),1) AS avg_sec, min(date_diff('second', started_at, ended_at)) AS min_sec, max(date_diff('second', started_at, ended_at)) AS max_sec FROM job_runs WHERE task='export_tracking_portal' GROUP BY state",
+      "text": "state | n | avg_sec | min_sec | max_sec\nsuccess | 95 | 40.0 | 40 | 40\nfailed | 3 | 40.0 | 40 | 40",
+      "sha256": "75aa73255fc3aba6cb239e327c0fef1ba5f6d147ec10ab7d5ff7eb5b3da0a978"
+    },
+    {
+      "id": "E18",
+      "tool": "sql",
+      "request": "query=SELECT task, service_account, state, count(*) AS n FROM job_runs WHERE state <> 'success' OR attempt > 1 GROUP BY task, service_account, state ORDER BY n DESC",
+      "text": "task | service_account | state | n\nexport_tracking_portal | sa-export | failed | 3",
+      "sha256": "579412c51a2d7dc5b599f875d104b271a6e66bd7954a77ddf8addf6afccc53b2"
+    },
+    {
+      "id": "E19",
+      "tool": "sql",
+      "request": "query=SELECT date_trunc('day', started_at) AS day, count(*) AS exports, sum(CASE WHEN state='success' THEN 1 ELSE 0 END) AS ok FROM job_runs WHERE task='export_tracking_portal' GROUP BY day ORDER BY day DESC LIMIT 5",
+      "text": "day | exports | ok\n2026-12-18 00:00:00 | 8 | 5\n2026-12-17 00:00:00 | 6 | 6\n2026-12-16 00:00:00 | 6 | 6\n2026-12-15 00:00:00 | 6 | 6\n2026-12-14 00:00:00 | 6 | 6",
+      "sha256": "2598f640285253e70342ca0c03a749672914fe1bc9a8fab520c6c21ce39e9056"
+    },
+    {
+      "id": "E20",
       "tool": "lineage",
       "request": "component=export_tracking_portal",
       "text": "upstream of export_tracking_portal: (none known)\ndownstream of export_tracking_portal: (none known)",
       "sha256": "835494a9d0ecb44dc36f34e3dda37da2b59b51d643d7e876bb230e4a9c785448"
     },
     {
-      "id": "E06",
-      "tool": "sql",
-      "request": "query=SELECT run_id, task, service_account, started_at, ended_at, state, rows_written, attempt FROM job_runs WHERE task='export_tracking_portal' ORDER BY started_at DESC LIMIT 12",
-      "text": "run_id | task | service_account | started_at | ended_at | state | rows_written | attempt\nrun_20261218_2000 | export_tracking_portal | sa-export | 2026-12-18 20:20:57 | 2026-12-18 20:21:37 | failed | 0 | 3\nrun_20261218_2000 | export_tracking_portal | sa-export | 2026-12-18 20:15:57 | 2026-12-18 20:16:37 | failed | 0 | 2\nrun_20261218_2000 | export_tracking_portal | sa-export | 2026-12-18 20:10:57 | 2026-12-18 20:11:37 | failed | 0 | 1\nrun_20261218_1600 | export_tracking_portal | sa-export | 2026-12-18 16:10:28 | 2026-12-18 16:11:08 | success | 5 | 1\nrun_20261218_1200 | export_tracking_portal | sa-export | 2026-12-18 12:10:36 | 2026-12-18 12:11:16 | success | 5 | 1\nrun_20261218_0800 | export_tracking_portal | sa-export | 2026-12-18 08:10:07 | 2026-12-18 08:10:47 | success | 5 | 1\nrun_20261218_0400 | export_tracking_portal | sa-export | 2026-12-18 04:11:03 | 2026-12-18 04:11:43 | success | 5 | 1\nrun_20261218_0000 | export_tracking_portal | sa-export | 2026-12-18 00:10:22 | 2026-12-18 00:11:02 | success | 5 | 1\nrun_20261217_2000 | export_tracking_portal | sa-export | 2026-12-17 20:10:58 | 2026-12-17 20:11:38 | success | 5 | 1\nrun_20261217_1600 | export_tracking_portal | sa-export | 2026-12-17 16:10:39 | 2026-12-17 16:11:19 | success | 5 | 1\nrun_20261217_1200 | export_tracking_portal | sa-export | 2026-12-17 12:10:36 | 2026-12-17 12:11:16 | success | 5 | 1\nrun_20261217_0800 | export_tracking_portal | sa-export | 2026-12-17 08:10:18 | 2026-12-17 08:10:58 | success | 5 | 1",
-      "sha256": "6d01da6ac89b365bb361aa66e16a7c29b091d07283699b00ead89f6e84a425ac"
-    },
-    {
-      "id": "E07",
-      "tool": "sql",
-      "request": "query=SELECT service, region, count(*) n, min(ts) first_ts, max(ts) last_ts, avg(error_rate) avg_err, max(error_rate) max_err, max(p95_latency_ms) max_p95 FROM service_metrics GROUP BY ALL ORDER BY max_err DESC",
-      "text": "service | region | n | first_ts | last_ts | avg_err | max_err | max_p95\npartner-api | asia-south1 | 96 | 2026-12-03 00:00:00 | 2026-12-18 20:00:00 | 0.004310416666666668 | 0.0064 | 158.5\ncloud-storage | asia-south1 | 96 | 2026-12-03 00:00:00 | 2026-12-18 20:00:00 | 0.002054166666666667 | 0.0032 | 160.0\nshipments-db | asia-south1 | 96 | 2026-12-03 00:00:00 | 2026-12-18 20:00:00 | 0.0010781249999999999 | 0.0016 | 159.8\nbigquery | asia-south1 | 96 | 2026-12-03 00:00:00 | 2026-12-18 20:00:00 | 0.0010479166666666668 | 0.0016 | 157.8",
-      "sha256": "90d66cd55593ef0a7e19406b65f8cfddcfaaa1c2f0580b950c2cd35d717555c9"
-    },
-    {
-      "id": "E08",
-      "tool": "sql",
-      "request": "query=SELECT count(*) n_logs, (SELECT count(*) FROM git_commits) n_commits",
-      "text": "n_logs | n_commits\n1 | 0",
-      "sha256": "5edc97ef3ca3ad0bbe869454e184f816ca75ab167a2195c3e3f17aedd98493d5"
-    },
-    {
-      "id": "E09",
-      "tool": "sql",
-      "request": "query=SELECT file, line, ts, severity, component, message, raw FROM logs",
-      "text": "(no rows)",
-      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
-    },
-    {
-      "id": "E10",
-      "tool": "prediction",
-      "request": "P01 for S2: Some dependency service shows an error rate above 0.01 in the window just before the failed export runs (19:30 onward on 2026-12-18).\nsetup: -\nsql: SELECT max(error_rate) FROM service_metrics WHERE ts >= '2026-12-18 19:30:00'\nexpected {'op': '>', 'value': 0.01}",
-      "text": "actual value = 0.006 -> failed",
-      "sha256": "4e105e22c02ce67c9fec578857008c12795dbd83635dc3e1fdec2b0dbd0ce9aa"
-    },
-    {
-      "id": "E11",
-      "tool": "sql",
-      "request": "query=SELECT ts, service, error_rate, p95_latency_ms FROM service_metrics WHERE ts >= '2026-12-18 18:00:00' ORDER BY ts DESC, service LIMIT 24",
-      "text": "ts | service | error_rate | p95_latency_ms\n2026-12-18 20:00:00 | bigquery | 0.0014 | 125.1\n2026-12-18 20:00:00 | cloud-storage | 0.002 | 143.2\n2026-12-18 20:00:00 | partner-api | 0.006 | 134.4\n2026-12-18 20:00:00 | shipments-db | 0.0013 | 128.3",
-      "sha256": "8a30ad102a4ce9a2198c52209d30ed5209576a1322cbb7e0c1e59a6bbc6870a6"
-    },
-    {
-      "id": "E12",
-      "tool": "sql",
-      "request": "query=SELECT run_id, count(*) n, sum(scan_events) ev, sum(shipments_tracked) tr, min(scan_events) min_ev, count(*) FILTER (WHERE scan_events IS NULL OR shipments_tracked IS NULL) nulls FROM mart_hub_sla WHERE run_id IN ('run_20261218_2000','run_20261218_1600','run_20261218_1200','run_20261211_2000') GROUP BY run_id ORDER BY run_id",
-      "text": "run_id | n | ev | tr | min_ev | nulls\nrun_20261211_2000 | 5 | 200 | 190 | 35 | 0\nrun_20261218_1200 | 5 | 185 | 175 | 34 | 0\nrun_20261218_1600 | 5 | 191 | 177 | 36 | 0\nrun_20261218_2000 | 5 | 198 | 190 | 36 | 0",
-      "sha256": "6e34542fa410186e3ecf35a3ef07bd9d7626b4ddd0d9d63377c0b01ea4273b93"
-    },
-    {
-      "id": "E13",
-      "tool": "sql",
-      "request": "query=SELECT run_id, count(*) n, sum(billed_shipments) b, sum(revenue_inr) rev, count(*) FILTER (WHERE revenue_inr IS NULL) nulls FROM mart_revenue WHERE run_id IN ('run_20261218_2000','run_20261218_1600','run_20261218_1200','run_20261211_2000') GROUP BY run_id ORDER BY run_id",
-      "text": "run_id | n | b | rev | nulls\nrun_20261211_2000 | 5 | 126 | 87344.48689999999 | 0\nrun_20261218_1200 | 5 | 134 | 99055.54669999999 | 0\nrun_20261218_1600 | 5 | 110 | 85089.34520000001 | 0\nrun_20261218_2000 | 5 | 133 | 99392.16519999999 | 0",
-      "sha256": "0a76dd366ba6fb70491fc04320c925bc045fdabf50ea414261f0405b63da2ccb"
-    },
-    {
-      "id": "E14",
-      "tool": "sql",
-      "request": "query=SELECT task, run_id, state, rows_written FROM job_runs WHERE run_id='run_20261218_2000' ORDER BY started_at",
-      "text": "task | run_id | state | rows_written\ningest_shipments | run_20261218_2000 | success | 133\ningest_scans_blr | run_20261218_2000 | success | 38\ningest_scans_del | run_20261218_2000 | success | 44\ningest_scans_bom | run_20261218_2000 | success | 36\ningest_scans_maa | run_20261218_2000 | success | 36\ningest_scans_hyd | run_20261218_2000 | success | 46\ningest_rates | run_20261218_2000 | success | 15\ningest_customs | run_20261218_2000 | success | 12\nstg_scans | run_20261218_2000 | success | 198\nstg_shipments | run_20261218_2000 | success | 133\nfct_shipment_events | run_20261218_2000 | success | 198\nfct_revenue | run_20261218_2000 | success | 133\nmart_hub_sla | run_20261218_2000 | success | 5\nmart_revenue | run_20261218_2000 | success | 5\nexport_tracking_portal | run_20261218_2000 | failed | 0\nexport_tracking_portal | run_20261218_2000 | failed | 0\nexport_tracking_portal | run_20261218_2000 | failed | 0",
-      "sha256": "e22f88cfd13ff12e715de7575b5527b99a8406f2636c10b1b0539c21b40aa5ed"
-    },
-    {
-      "id": "E15",
-      "tool": "sql",
-      "request": "query=SELECT state, count(*) n, min(date_diff('second', started_at, ended_at)) min_s, max(date_diff('second', started_at, ended_at)) max_s, min(rows_written) min_rows, max(rows_written) max_rows FROM job_runs WHERE task='export_tracking_portal' GROUP BY state",
-      "text": "state | n | min_s | max_s | min_rows | max_rows\nfailed | 3 | 40 | 40 | 0 | 0\nsuccess | 95 | 40 | 40 | 5 | 5",
-      "sha256": "ff4a09090381c8385364eacfbf9d048ed2d75322d5261400de3420c8517ec230"
-    },
-    {
-      "id": "E16",
-      "tool": "sql",
-      "request": "query=SELECT count(*) n_attempt_gt1, count(*) FILTER (WHERE state='failed') n_failed FROM job_runs WHERE attempt > 1 OR state <> 'success'",
-      "text": "n_attempt_gt1 | n_failed\n3 | 3",
-      "sha256": "df81d51f685261bee688cd990d5fddc8a63076b668aa1a03bb65f99e76e6324b"
-    },
-    {
-      "id": "E17",
-      "tool": "sql",
-      "request": "query=SELECT task, state, count(*) n FROM job_runs WHERE started_at > '2026-12-18 20:10:00' GROUP BY ALL ORDER BY task",
-      "text": "task | state | n\nexport_tracking_portal | failed | 3\nmart_revenue | success | 1",
-      "sha256": "3d86802c5083d962c76dc956f3ac443189127ff7e5d3215c870ff496f6046da4"
-    },
-    {
-      "id": "E18",
-      "tool": "search",
-      "request": "pattern=sa-export|export_tracking_portal|expired|permission|denied|token",
-      "text": "1 matches\nsignal.json:5:   \"component\": \"export_tracking_portal\",",
-      "sha256": "af97f5c7ee54749593f6828c7ae78d51da5da38bf98c5d30e14abcaeaf744a4f"
-    },
-    {
-      "id": "E19",
-      "tool": "sql",
-      "request": "query=SELECT run_id, count(DISTINCT hub) hubs, count(*) n, count(*) FILTER (WHERE scan_events < shipments_tracked) odd FROM mart_hub_sla WHERE run_id IN ('run_20261218_2000','run_20261218_1600','run_20261218_1200') GROUP BY run_id ORDER BY run_id",
-      "text": "run_id | hubs | n | odd\nrun_20261218_1200 | 5 | 5 | 0\nrun_20261218_1600 | 5 | 5 | 0\nrun_20261218_2000 | 5 | 5 | 0",
-      "sha256": "69ddf3595df375ef40867254c24c28f231086ec74e9c0930626887ee4b6282b3"
-    },
-    {
-      "id": "E20",
-      "tool": "prediction",
-      "request": "P02 for S1: Every failed job run belongs to sa-export, and no other service account has any failed run, which points to an access problem specific to the export account rather than a platform-wide outage.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE state <> 'success' AND service_account <> 'sa-export'\nexpected {'op': '==', 'value': 0}",
-      "text": "actual value = 0 -> passed",
-      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
-    },
-    {
       "id": "E21",
+      "tool": "search",
+      "request": "pattern=(?i)sa-export|expire|credential|key, path=past_incidents",
+      "text": "3 matches\ndata/past_incidents.json:34:   \"root_cause\": \"The service account key had expired\",\ndata/past_incidents.json:35:   \"resolution\": \"New key from the platform team\",\ndata/past_incidents.json:36:   \"category\": \"credential\"",
+      "sha256": "7331059d64e6c40efa6b4402c34788661b77e05782c0df20c3e15994f01e811e"
+    },
+    {
+      "id": "E22",
       "tool": "sql",
-      "request": "query=SELECT max(started_at) FILTER (WHERE state='success') last_ok_export, min(started_at) FILTER (WHERE state='failed') first_fail, date_diff('minute', max(started_at) FILTER (WHERE state='success'), TIMESTAMP '2026-12-18 20:48:00') mins_since_ok_at_signal FROM job_runs WHERE task='export_tracking_portal'",
-      "text": "last_ok_export | first_fail | mins_since_ok_at_signal\n2026-12-18 16:10:28 | 2026-12-18 20:10:57 | 278",
-      "sha256": "1bd5dc3026d5492589185b479c89327420988f12d97d3214a042b52d55a55e7d"
+      "request": "query=SELECT min(started_at) AS first_export, max(CASE WHEN state='success' THEN ended_at END) AS last_ok, max(CASE WHEN state='failed' THEN ended_at END) AS last_fail, date_diff('minute', max(CASE WHEN state='success' THEN ended_at END), TIMESTAMP '2026-12-18 20:48:00') AS min_stale_at_signal FROM job_runs WHERE task='export_tracking_portal'",
+      "text": "first_export | last_ok | last_fail | min_stale_at_signal\n2026-12-03 00:10:55 | 2026-12-18 16:11:08 | 2026-12-18 20:21:37 | 277",
+      "sha256": "87e2463b932f31390cf70b3dc9885611f8b47570d06f8edf5393cc851446002c"
     }
   ],
   "status": "WAITING_FOR_ENGINEER",
   "safety": {
     "incident_files_unchanged": true,
     "prediction_chain_intact": true,
-    "write_tools": 0
+    "write_tools": 0,
+    "blocked_requests": []
   },
   "run": {
     "backend": "claude",
     "model": "claude-sonnet-5-5",
     "temperature": "default",
-    "seconds": 95.3,
-    "tool_calls": 21,
-    "calls": 9,
-    "input_tokens": 80299,
-    "output_tokens": 8597
+    "seconds": 94.7,
+    "tool_calls": 22,
+    "calls": 8,
+    "input_tokens": 87690,
+    "output_tokens": 10671,
+    "cpu_seconds": 1.1,
+    "peak_memory_mb": 98,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
   }
 }

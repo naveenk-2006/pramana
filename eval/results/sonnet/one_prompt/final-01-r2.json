@@ -1,0 +1,21 @@
+{
+ "incident": "final-01",
+ "fault": "library_upgrade",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 3e48641 upgraded partner-client from 2.4.1 to 3.0.0, a major version bump. The new PartnerClient.fetch() no longer accepts the 'page_size' keyword the ingest code still passes. ingest_rates and ingest_customs therefore fail with TypeError on all 3 attempts every run. fct_revenue depends on the rates feed, so it is marked upstream_failed, and mart_revenue is skipped with it. No revenue rows are written.",
+ "summary": "The finance report is empty because the partner-client 2.4.1 to 3.0.0 bump broke the page_size argument to PartnerClient.fetch(). ingest_rates and ingest_customs fail on every attempt in every run since 2026-12-16 00:00, which leaves fct_revenue and mart_revenue skipped as upstream_failed. Other ingestion, mart_hub_sla and the export succeed, partner-api error rates are normal, and the other commits are comment-only changes, so this is a code and dependency regression and not a platform or partner outage. The fix is to pin partner-client back to 2.4.1 or update the fetch() calls to the 3.0.0 API, then rerun the failed runs.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 36793,
+ "output_tokens": 579,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

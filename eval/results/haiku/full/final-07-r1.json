@@ -1,0 +1,21 @@
+{
+ "incident": "final-07",
+ "fault": "alert_storm",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "MEDIUM",
+ "root_cause": "max_connections on shipments-db was reduced from 200 to 20, so ingest_shipments cannot open database connections",
+ "summary": "ingest_shipments has failed on every attempt since run_20261208_1200 because shipments-db max_connections was cut from 200 to 20 at 11:26. The missing shipments data leaves stg_shipments, fct_revenue and mart_revenue empty for runs 1200, 1600 and 2000, and mart_hub_sla empty for 1200 and 2000. The customs 403 and the margin_test division-by-zero are separate alerts.",
+ "model": "claude-haiku-5-5",
+ "calls": 23,
+ "input_tokens": 343084,
+ "output_tokens": 38724,
+ "seconds": 205.1,
+ "tool_calls": 57,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

@@ -1,0 +1,730 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-23 14:17:38",
+  "incident": {
+    "id": "final-09",
+    "verdict": "incident",
+    "summary": "Since run_20261216_0000 the maa landing feed delivers every scan row twice. The loader appends what it reads, so the copies pass through raw_scans, stg_scans and fct_shipment_events. count(*) in mart_hub_sla then doubles MAA scan_events while shipments_tracked stays flat. Other hubs are clean and no code or config change explains it.",
+    "failure_class": "data quality or source data",
+    "severity": {
+      "level": "medium",
+      "reason": "The hub operations dashboard overstates scan_events for MAA, and the doubling has persisted since 2026-12-16 00:00. Only one of five hubs is affected, shipments_tracked is correct, and all jobs succeeded.",
+      "factors": {
+        "criticality": {
+          "text": "mart_hub_sla feeds the hub operations dashboard",
+          "evidence": [
+            "E06"
+          ]
+        },
+        "freshness": {
+          "text": "The doubling has persisted since the run_20261216_0000 load, so every later MAA run is inflated",
+          "evidence": [
+            "E09"
+          ]
+        }
+      },
+      "measured": {
+        "downstream_count": 6,
+        "end_consumers": [
+          "customer_tracking_portal",
+          "operations_dashboard"
+        ],
+        "minutes_before_alert": 2206
+      }
+    },
+    "symptom": "scan_events in mart_hub_sla is 225 in run_20261217_1200 against 191 a week earlier, with no change in handheld usage.",
+    "first_affected_component": "raw_scans",
+    "affected_components": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_shipment_events",
+      "mart_hub_sla",
+      "operations_dashboard",
+      "raw_scans",
+      "stg_scans"
+    ],
+    "impact": "MAA scan_events in mart_hub_sla is doubled in every run since run_20261216_0000. fct_shipment_events holds 377 extra MAA rows, 754 rows for 377 distinct scan_ids. The other four hubs and shipments_tracked are unaffected."
+  },
+  "signal": {
+    "alerts": [
+      {
+        "signal_id": "SIG-4780",
+        "raised_at": "2026-12-17 12:48:00",
+        "source": "data-monitor",
+        "component": "mart_hub_sla",
+        "message": "scan_events is 225 in run_20261217_1200, one week earlier it was 191. Handheld usage did not change.",
+        "alert": "A1"
+      }
+    ],
+    "groups": [],
+    "repeated_alerts": {}
+  },
+  "root_cause": {
+    "component": "raw_scans",
+    "what": "The maa landing file (gs://parcel-landing/scans/maa) started delivering each scan row twice from run_20261216_0000. The copies are exact duplicates and already present in ingest_scans_maa rows_written (92 vs about 45 before).",
+    "when": "2026-12-16 00:01:20",
+    "origin": "source_data",
+    "evidence": [
+      "E22",
+      "E09"
+    ],
+    "quote": "run_20261216_0000 | ingest_scans_maa | 2026-12-16 00:01:20"
+  },
+  "unproven_lead": null,
+  "causal_chain": [
+    {
+      "ts": "2026-12-16 00:01:20",
+      "component": "ingest_scans_maa",
+      "event": "The maa load wrote 92 rows, about double the previous runs, with the duplicated scans already in the landing data",
+      "evidence": [
+        "E22"
+      ],
+      "quote": "ingest_scans_maa | 2026-12-16 00:01:20 | 2026-12-16 00:01:46 | 92"
+    },
+    {
+      "ts": "2026-12-16 00:05:20",
+      "component": "stg_scans",
+      "event": "stg_scans passed the copies through (258 rows) because it only filters TEST status and has no dedup",
+      "evidence": [
+        "E22",
+        "E08"
+      ],
+      "quote": "stg_scans | 2026-12-16 00:05:20 | 2026-12-16 00:05:55 | 258"
+    },
+    {
+      "ts": "2026-12-16 00:06:23",
+      "component": "fct_shipment_events",
+      "event": "fct_shipment_events kept the duplicate MAA rows (258 rows written)",
+      "evidence": [
+        "E22"
+      ],
+      "quote": "fct_shipment_events | 2026-12-16 00:06:23 | 2026-12-16 00:09:00 | 258"
+    },
+    {
+      "ts": "2026-12-16 00:09:45",
+      "component": "mart_hub_sla",
+      "event": "mart_hub_sla counts rows with count(*), so MAA scan_events was inflated while distinct shipments were unchanged",
+      "evidence": [
+        "E22",
+        "E06"
+      ],
+      "quote": "count(*) AS scan_events"
+    },
+    {
+      "ts": "2026-12-17 12:48:00",
+      "component": "mart_hub_sla",
+      "event": "The data monitor flagged scan_events of 225 against 191 a week earlier",
+      "evidence": [
+        "E01"
+      ],
+      "quote": "scan_events is 225 in run_20261217_1200"
+    }
+  ],
+  "timeline": [
+    {
+      "ts": "2026-12-11 12:00:00",
+      "component": "parcel-archive",
+      "event": "Bucket lifecycle update on parcel-archive, a different bucket from the landing bucket, not related to this signal",
+      "evidence": [
+        "E19"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-14 22:57:00",
+      "component": "load_scans.py",
+      "event": "Commit c4859d4 'small cleanup' only added a comment and did not change loader behaviour",
+      "evidence": [
+        "E13"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-16 00:01:20",
+      "component": "ingest_scans_maa",
+      "event": "The maa load wrote 92 rows, about double the previous runs, with the duplicated scans already in the landing data",
+      "evidence": [
+        "E22"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-16 00:05:20",
+      "component": "stg_scans",
+      "event": "stg_scans passed the copies through (258 rows) because it only filters TEST status and has no dedup",
+      "evidence": [
+        "E22",
+        "E08"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-16 00:06:23",
+      "component": "fct_shipment_events",
+      "event": "fct_shipment_events kept the duplicate MAA rows (258 rows written)",
+      "evidence": [
+        "E22"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-16 00:09:45",
+      "component": "mart_hub_sla",
+      "event": "mart_hub_sla counts rows with count(*), so MAA scan_events was inflated while distinct shipments were unchanged",
+      "evidence": [
+        "E22",
+        "E06"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-17 12:48:00",
+      "component": "mart_hub_sla",
+      "event": "The data monitor flagged scan_events of 225 against 191 a week earlier",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-17 12:48:00",
+      "component": "mart_hub_sla",
+      "event": "Alert A1: scan_events is 225 in run_20261217_1200, one week earlier it was 191. Handheld usage did not change.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "outcome": "open",
+      "reason": null,
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S1",
+      "title": "maa feed re-delivers duplicate scan rows and staging/fct no longer dedups them",
+      "component": "stg_scans",
+      "outcome": "rejected",
+      "reason": "A lost dedup step in staging or fct is ruled out. stg_scans.sql never had dedup, no commit changed ingestion or SQL logic (c4859d4 only added a comment), and the doubling is already in raw_scans and in ingest rows_written (E13, E21).",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S2",
+      "title": "Real business volume increase at hub maa",
+      "component": "mart_hub_sla",
+      "outcome": "rejected",
+      "reason": "Real business growth at MAA is ruled out: distinct maa scan_ids per run average 38.1, in the normal range, and the rest of the rows are exact copies (E20, E18).",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S3",
+      "title": "maa landing file delivers every scan twice from 2026-12-16 00:00",
+      "component": "raw_scans",
+      "outcome": "accepted",
+      "reason": null,
+      "predictions_passed": 3,
+      "predictions_failed": 0
+    }
+  ],
+  "claims": [
+    {
+      "text": "In raw_scans the maa feed holds exactly twice as many rows as distinct scan_ids, starting at run_20261216_0000 (92 rows, 46 distinct).",
+      "evidence": [
+        "E09"
+      ],
+      "quote": "run_20261216_0000 | 92 | 46"
+    },
+    {
+      "text": "In fct_shipment_events since run_20261216_0000, MAA has 754 rows for 377 distinct scan_ids, while BLR, BOM, DEL and HYD have 0 extra rows.",
+      "evidence": [
+        "E23"
+      ],
+      "quote": "MAA | 754 | 377 | 377"
+    },
+    {
+      "text": "The duplicates are exact copies: 381 scan_ids are repeated, none with differing values and none across runs, so the doubling happens within a single load.",
+      "evidence": [
+        "E18"
+      ],
+      "quote": "381 | 0 | 0"
+    },
+    {
+      "text": "Real growth is ruled out: the average distinct maa scans per run since 2026-12-16 is 38.1, in the normal range.",
+      "evidence": [
+        "E20"
+      ],
+      "quote": "actual value = 38.1"
+    },
+    {
+      "text": "The ingest job's rows_written equals the raw_scans row count for maa since run_20261216_0000 (difference 0), so the doubling came in with the landing file and not from our SQL.",
+      "evidence": [
+        "E21"
+      ],
+      "quote": "actual value = 0"
+    },
+    {
+      "text": "shipments_tracked stayed flat while scan_events rose: run_20261217_1200 shows 225 scan events for 186 shipments, against 191 and 185 on 2026-12-10.",
+      "evidence": [
+        "E04"
+      ],
+      "quote": "run_20261217_1200 | 225 | 186 | 5"
+    }
+  ],
+  "dependencies": {
+    "upstream": [
+      "cloud-storage",
+      "fct_shipment_events",
+      "ingest_scans_blr",
+      "ingest_scans_bom",
+      "ingest_scans_del",
+      "ingest_scans_hyd",
+      "ingest_scans_maa",
+      "ingest_shipments",
+      "raw_shipments",
+      "raw_shipments_index",
+      "shipments-db",
+      "stg_scans"
+    ],
+    "downstream": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_shipment_events",
+      "mart_hub_sla",
+      "operations_dashboard",
+      "stg_scans"
+    ]
+  },
+  "confidence": {
+    "level": "HIGH",
+    "checks": [
+      {
+        "check": "Claims are backed by retrieved evidence",
+        "ok": true,
+        "detail": "6 claims and 5 chain steps verified"
+      },
+      {
+        "check": "At least two sealed predictions came true",
+        "ok": true,
+        "detail": "2 passed, 0 failed for S3"
+      },
+      {
+        "check": "No sealed prediction failed",
+        "ok": true,
+        "detail": "0 failed, 0 lost against a rival"
+      },
+      {
+        "check": "The main rival explanation was refuted",
+        "ok": true,
+        "detail": "refuted: S2; still open: S0, S1"
+      },
+      {
+        "check": "The event that started it is known",
+        "ok": true,
+        "detail": "origin: source_data"
+      },
+      {
+        "check": "The cause comes before its effects",
+        "ok": true,
+        "detail": "time of the first step is in its evidence and the steps are in order"
+      },
+      {
+        "check": "A dependency path joins cause and symptom",
+        "ok": true,
+        "detail": "every step is linked"
+      }
+    ],
+    "set_by": "code checklist, not the model"
+  },
+  "limits": {
+    "missing_evidence": [
+      "The contents of the raw gs://parcel-landing/scans/maa/*.json files, to confirm the source wrote duplicates",
+      "Any notice or change on the maa hub or partner side around 2026-12-16 00:00"
+    ],
+    "unavailable_sources": [],
+    "assumptions": [
+      "The duplicate rows come from the landing file, since rows_written already includes them and the loader delete-then-append logic is idempotent",
+      "The count(*) in mart_hub_sla is the intended logic and only the input data is wrong"
+    ],
+    "removed_claims": []
+  },
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "escalate",
+    "title": "Ask the maa feed owner to stop sending each scan row twice and to resend the affected windows, then rebuild maa downstream",
+    "why": "raw_scans is already doubled before any of our logic: the maa file in gs://parcel-landing/scans/maa has delivered every scan row twice since run_20261216_0000 (ingest_scans_maa wrote 92 rows against about 45 before). The other four hubs are clean and no code or config change matches that time. The fix is at the source. Replaying a dedup of the maa rows on the private copy left zero repeated scan_ids (predict P03 passed), so correct input is enough to restore the marts.",
+    "target": {
+      "repository": "repo",
+      "path": "gs://parcel-landing/scans/maa",
+      "component": "raw_scans"
+    },
+    "steps": [
+      "Contact the owner of the maa hub scan export (the team that writes gs://parcel-landing/scans/maa). Tell them that since run_20261216_0000 (2026-12-16 00:01:20) each scan row appears twice in the file, and ask them to find and fix the cause on their side.",
+      "Ask them to resend corrected maa files for every window from run_20261216_0000 to the latest run, with each scan_id once.",
+      "Until the corrected files arrive, treat MAA scan_events in mart_hub_sla and the MAA rows of fct_shipment_events as unreliable for runs since run_20261216_0000, and tell operations_dashboard and customer_tracking_portal users.",
+      "Once the files are replaced, re-run the maa load (load_scans, feed maa) for each affected run_id, oldest first. The loader deletes by run_id and feed before appending, so a rerun does not add more copies.",
+      "After each maa reload, rebuild stg_scans, then fct_shipment_events, then mart_hub_sla for the same run_id before moving to the next run.",
+      "Do not change stg_scans.sql, load_scans.py or mart_hub_sla.sql for this incident. A dedup or an entry check on raw_scans can be a separate follow-up decision."
+    ],
+    "data_repair": "Rebuild only the maa feed, for every run_id from run_20261216_0000 to the latest run, oldest first. For each run: 1) reload raw_scans for feed maa from the corrected file, 2) rebuild stg_scans, 3) rebuild fct_shipment_events, 4) rebuild mart_hub_sla. The other four hubs need no rebuild. The 377 extra MAA rows in fct_shipment_events (754 rows for 377 distinct scan_ids) must be gone after the rebuild.",
+    "risks": [
+      {
+        "risk": "The owner may resend files that are still duplicated, and the rebuild would reproduce the same doubled counts.",
+        "mitigation": "Check the raw_scans maa feed for repeated scan_ids right after each reload and before rebuilding stg_scans."
+      },
+      {
+        "risk": "Rebuilding runs out of order leaves fct_shipment_events and mart_hub_sla inconsistent with raw_scans for some windows.",
+        "mitigation": "Go oldest to newest, and finish raw_scans, stg_scans, fct_shipment_events, mart_hub_sla for one run before starting the next."
+      },
+      {
+        "risk": "While the feed is not fixed, new runs keep adding doubled maa rows, and the dashboard and customer portal keep showing inflated MAA scan_events.",
+        "mitigation": "Mark MAA figures as unreliable to consumers until the first clean reload, and repeat the rebuild for runs created in the meantime."
+      },
+      {
+        "risk": "The loader only deletes by run_id and feed, so a reload for a wrong run_id leaves the doubled rows in place.",
+        "mitigation": "Use the run_ids from job_runs for ingest_scans_maa and compare rows_written afterwards."
+      }
+    ],
+    "validation": [
+      "SELECT count(*) - count(DISTINCT scan_id) FROM raw_scans WHERE feed = 'maa' returns 0.",
+      "job_runs rows_written for ingest_scans_maa on the reloaded runs is back to about 45, not 92.",
+      "SELECT count(*) - count(DISTINCT scan_id) FROM fct_shipment_events WHERE hub = 'MAA' returns 0, and the 377 extra MAA rows are gone.",
+      "mart_hub_sla MAA scan_events for the rebuilt runs is about half the doubled value (the 225 flagged in run_20261217_1200 should fall back toward the 191 level of a week earlier), and shipments_tracked is unchanged.",
+      "The other four hubs show the same scan_events and shipments_tracked as before the rebuild."
+    ],
+    "rollback": [
+      "Nothing in our systems is changed by this proposal. If a corrected resend turns out to be wrong, reload the previous maa file for that run_id, rebuild the downstream tables for that run, and ask the owner again."
+    ],
+    "alternatives": [
+      {
+        "option": "Add a dedup on scan_id in load_scans.py or stg_scans.sql",
+        "why_not": "It hides the source defect and goes beyond the smallest change. The replay shows correct input is enough, and a silent dedup could also hide real duplicate-scan problems from other feeds."
+      },
+      {
+        "option": "Change mart_hub_sla to count(DISTINCT scan_id)",
+        "why_not": "It would fix only one mart, while raw_scans, stg_scans and fct_shipment_events would still hold the 377 extra rows for other consumers."
+      },
+      {
+        "option": "Wait for the feed to correct itself",
+        "why_not": "Nothing suggests the feed will stop doing it, and each new run adds more doubled rows for the dashboard and customer portal."
+      }
+    ],
+    "diff": "",
+    "checks": [],
+    "open_problems": [],
+    "what_if": [
+      {
+        "id": "P03",
+        "suspect": "S3",
+        "statement": "After removing exact duplicate rows from raw_scans, the maa feed has no repeated scan_id",
+        "sql": "SELECT count(*) - count(DISTINCT scan_id) FROM raw_scans WHERE feed = 'maa'",
+        "setup": [
+          "CREATE OR REPLACE TABLE raw_scans AS SELECT DISTINCT * FROM raw_scans"
+        ],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "bb23ed131d2b328994481566274534fef9f093bfbec78e93034191390cf64ac7",
+        "peeked": false,
+        "seal": "9cc67ea4a8cb0ffe1640eb43f7c63f7f4d35bbff0750865355dfd3129251a5e0",
+        "value": "0",
+        "result": "passed",
+        "evidence": "E26"
+      }
+    ],
+    "impacted_components": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_shipment_events",
+      "mart_hub_sla",
+      "operations_dashboard",
+      "stg_scans"
+    ]
+  },
+  "investigation": {
+    "steps": 40,
+    "tool_calls": 27,
+    "loops": [],
+    "sources_used": [
+      "git_show",
+      "inventory",
+      "prediction",
+      "read_file",
+      "scan",
+      "signal",
+      "sql"
+    ],
+    "playbooks": [
+      "data_quality"
+    ],
+    "suspicious_text": [],
+    "blocked_requests": [],
+    "predictions": [
+      {
+        "id": "P01",
+        "suspect": "S3",
+        "statement": "Distinct maa scan_ids per run since run_20261216_0000 are at the normal level (about 25 to 45), so the extra rows are copies and not real growth.",
+        "sql": "SELECT AVG(d) FROM (SELECT run_id, COUNT(DISTINCT scan_id) AS d FROM raw_scans WHERE feed = 'maa' AND run_id >= 'run_20261216_0000' GROUP BY run_id)",
+        "setup": [],
+        "expect": {
+          "op": "between",
+          "value": [
+            25,
+            45
+          ]
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": ">",
+          "value": 50
+        },
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "peeked": false,
+        "seal": "9d91d6e0f74d5290612fb281606258c8ae1262a7d4c0af8ca9d5f215ecec43e6",
+        "value": "38.1",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E20"
+      },
+      {
+        "id": "P02",
+        "suspect": "S3",
+        "statement": "For maa runs since run_20261216_0000, the ingest job's rows_written equals the row count in raw_scans, so the doubled rows came in with the landing file and were not created later by our SQL.",
+        "sql": "SELECT (SELECT SUM(rows_written) FROM job_runs WHERE task = 'ingest_scans_maa' AND run_id >= 'run_20261216_0000') - (SELECT COUNT(*) FROM raw_scans WHERE feed = 'maa' AND run_id >= 'run_20261216_0000')",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "9d91d6e0f74d5290612fb281606258c8ae1262a7d4c0af8ca9d5f215ecec43e6",
+        "peeked": false,
+        "seal": "bb23ed131d2b328994481566274534fef9f093bfbec78e93034191390cf64ac7",
+        "value": "0",
+        "result": "passed",
+        "evidence": "E21"
+      }
+    ],
+    "trace_file": "trace.jsonl"
+  },
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "sha256": "001e727c3448103deece88dbb0cdef9866578443fb6f3e0c678245ac56e5c854",
+      "text": "{\n \"signal_id\": \"SIG-4780\",\n \"raised_at\": \"2026-12-17 12:48:00\",\n \"source\": \"data-monitor\",\n \"component\": \"mart_hub_sla\",\n \"message\": \"scan_events is 225 in run_20261217_1200, one week earlier it was 191. Handheld usage did not change.\",\n \"alert\": \"A1\"\n}"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "sha256": "13d501519c623ab5a006ac674cd2d61966c09b7460f18b2c5eafe4ecb277c8e8",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9986 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (16295 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (37 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3614 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16660 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9986 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (16295 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9986 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "sha256": "aa031c39b6ac1bd23d447199fdb2766e8415853c12db3d7d65360d4289012f76",
+      "text": "nothing unusual found by simple statistics"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT run_id, SUM(scan_events) se, SUM(shipments_tracked) st, COUNT(*) n FROM mart_hub_sla WHERE run_id LIKE 'run_20261217_%' OR run_id LIKE 'run_20261210_%' OR run_id LIKE 'run_20261203_%' OR run_id LIKE 'run_20261126_%' GROUP BY run_id ORDER BY run_id",
+      "sha256": "fde0af48df307b3f14f0a2e0e9633756c92861afcf87d5bf069d556ae77735cb",
+      "text": "run_id | se | st | n\nrun_20261203_0000 | 183 | 179 | 5\nrun_20261203_0400 | 114 | 114 | 5\nrun_20261203_0800 | 196 | 182 | 5\nrun_20261203_1200 | 208 | 197 | 5\nrun_20261203_1600 | 194 | 186 | 5\nrun_20261203_2000 | 186 | 178 | 5\nrun_20261210_0000 | 201 | 189 | 5\nrun_20261210_0400 | 115 | 112 | 5\nrun_20261210_0800 | 181 | 175 | 5\nrun_20261210_1200 | 191 | 185 | 5\nrun_20261210_1600 | 209 | 197 | 5\nrun_20261210_2000 | 179 | 173 | 5\nrun_20261217_0000 | 229 | 183 | 5\nrun_20261217_0400 | 126 | 97 | 5\nrun_20261217_0800 | 235 | 185 | 5\nrun_20261217_1200 | 225 | 186 | 5"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT feed, COUNT(*) n, COUNT(DISTINCT scan_id) d FROM raw_scans GROUP BY feed",
+      "sha256": "c70dfdacb81f5db212730a43a381e166a1e534a876f8f6a4a10c65b8f062968f",
+      "text": "feed | n | d\ndel | 3227 | 3227\nhyd | 3247 | 3247\nblr | 3266 | 3266\nbom | 3264 | 3264\nmaa | 3656 | 3275"
+    },
+    {
+      "id": "E06",
+      "tool": "read_file",
+      "request": "path=repo/sql/mart_hub_sla.sql",
+      "sha256": "92cc32d8d4c9ae65cdaad420005a61ece974174b4bc8e24873c55ded5a644e09",
+      "text": "repo/sql/mart_hub_sla.sql (lines 1-9 of 9)\n1: -- feeds the hub operations dashboard\n2: SELECT e.run_id, e.hub, count(*) AS scan_events,\n3:        count(DISTINCT e.shipment_id) AS shipments_tracked\n4: FROM fct_shipment_events e\n5: WHERE e.run_id = '{{ run_id }}'\n6: GROUP BY e.run_id, e.hub\n7: -- reviewed 33\n8: -- reviewed 12\n9: -- reviewed 14"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT hub, substr(run_id,1,12) AS day, COUNT(*) n, COUNT(DISTINCT scan_id) d, COUNT(DISTINCT shipment_id) s FROM stg_scans WHERE run_id LIKE 'run_20261217_%' OR run_id LIKE 'run_20261210_%' GROUP BY hub, substr(run_id,1,12) ORDER BY hub, day",
+      "sha256": "a0bcad2e94629277f464dd86b8a52cb404c13360b205c21f41097a49f50bda1e",
+      "text": "hub | day | n | d | s\nBLR | run_20261210 | 222 | 222 | 196\nBLR | run_20261217 | 128 | 128 | 116\nBOM | run_20261210 | 220 | 220 | 195\nBOM | run_20261217 | 142 | 142 | 131\nDEL | run_20261210 | 213 | 213 | 190\nDEL | run_20261217 | 137 | 137 | 128\nHYD | run_20261210 | 208 | 208 | 191\nHYD | run_20261217 | 138 | 138 | 120\nMAA | run_20261210 | 213 | 213 | 186\nMAA | run_20261217 | 270 | 135 | 115"
+    },
+    {
+      "id": "E08",
+      "tool": "read_file",
+      "request": "path=repo/sql/stg_scans.sql",
+      "sha256": "76c23502be635cb94fd04d4e1cf9b6c3bed49ed03698c91abc8aeadfd6437b1f",
+      "text": "repo/sql/stg_scans.sql (lines 1-9 of 9)\n1: -- clean scan events for one run, test scans removed\n2: -- status can be null: old handheld scanners do not send it\n3: SELECT scan_id, shipment_id, hub, status, scanned_at, feed, run_id\n4: FROM raw_scans\n5: WHERE run_id = '{{ run_id }}'\n6:   AND (status IS NULL OR status <> 'TEST')\n7: -- reviewed 7\n8: -- reviewed 20\n9: -- reviewed 5"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) n, COUNT(DISTINCT scan_id) d FROM raw_scans WHERE feed='maa' GROUP BY run_id HAVING COUNT(*) <> COUNT(DISTINCT scan_id) ORDER BY run_id",
+      "sha256": "bd33de78c7559ccffe32a7d1886f7d795e33c73288198fc3cc90fe4450da46ac",
+      "text": "run_id | n | d\nrun_20261216_0000 | 92 | 46\nrun_20261216_0400 | 48 | 24\nrun_20261216_0800 | 86 | 43\nrun_20261216_1200 | 90 | 45\nrun_20261216_1600 | 84 | 42\nrun_20261216_2000 | 92 | 46\nrun_20261217_0000 | 70 | 35\nrun_20261217_0400 | 50 | 25\nrun_20261217_0800 | 82 | 41\nrun_20261217_1200 | 68 | 34"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT ts, hash, author, subject, files FROM git_commits WHERE ts >= TIMESTAMP '2026-12-10 00:00:00' ORDER BY ts",
+      "sha256": "40c14911d7a17219fbc0c2a07490d4adeb4994777ee0db51b59a678645d2894e",
+      "text": "ts | hash | author | subject | files\n2026-12-10 06:00:00 | 2f98fe5 | Asha Pillai | jobs.yaml: add todo | config/jobs.yaml\n2026-12-10 06:52:00 | 98e28d2 | Karthik Iyer | README.md: follow-up from standup | README.md\n2026-12-10 13:45:00 | d88e372 | Fatima Sheikh | freshness.yaml: lint | monitoring/freshness.yaml\n2026-12-11 08:51:00 | 4231496 | Asha Pillai | README.md: update notes | README.md\n2026-12-11 15:48:00 | 8ae26a4 | Fatima Sheikh | stg_scans.sql: review comments | sql/stg_scans.sql\n2026-12-12 01:30:00 | f69cd79 | Asha Pillai | mart_hub_sla.sql: update notes | sql/mart_hub_sla.sql\n2026-12-12 07:00:00 | 9e1419f | Rahul Menon | export: send rows in batches | config/jobs.yaml\n2026-12-12 12:12:00 | f8ab1c2 | Asha Pillai | partner_api.py: update notes | ingestion/partner_api.py\n2026-12-12 19:15:00 | ba807c9 | Rahul Menon | freshness.yaml: lint | monitoring/freshness.yaml\n2026-12-13 08:17:00 | 408e06e | Rahul Menon | fct_revenue.sql: add todo | sql/fct_revenue.sql\n2026-12-13 10:25:00 | c3d0aee | Fatima Sheikh | fct_revenue.sql: review comments | sql/fct_revenue.sql\n2026-12-13 23:05:00 | f353f5b | Fatima Sheikh | mart_hub_sla.sql: update notes | sql/mart_hub_sla.sql\n2026-12-14 21:43:00 | 44bfd8f | Fatima Sheikh | freshness.yaml: follow-up from standup | monitoring/freshness.yaml\n2026-12-14 22:09:00 | 0285f9b | Karthik Iyer | jobs.yaml: add todo | config/jobs.yaml\n2026-12-14 22:57:00 | c4859d4 | Rahul Menon | load_scans.py: small cleanup | ingestion/load_scans.py\n2026-12-15 10:29:00 | 846bcff | Rahul Menon | jobs.yaml: review comments | config/jobs.yaml\n2026-12-15 10:33:00 | a6c61e0 | Karthik Iyer | freshness.yaml: small cleanup | monitoring/freshness.yaml\n2026-12-15 15:46:00 | 8ae380a | Karthik Iyer | freshness.yaml: lint | monitoring/freshness.yaml\n2026-12-15 17:42:00 | bd1bdad | Rahul Menon | freshness.yaml: follow-up from standup | monitoring/freshness.yaml\n2026-12-15 23:19:00 | 383debd | Rahul Menon | fct_revenue.sql: update notes | sql/fct_revenue.sql\n2026-12-15 23:37:00 | b2483da | Fatima Sheikh | stg_scans.sql: review comments | sql/stg_scans.sql\n2026-12-16 03:17:00 | ab4e634 | Asha Pillai | mart_hub_sla.sql: add todo | sql/mart_hub_sla.sql\n2026-12-16 03:19:00 | 4f3a1ba | Fatima Sheikh | freshness.yaml: lint | monitoring/freshness.yaml\n2026-12-16 06:55:00 | ebd6a17 | Asha Pillai | jobs.yaml: lint | config/jobs.yaml\n2026-12-16 09:34:00 | bae9923 | Asha Pillai | README.md: review comments | README.md\n2026-12-16 11:46:00 | 8dc5866 | Fatima Sheikh | fct_revenue.sql: update notes | sql/fct_revenue.sql\n2026-12-16 18:38:00 | 6558138 | Karthik Iyer | README.md: update notes | README.md\n2026-12-17 09:59:00 | a9041c0 | Asha Pillai | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql"
+    },
+    {
+      "id": "E11",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE (lower(message) LIKE '%maa%' OR lower(message) LIKE '%duplicate%' OR lower(message) LIKE '%replay%' OR lower(message) LIKE '%retry%') AND ts >= TIMESTAMP '2026-12-16 00:00:00' ORDER BY ts LIMIT 30",
+      "sha256": "a81775923022811fff7525f6da99a6d41308763eb4a993e237faab2c7784dba3",
+      "text": "ts | severity | component | message\n2026-12-16 01:01:00 | WARNING | airflow-web | Retrying connection to statsd\n2026-12-16 22:53:00 | WARNING | airflow-web | Retrying connection to statsd\n2026-12-17 02:07:00 | WARNING | airflow-web | Retrying connection to statsd\n2026-12-17 02:56:00 | WARNING | worker-2 | Retrying connection to statsd"
+    },
+    {
+      "id": "E12",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_scans.py",
+      "sha256": "0719cfbee321d86719bd7e8cfb3f33b5eb69f4188e9ef5ea8497b3475b9fe1bb",
+      "text": "repo/ingestion/load_scans.py (lines 1-15 of 15)\n1: \"\"\"Load handheld scan files. Each hub drops a file in gs://parcel-landing.\"\"\"\n2: from ingestion.common import gcs, warehouse, with_retry\n3: \n4: \n5: @with_retry(attempts=3)\n6: def load(feed, run_id, window):\n7:     rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed}/{window}.json\")\n8:     warehouse.execute(\"DELETE FROM raw_scans WHERE run_id = ? AND feed = ?\", run_id, feed)\n9:     warehouse.append(\"raw_scans\", rows, run_id=run_id, feed=feed)\n10: \n11: # todo 22: add metrics\n12: \n13: # todo 15: add metrics\n14: \n15: # todo 13: add metrics"
+    },
+    {
+      "id": "E13",
+      "tool": "git_show",
+      "request": "hash=c4859d4",
+      "sha256": "ac16a0367ee837ad5721c3759fd67cc19918a7c2f01425f7c4e56287b89ece35",
+      "text": "commit c4859d4  2026-12-14 22:57:00  Rahul Menon\nload_scans.py: small cleanup\n\ndiff --git a/ingestion/load_scans.py b/ingestion/load_scans.py\nindex 0c05d62..82a6a33 100644\n--- a/ingestion/load_scans.py\n+++ b/ingestion/load_scans.py\n@@ -11,3 +11,5 @@ def load(feed, run_id, window):\n # todo 22: add metrics\n \n # todo 15: add metrics\n+\n+# todo 13: add metrics\n"
+    },
+    {
+      "id": "E14",
+      "tool": "sql",
+      "request": "query=SELECT task, service_account, state, attempt, COUNT(*) n, MIN(started_at) first_ts, MAX(started_at) last_ts FROM job_runs WHERE started_at >= TIMESTAMP '2026-12-15 12:00:00' GROUP BY task, service_account, state, attempt ORDER BY task, attempt",
+      "sha256": "cf46727c2d1c090ab6f859ea9e21bf86acf529ab482c55fe323f71100156fc12",
+      "text": "task | service_account | state | attempt | n | first_ts | last_ts\nexport_tracking_portal | sa-export | success | 1 | 13 | 2026-12-15 12:11:09 | 2026-12-17 12:10:40\nfct_revenue | sa-transform | success | 1 | 13 | 2026-12-15 12:09:11 | 2026-12-17 12:09:12\nfct_shipment_events | sa-transform | success | 1 | 13 | 2026-12-15 12:06:13 | 2026-12-17 12:06:13\ningest_customs | sa-partner | success | 1 | 13 | 2026-12-15 12:02:05 | 2026-12-17 12:02:05\ningest_rates | sa-partner | success | 1 | 13 | 2026-12-15 12:01:50 | 2026-12-17 12:01:50\ningest_scans_blr | sa-ingest | success | 1 | 13 | 2026-12-15 12:00:35 | 2026-12-17 12:00:35\ningest_scans_bom | sa-ingest | success | 1 | 13 | 2026-12-15 12:01:05 | 2026-12-17 12:01:05\ningest_scans_del | sa-ingest | success | 1 | 13 | 2026-12-15 12:00:50 | 2026-12-17 12:00:50\ningest_scans_hyd | sa-ingest | success | 1 | 13 | 2026-12-15 12:01:35 | 2026-12-17 12:01:35\ningest_scans_maa | sa-ingest | success | 1 | 13 | 2026-12-15 12:01:20 | 2026-12-17 12:01:20\ningest_shipments | sa-ingest | success | 1 | 13 | 2026-12-15 12:00:20 | 2026-12-17 12:00:20\nmart_hub_sla | sa-transform | success | 1 | 13 | 2026-12-15 12:09:55 | 2026-12-17 12:09:41\nmart_revenue | sa-transform | success | 1 | 13 | 2026-12-15 12:10:31 | 2026-12-17 12:09:58\nstg_scans | sa-transform | success | 1 | 13 | 2026-12-15 12:05:20 | 2026-12-17 12:05:20\nstg_shipments | sa-transform | success | 1 | 13 | 2026-12-15 12:05:56 | 2026-12-17 12:05:40"
+    },
+    {
+      "id": "E15",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml",
+      "sha256": "24aad483f0ee695e29c25ae543bcd47357fa0480b6e88545ec8519ef9373cb12",
+      "text": "repo/config/jobs.yaml (lines 1-39 of 39)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 9\n36: # reviewed 21\n37: # reviewed 6\n38: # reviewed 19\n39: # reviewed 0"
+    },
+    {
+      "id": "E16",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts >= TIMESTAMP '2026-12-15 20:00:00' AND ts <= TIMESTAMP '2026-12-16 02:00:00' AND severity <> 'INFO' ORDER BY ts LIMIT 40",
+      "sha256": "43801560852c60491567ca4a0bcb2c766364eeccde08a4081e116144c1909b5a",
+      "text": "ts | severity | component | message\n2026-12-15 20:27:00 | WARNING | worker-1 | Retrying connection to statsd\n2026-12-15 20:42:00 | WARNING | scheduler | Heartbeat late by 11s\n2026-12-15 23:09:00 | WARNING | airflow-web | Heartbeat late by 11s\n2026-12-16 00:03:00 | WARNING | scheduler | Deprecated operator argument: provide_context\n2026-12-16 00:41:00 | WARNING | scheduler | Heartbeat late by 10s\n2026-12-16 01:01:00 | WARNING | airflow-web | Retrying connection to statsd"
+    },
+    {
+      "id": "E17",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, rows_written, attempt, state FROM job_runs WHERE task IN ('ingest_scans_maa','ingest_scans_blr') AND run_id >= 'run_20261215_1200' AND run_id <= 'run_20261216_1200' ORDER BY run_id, task",
+      "sha256": "e56083af88edbb9b627ead3239d53f34bd6a18d8d16952ad5731f4e71ae2fb16",
+      "text": "run_id | task | rows_written | attempt | state\nrun_20261215_1200 | ingest_scans_blr | 45 | 1 | success\nrun_20261215_1200 | ingest_scans_maa | 42 | 1 | success\nrun_20261215_1600 | ingest_scans_blr | 35 | 1 | success\nrun_20261215_1600 | ingest_scans_maa | 38 | 1 | success\nrun_20261215_2000 | ingest_scans_blr | 37 | 1 | success\nrun_20261215_2000 | ingest_scans_maa | 34 | 1 | success\nrun_20261216_0000 | ingest_scans_blr | 44 | 1 | success\nrun_20261216_0000 | ingest_scans_maa | 92 | 1 | success\nrun_20261216_0400 | ingest_scans_blr | 20 | 1 | success\nrun_20261216_0400 | ingest_scans_maa | 48 | 1 | success\nrun_20261216_0800 | ingest_scans_blr | 36 | 1 | success\nrun_20261216_0800 | ingest_scans_maa | 86 | 1 | success\nrun_20261216_1200 | ingest_scans_blr | 37 | 1 | success\nrun_20261216_1200 | ingest_scans_maa | 90 | 1 | success"
+    },
+    {
+      "id": "E18",
+      "tool": "sql",
+      "request": "query=SELECT COUNT(*) AS dup_ids, SUM(CASE WHEN dv > 1 THEN 1 ELSE 0 END) AS ids_with_differing_values, SUM(CASE WHEN dr > 1 THEN 1 ELSE 0 END) AS ids_across_runs FROM (SELECT scan_id, COUNT(DISTINCT COALESCE(shipment_id,'') || COALESCE(status,'') || CAST(scanned_at AS VARCHAR)) AS dv, COUNT(DISTINCT run_id) AS dr FROM raw_scans WHERE feed = 'maa' GROUP BY scan_id HAVING COUNT(*) > 1)",
+      "sha256": "e4325cc08d150322219cec6b720b69d81e1c743b3b674b1342d1498c8d140781",
+      "text": "dup_ids | ids_with_differing_values | ids_across_runs\n381 | 0 | 0"
+    },
+    {
+      "id": "E19",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events",
+      "sha256": "f8e1ff5f2a2b849f5e16d5b9baf443cbaf956ab4b1fd07d1899e026ba5ebdf6d",
+      "text": "event_time | principal | method | resource | detail\n2026-12-11 12:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}"
+    },
+    {
+      "id": "E20",
+      "tool": "prediction",
+      "request": "P01 for S3: Distinct maa scan_ids per run since run_20261216_0000 are at the normal level (about 25 to 45), so the extra rows are copies and not real growth.\nsetup: -\nsql: SELECT AVG(d) FROM (SELECT run_id, COUNT(DISTINCT scan_id) AS d FROM raw_scans WHERE feed = 'maa' AND run_id >= 'run_20261216_0000' GROUP BY run_id)\nexpected {'op': 'between', 'value': [25, 45]}",
+      "sha256": "0401372a76bc9eebcdf3051e61a03afa98898b06c1029b57dc1a81beeed8bc54",
+      "text": "actual value = 38.1 -> passed"
+    },
+    {
+      "id": "E21",
+      "tool": "prediction",
+      "request": "P02 for S3: For maa runs since run_20261216_0000, the ingest job's rows_written equals the row count in raw_scans, so the doubled rows came in with the landing file and were not created later by our SQL.\nsetup: -\nsql: SELECT (SELECT SUM(rows_written) FROM job_runs WHERE task = 'ingest_scans_maa' AND run_id >= 'run_20261216_0000') - (SELECT COUNT(*) FROM raw_scans WHERE feed = 'maa' AND run_id >= 'run_20261216_0000')\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E22",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, started_at, ended_at, rows_written FROM job_runs WHERE task IN ('ingest_scans_maa','stg_scans','fct_shipment_events','mart_hub_sla') AND run_id IN ('run_20261215_2000','run_20261216_0000') ORDER BY run_id, started_at",
+      "sha256": "82212c5b793ee13569fc5aeec47a79c345efa0c1e85f15ff8878d8298365f872",
+      "text": "run_id | task | started_at | ended_at | rows_written\nrun_20261215_2000 | ingest_scans_maa | 2026-12-15 20:01:20 | 2026-12-15 20:02:29 | 34\nrun_20261215_2000 | stg_scans | 2026-12-15 20:05:20 | 2026-12-15 20:05:36 | 169\nrun_20261215_2000 | fct_shipment_events | 2026-12-15 20:06:29 | 2026-12-15 20:09:19 | 169\nrun_20261215_2000 | mart_hub_sla | 2026-12-15 20:09:52 | 2026-12-15 20:10:31 | 5\nrun_20261216_0000 | ingest_scans_maa | 2026-12-16 00:01:20 | 2026-12-16 00:01:46 | 92\nrun_20261216_0000 | stg_scans | 2026-12-16 00:05:20 | 2026-12-16 00:05:55 | 258\nrun_20261216_0000 | fct_shipment_events | 2026-12-16 00:06:23 | 2026-12-16 00:09:00 | 258\nrun_20261216_0000 | mart_hub_sla | 2026-12-16 00:09:45 | 2026-12-16 00:09:58 | 5"
+    },
+    {
+      "id": "E23",
+      "tool": "sql",
+      "request": "query=SELECT hub, COUNT(*) n, COUNT(DISTINCT scan_id) d, COUNT(*) - COUNT(DISTINCT scan_id) AS extra_rows FROM fct_shipment_events WHERE run_id >= 'run_20261216_0000' GROUP BY hub ORDER BY hub",
+      "sha256": "a393640f0fda09e007e8374e5293ebffd2f46adc225c8a153484bbe233b3c07d",
+      "text": "hub | n | d | extra_rows\nBLR | 351 | 351 | 0\nBOM | 357 | 357 | 0\nDEL | 370 | 370 | 0\nHYD | 337 | 337 | 0\nMAA | 754 | 377 | 377"
+    },
+    {
+      "id": "E24",
+      "tool": "read_file",
+      "request": "path=repo/sql/stg_scans.sql, start=1, end=80",
+      "sha256": "76c23502be635cb94fd04d4e1cf9b6c3bed49ed03698c91abc8aeadfd6437b1f",
+      "text": "repo/sql/stg_scans.sql (lines 1-9 of 9)\n1: -- clean scan events for one run, test scans removed\n2: -- status can be null: old handheld scanners do not send it\n3: SELECT scan_id, shipment_id, hub, status, scanned_at, feed, run_id\n4: FROM raw_scans\n5: WHERE run_id = '{{ run_id }}'\n6:   AND (status IS NULL OR status <> 'TEST')\n7: -- reviewed 7\n8: -- reviewed 20\n9: -- reviewed 5"
+    },
+    {
+      "id": "E25",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_scans.py, start=1, end=120",
+      "sha256": "0719cfbee321d86719bd7e8cfb3f33b5eb69f4188e9ef5ea8497b3475b9fe1bb",
+      "text": "repo/ingestion/load_scans.py (lines 1-15 of 15)\n1: \"\"\"Load handheld scan files. Each hub drops a file in gs://parcel-landing.\"\"\"\n2: from ingestion.common import gcs, warehouse, with_retry\n3: \n4: \n5: @with_retry(attempts=3)\n6: def load(feed, run_id, window):\n7:     rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed}/{window}.json\")\n8:     warehouse.execute(\"DELETE FROM raw_scans WHERE run_id = ? AND feed = ?\", run_id, feed)\n9:     warehouse.append(\"raw_scans\", rows, run_id=run_id, feed=feed)\n10: \n11: # todo 22: add metrics\n12: \n13: # todo 15: add metrics\n14: \n15: # todo 13: add metrics"
+    },
+    {
+      "id": "E26",
+      "tool": "prediction",
+      "request": "P03 for S3: After removing exact duplicate rows from raw_scans, the maa feed has no repeated scan_id\nsetup: CREATE OR REPLACE TABLE raw_scans AS SELECT DISTINCT * FROM raw_scans\nsql: SELECT count(*) - count(DISTINCT scan_id) FROM raw_scans WHERE feed = 'maa'\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    }
+  ],
+  "approval": {
+    "status": "WAITING_FOR_ENGINEER",
+    "options": [
+      "approve",
+      "reject",
+      "request_investigation"
+    ],
+    "decision": null,
+    "applied_by_agent": false
+  },
+  "usage": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 134.3,
+    "tool_calls": 27,
+    "calls": 11,
+    "input_tokens": 109218,
+    "output_tokens": 15533,
+    "cpu_seconds": 32.1,
+    "peak_memory_mb": 308,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

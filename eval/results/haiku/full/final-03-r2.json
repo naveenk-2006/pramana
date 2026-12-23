@@ -1,0 +1,21 @@
+{
+ "incident": "final-03",
+ "fault": "stricter_partner_limit",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "The per-minute limit on /v2/rates is 5/min. ingest_rates needs 9 page calls per run, so it is blocked on page 6.",
+ "summary": "Since 2026-12-14 00:02:34, partner-api has answered /v2/rates with HTTP 429 on page 6 of 9 under a limit of 5/min, and every ingest_rates attempt since then has failed. raw_rates has no new rows since run_20261213_2000, so fct_revenue and mart_revenue are upstream_failed. Our call pattern did not change, so the most likely cause is a partner-side cut to the /v2/rates limit.",
+ "model": "claude-haiku-5-5",
+ "calls": 22,
+ "input_tokens": 343174,
+ "output_tokens": 32985,
+ "seconds": 178.6,
+ "tool_calls": 58,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

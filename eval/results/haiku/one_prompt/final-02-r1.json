@@ -1,0 +1,21 @@
+{
+ "incident": "final-02",
+ "fault": "endpoint_retired",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The ingest_rates task fails on all three retry attempts with HTTP 410 Gone from partner-api at /v2/rates. The endpoint appears to have been retired or removed by the partner. Because fct_revenue and mart_revenue depend on rates, they are skipped with 'upstream task did not succeed' and write zero rows. The recent commits touch only SQL comments and config notes, so none of them explain the failure. The 410 is a partner-side or API-version change, not a code change in this repo.",
+ "summary": "fct_revenue was skipped in run_20261208_1200 because its upstream ingest_rates task failed on all three attempts with HTTP 410 Gone from partner-api /v2/rates. This is a recurring pattern visible since 2026-12-07 08:02, with every scheduled run since then showing the same skip cascade into fct_revenue and mart_revenue. The recent commits only edit SQL comments and notes and do not account for it, so the likely cause is the partner retiring or versioning out the /v2/rates endpoint, which should be confirmed with the partner API documentation or the partner team.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36282,
+ "output_tokens": 563,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

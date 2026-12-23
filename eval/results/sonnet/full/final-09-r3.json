@@ -1,0 +1,21 @@
+{
+ "incident": "final-09",
+ "fault": "double_delivery",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The maa landing file (gs://parcel-landing/scans/maa) started delivering each scan row twice from run_20261216_0000. The copies are exact duplicates and already present in ingest_scans_maa rows_written (92 vs about 45 before).",
+ "summary": "Since run_20261216_0000 the maa landing feed delivers every scan row twice. The loader appends what it reads, so the copies pass through raw_scans, stg_scans and fct_shipment_events. count(*) in mart_hub_sla then doubles MAA scan_events while shipments_tracked stays flat. Other hubs are clean and no code or config change explains it.",
+ "model": "claude-sonnet-5-5",
+ "calls": 11,
+ "input_tokens": 109218,
+ "output_tokens": 15533,
+ "seconds": 134.3,
+ "tool_calls": 27,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

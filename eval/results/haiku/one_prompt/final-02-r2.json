@@ -1,0 +1,21 @@
+{
+ "incident": "final-02",
+ "fault": "endpoint_retired",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "ingest_rates fails on every attempt with HTTP 410 Gone from partner-api at /v2/rates, so the rates data is never refreshed. fct_revenue and mart_revenue are then skipped as upstream_failed. The 410 status means the endpoint has been permanently removed, so retries cannot succeed. The recent commits touch only notes and comments in SQL and YAML files and do not change the ingest or API path.",
+ "summary": "fct_revenue has been skipped on every scheduled run since at least 2026-12-07 08:00, because ingest_rates receives HTTP 410 Gone from partner-api /v2/rates on all three retries and marks the task failed, which makes the downstream fct_revenue and mart_revenue tasks upstream_failed. The recent commits only add comment lines (\"-- reviewed N\") to SQL and YAML files and do not touch the ingest path, so they are not the cause. The evidence strongly points to the partner's /v2/rates endpoint being retired or moved, but the logs do not show the partner's changelog, so the exact reason for the 410 is unconfirmed.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36283,
+ "output_tokens": 555,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "inc-06",
+ "fault": "page_size",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 27f0da5 'rates: smaller pages to save memory' changed ingest_rates page_size from 500 to 50 in config/jobs.yaml. This multiplied the page requests per run beyond the partner-api rate limit, and partner_api.py has no throttling or backoff.",
+ "summary": "Commit 27f0da5 cut page_size for ingest_rates from 500 to 50 in config/jobs.yaml at 10:50. One run now needs 84 requests instead of 9, and the partner API allows 60 per minute, so it returns 429 on page 61. The 12:00 run was the first to use the new setting and every attempt since has failed. Downstream fct_revenue and mart_revenue are blocked as upstream_failed.",
+ "model": "claude-sonnet-5-5",
+ "calls": 8,
+ "input_tokens": 88366,
+ "output_tokens": 11850,
+ "seconds": 95.1,
+ "tool_calls": 14,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

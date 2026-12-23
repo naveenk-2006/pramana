@@ -1,0 +1,21 @@
+{
+ "incident": "final-08",
+ "fault": "lowered_slots",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "bigquery.reservations.update on reservations/etl lowered slots from 400 to 40, so fct_shipment_events could not get free slots",
+ "summary": "At 2026-12-10 03:08 the BigQuery reservation reservations/etl was updated and its slots dropped from 400 to 40. From the 04:00 run onward fct_shipment_events waited 900s for free slots in reservation etl and was cancelled on every attempt. mart_hub_sla and export_tracking_portal were skipped as upstream_failed, so the dashboard went stale. Restore the slot count and rerun the failed runs. The repo has no formal config or lineage link between the job and the reservation, so that link rests on the error text and the timing.",
+ "model": "claude-sonnet-5-5",
+ "calls": 11,
+ "input_tokens": 136901,
+ "output_tokens": 13803,
+ "seconds": 115.9,
+ "tool_calls": 25,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

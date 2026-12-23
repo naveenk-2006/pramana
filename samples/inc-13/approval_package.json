@@ -1,0 +1,565 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-23 14:18:54",
+  "incident": {
+    "id": "inc-13",
+    "verdict": "incident",
+    "summary": "Commit 882d283 ('fct_revenue: clean up join'), made at 10:55 on 2026-12-18, removed the `r.zone = p.hub` condition from the fct_revenue join to raw_rates. Each shipment now matches every zone rate row for its service, so fct_revenue holds 555 rows for 111 distinct shipments and mart_revenue is inflated. The raw_rates feed is normal, and re-adding the zone condition brings the count back to 111.",
+    "failure_class": "SQL or transformation",
+    "severity": {
+      "level": "high",
+      "reason": "Revenue and billed shipment counts in mart_revenue are inflated several times over for the run_20261218_1200 slot. Anyone using the mart for billing or finance reporting would see wrong figures.",
+      "factors": {
+        "criticality": {
+          "text": "mart_revenue feeds revenue reporting, and per-hub median revenue_inr is about 6x the prior week (BOM 90439.36 vs 15418.86).",
+          "evidence": [
+            "E03"
+          ]
+        },
+        "business": {
+          "text": "billed_shipments for the slot is 555 against 129 the day before, so billing figures are overstated.",
+          "evidence": [
+            "E01"
+          ]
+        }
+      },
+      "measured": {
+        "downstream_count": 2,
+        "end_consumers": [
+          "finance_report"
+        ],
+        "minutes_before_alert": 113
+      }
+    },
+    "symptom": "mart_revenue billed_shipments jumped to 555 in run_20261218_1200 from 129 in the same slot yesterday.",
+    "first_affected_component": "fct_revenue",
+    "affected_components": [
+      "fct_revenue",
+      "finance_report",
+      "mart_revenue"
+    ],
+    "impact": "fct_revenue for run_20261218_1200 has 555 rows instead of about 111 shipments. mart_revenue billed_shipments is 555 against 129 the previous day, and per-hub median revenue_inr is inflated (BOM 90439.36 vs 15418.86 a week earlier). Later runs that use the same SQL are likely to be affected too."
+  },
+  "signal": {
+    "alerts": [
+      {
+        "signal_id": "SIG-8850",
+        "raised_at": "2026-12-18 12:48:00",
+        "source": "data-monitor",
+        "component": "mart_revenue",
+        "message": "billed_shipments jumped to 555 in run_20261218_1200 from 129 in the same slot yesterday.",
+        "alert": "A1"
+      }
+    ],
+    "groups": [],
+    "repeated_alerts": {}
+  },
+  "root_cause": {
+    "component": "fct_revenue",
+    "what": "Commit 882d283 removed the join condition `AND r.zone = p.hub` from sql/fct_revenue.sql, so shipments join to every zone rate row for the service (5 zones per service) and are multiplied.",
+    "when": "2026-12-18 10:55:00",
+    "origin": "change",
+    "evidence": [
+      "E05",
+      "E07"
+    ],
+    "quote": "r.zone = p.hub"
+  },
+  "unproven_lead": null,
+  "causal_chain": [
+    {
+      "ts": "2026-12-18 10:55:00",
+      "component": "fct_revenue",
+      "event": "Commit 882d283 'fct_revenue: clean up join' removed the zone condition from the join to raw_rates.",
+      "evidence": [
+        "E05"
+      ],
+      "quote": "fct_revenue: clean up join"
+    },
+    {
+      "ts": "2026-12-18 12:00:00",
+      "component": "fct_revenue",
+      "event": "In run_20261218_1200 the join multiplied rows: 555 rows for only 111 distinct shipment_ids.",
+      "evidence": [
+        "E04"
+      ],
+      "quote": "run_20261218_1200 | 555 | 111"
+    },
+    {
+      "ts": "2026-12-18 12:48:00",
+      "component": "mart_revenue",
+      "event": "The data monitor flagged billed_shipments at 555 against 129 in the same slot yesterday.",
+      "evidence": [
+        "E01"
+      ],
+      "quote": "billed_shipments jumped to 555"
+    }
+  ],
+  "timeline": [
+    {
+      "ts": "2026-12-09 10:00:00",
+      "component": "README.md",
+      "event": "Commit 88556d4 'readme: add owner' changed only README.md. It is harmless.",
+      "evidence": [
+        "E05"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-13 07:00:00",
+      "component": "config/jobs.yaml",
+      "event": "Commit 1484a04 'export: send rows in batches' changed config/jobs.yaml. It is unrelated to the join and happened days before.",
+      "evidence": [
+        "E05"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-18 10:55:00",
+      "component": "fct_revenue",
+      "event": "Commit 882d283 'fct_revenue: clean up join' removed the zone condition from the join to raw_rates.",
+      "evidence": [
+        "E05"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-18 12:00:00",
+      "component": "fct_revenue",
+      "event": "In run_20261218_1200 the join multiplied rows: 555 rows for only 111 distinct shipment_ids.",
+      "evidence": [
+        "E04"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-18 12:48:00",
+      "component": "mart_revenue",
+      "event": "The data monitor flagged billed_shipments at 555 against 129 in the same slot yesterday.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-18 12:48:00",
+      "component": "mart_revenue",
+      "event": "Alert A1: billed_shipments jumped to 555 in run_20261218_1200 from 129 in the same slot yesterday.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "outcome": "open",
+      "reason": null,
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S1",
+      "title": "Commit 882d283 'clean up join' dropped the zone condition from the fct_revenue join to raw_rates",
+      "component": "fct_revenue",
+      "outcome": "accepted",
+      "reason": null,
+      "predictions_passed": 3,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S2",
+      "title": "raw_rates source delivered duplicate or extra rate rows in run_20261218_1200",
+      "component": "raw_rates",
+      "outcome": "rejected",
+      "reason": "raw_rates has exactly 5 rows per service and 5 zones in the affected run, the same as the normal runs. It has no duplicated (service, zone) pairs (E10), and the old join logic returns 111 rows from the same data (E09).",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    }
+  ],
+  "claims": [
+    {
+      "text": "fct_revenue in run_20261218_1200 has 555 rows but only 111 distinct shipment_ids, which means rows are multiplied. Earlier runs have n equal to d, for example 129 and 129 in run_20261217_1200.",
+      "evidence": [
+        "E04"
+      ],
+      "quote": "run_20261218_1200 | 555 | 111"
+    },
+    {
+      "text": "Commit 882d283 deleted the `r.zone = p.hub` condition from the join in sql/fct_revenue.sql, leaving only service and run_id.",
+      "evidence": [
+        "E07"
+      ],
+      "quote": "r.zone = p.hub"
+    },
+    {
+      "text": "raw_rates has 5 zones per service in every run, including run_20261218_1200, so a join without the zone condition multiplies each shipment by 5.",
+      "evidence": [
+        "E08"
+      ],
+      "quote": "run_20261218_1200 | EXPRESS | 5 | 5"
+    },
+    {
+      "text": "A what-if with the old join (zone condition restored) gives 111 rows for run_20261218_1200 instead of 555. This matches the distinct shipment count.",
+      "evidence": [
+        "E09"
+      ],
+      "quote": "actual value = 111"
+    },
+    {
+      "text": "raw_rates has no duplicated (service, zone) rows in run_20261218_1200, which rules out a source-data duplication.",
+      "evidence": [
+        "E10"
+      ],
+      "quote": "actual value = 0"
+    }
+  ],
+  "dependencies": {
+    "upstream": [
+      "ingest_rates",
+      "ingest_shipments",
+      "partner-api",
+      "raw_rates",
+      "raw_shipments",
+      "shipments-db",
+      "stg_shipments"
+    ],
+    "downstream": [
+      "finance_report",
+      "mart_revenue"
+    ]
+  },
+  "confidence": {
+    "level": "HIGH",
+    "checks": [
+      {
+        "check": "Claims are backed by retrieved evidence",
+        "ok": true,
+        "detail": "5 claims and 3 chain steps verified"
+      },
+      {
+        "check": "At least two sealed predictions came true",
+        "ok": true,
+        "detail": "2 passed, 0 failed for S1"
+      },
+      {
+        "check": "No sealed prediction failed",
+        "ok": true,
+        "detail": "0 failed, 0 lost against a rival"
+      },
+      {
+        "check": "The main rival explanation was refuted",
+        "ok": true,
+        "detail": "refuted: S2; still open: S0"
+      },
+      {
+        "check": "The event that started it is known",
+        "ok": true,
+        "detail": "origin: change"
+      },
+      {
+        "check": "The cause comes before its effects",
+        "ok": true,
+        "detail": "time of the first step is in its evidence and the steps are in order"
+      },
+      {
+        "check": "A dependency path joins cause and symptom",
+        "ok": true,
+        "detail": "every step is linked"
+      }
+    ],
+    "set_by": "code checklist, not the model"
+  },
+  "limits": {
+    "missing_evidence": [
+      "job_runs start time for run_20261218_1200 to confirm it ran with the new SQL",
+      "Whether any other runs after 10:55 on 2026-12-18 were also affected",
+      "Whether fct_revenue feeds downstream reports that already consumed the inflated data"
+    ],
+    "unavailable_sources": [],
+    "assumptions": [
+      "The deployed SQL matches repo/sql/fct_revenue.sql at commit 882d283.",
+      "The run at 12:00 used the new version of the SQL."
+    ],
+    "removed_claims": []
+  },
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "code_change",
+    "title": "Restore `r.zone = p.hub` join condition in fct_revenue",
+    "why": "Commit 882d283 removed `AND r.zone = p.hub`, so each shipment joins to all 5 zone rates for its service and rows are multiplied (555 rows for 111 shipments). Restoring this one line returns the join to one rate row per shipment. A replay on the private copy gave 111 rows for run_20261218_1200.",
+    "target": {
+      "repository": "repo",
+      "path": "sql/fct_revenue.sql",
+      "component": "fct_revenue"
+    },
+    "steps": null,
+    "data_repair": "Rebuild fct_revenue for run_20261218_1200 and for every later run executed with the 882d283 SQL (all runs from 2026-12-18 10:55 onward), oldest first. After each fct_revenue window is rebuilt, rebuild the matching mart_revenue window, then refresh finance_report. Order: fct_revenue -> mart_revenue -> finance_report. Runs before 10:55 on 2026-12-18 are not affected.",
+    "risks": [
+      {
+        "risk": "Some shipments may have no raw_rates row where zone equals hub, so the restored condition would drop them from fct_revenue (inner join).",
+        "mitigation": "After the rebuild, compare COUNT(DISTINCT shipment_id) in fct_revenue with stg_shipments for the same run_id. The two must match (111 for run_20261218_1200)."
+      },
+      {
+        "risk": "finance_report may already have been read or exported with the inflated figures.",
+        "mitigation": "Tell the finance_report owners which runs were wrong, and refresh the report only after mart_revenue has been rebuilt."
+      },
+      {
+        "risk": "Rebuilding mart_revenue for the affected runs overwrites the values that are stored now.",
+        "mitigation": "Before the rebuild, save the current mart_revenue and fct_revenue rows for the affected runs so they can be compared afterwards."
+      }
+    ],
+    "validation": [
+      "SELECT COUNT(*) FROM fct_revenue WHERE run_id = 'run_20261218_1200' -> expect 111",
+      "SELECT COUNT(*) - COUNT(DISTINCT shipment_id) FROM fct_revenue WHERE run_id = 'run_20261218_1200' -> expect 0",
+      "mart_revenue billed_shipments for the 12:00 slot of 2026-12-18 -> expect 111, in line with the roughly 129 seen in the same slot the day before and not 555",
+      "Per-hub median revenue_inr for BOM -> expect a value close to the 15418.86 seen a week earlier, not 90439.36"
+    ],
+    "rollback": [
+      "Revert the edit to sql/fct_revenue.sql if the rebuilt fct_revenue loses shipments (distinct shipment_id count lower than in stg_shipments) or if the job fails. Then investigate the raw_rates zone coverage before trying again."
+    ],
+    "alternatives": [
+      {
+        "option": "Revert the whole commit 882d283",
+        "why_not": "The only harmful part is the removed zone condition. Reverting the whole commit would also undo any harmless changes in it, and the change needed is just one line."
+      },
+      {
+        "option": "Deduplicate fct_revenue after the join (for example DISTINCT or ROW_NUMBER)",
+        "why_not": "This would hide the wrong join and could keep the wrong zone rate for a shipment. Restoring the join key fixes the cause."
+      },
+      {
+        "option": "Wait or escalate to the raw_rates provider",
+        "why_not": "The raw_rates feed is normal. The cause is in our own SQL."
+      }
+    ],
+    "diff": "--- a/repo/sql/fct_revenue.sql\n+++ b/repo/sql/fct_revenue.sql\n@@ -3,5 +3,6 @@\n FROM stg_shipments p\n JOIN raw_rates r\n   ON r.service = p.service\n+ AND r.zone = p.hub\n  AND r.run_id = p.run_id\n WHERE p.run_id = '{{ run_id }}'",
+    "checks": [
+      "repo/sql/fct_revenue.sql: text found exactly once, file still parses"
+    ],
+    "open_problems": [],
+    "what_if": [
+      {
+        "id": "P03",
+        "suspect": "S1",
+        "statement": "Restoring `AND r.zone = p.hub` in the fct_revenue join brings run_20261218_1200 back to one row per shipment (111 rows).",
+        "sql": "SELECT COUNT(*) FROM fct_revenue WHERE run_id = 'run_20261218_1200'",
+        "setup": [
+          "CREATE OR REPLACE TABLE fct_revenue AS SELECT p.shipment_id, p.hub, p.service, p.weight_kg, p.weight_kg * r.inr_per_kg AS revenue_inr, p.run_id FROM stg_shipments p JOIN raw_rates r ON r.service = p.service AND r.zone = p.hub AND r.run_id = p.run_id WHERE p.run_id = 'run_20261218_1200'"
+        ],
+        "expect": {
+          "op": "==",
+          "value": 111
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "eca344f5002d054ed6c4b164c6e82ae0924c876cd602549da035b172b4e4053e",
+        "peeked": false,
+        "seal": "d1c8ae77bc13fdf5deda52dacb458a198be3ad87a0115e22ed0ec081243a567c",
+        "value": "111",
+        "result": "passed",
+        "evidence": "E13"
+      }
+    ],
+    "impacted_components": [
+      "finance_report",
+      "mart_revenue"
+    ]
+  },
+  "investigation": {
+    "steps": 23,
+    "tool_calls": 13,
+    "loops": [
+      {
+        "t": 65.2,
+        "why": "[\"repo/sql/fct_revenue.sql: the text to replace was found 0 times, it must be exactly once. Copy it exactly, without line numbers, with enough lines around it.\"]"
+      }
+    ],
+    "sources_used": [
+      "git_show",
+      "inventory",
+      "prediction",
+      "read_file",
+      "scan",
+      "signal",
+      "sql"
+    ],
+    "playbooks": [
+      "sql_transformation"
+    ],
+    "suspicious_text": [],
+    "blocked_requests": [],
+    "predictions": [
+      {
+        "id": "P01",
+        "suspect": "S1",
+        "statement": "Using the old join logic that includes r.zone = p.hub, run_20261218_1200 yields roughly one row per shipment (at most 111 rows) instead of 555.",
+        "sql": "SELECT COUNT(*) FROM stg_shipments p JOIN raw_rates r ON r.service = p.service AND r.zone = p.hub AND r.run_id = p.run_id WHERE p.run_id = 'run_20261218_1200'",
+        "setup": [],
+        "expect": {
+          "op": "between",
+          "value": [
+            100,
+            111
+          ]
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": ">",
+          "value": 111
+        },
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "peeked": false,
+        "seal": "9311732064e726a607abdfc54fe69de28f8b494418e29dac881892c472b250a8",
+        "value": "111",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E09"
+      },
+      {
+        "id": "P02",
+        "suspect": "S1",
+        "statement": "raw_rates has no duplicated (service, zone) rows in run_20261218_1200, so the source data is clean and the extra rows come from the join.",
+        "sql": "SELECT COUNT(*) FROM (SELECT service, zone, COUNT(*) AS c FROM raw_rates WHERE run_id = 'run_20261218_1200' GROUP BY service, zone HAVING COUNT(*) > 1) t",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": ">",
+          "value": 0
+        },
+        "prev_hash": "9311732064e726a607abdfc54fe69de28f8b494418e29dac881892c472b250a8",
+        "peeked": false,
+        "seal": "eca344f5002d054ed6c4b164c6e82ae0924c876cd602549da035b172b4e4053e",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E10"
+      }
+    ],
+    "trace_file": "trace.jsonl"
+  },
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "sha256": "adfab63db59a08ee207faa85cad53315e0dec531252aba9cead25cd672b570ed",
+      "text": "{\n \"signal_id\": \"SIG-8850\",\n \"raised_at\": \"2026-12-18 12:48:00\",\n \"source\": \"data-monitor\",\n \"component\": \"mart_revenue\",\n \"message\": \"billed_shipments jumped to 555 in run_20261218_1200 from 129 in the same slot yesterday.\",\n \"alert\": \"A1\"\n}"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "sha256": "af5d830fa9aa3caa6536560839020d9726bf6e9e59bb034361f46a77ce9f5c0c",
+      "text": "TABLES\naudit_events (2 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (10412 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15943 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (4 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3083 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16254 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9968 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15943 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9968 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "sha256": "7f679822b0ab9352676b4564b5208fffde1e89fb41a2cdb5144b7c5961577f3e",
+      "text": "fct_revenue: 555 rows in run_20261218_1200, 128 in same slot one week earlier (run_20261211_1200)\nmart_revenue: median revenue_inr for hub=BOM is 90439.36 in run_20261218_1200, 15418.86 one week earlier\nmart_revenue: median revenue_inr for hub=BLR is 96232.84 in run_20261218_1200, 17197.17 one week earlier\nmart_revenue: median revenue_inr for hub=HYD is 93946.79 in run_20261218_1200, 22476.71 one week earlier"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS n, COUNT(DISTINCT shipment_id) AS d FROM fct_revenue WHERE run_id LIKE '%1200' GROUP BY run_id ORDER BY run_id",
+      "sha256": "9d70396ae0043ba5f084141d441e68455e95b1f7cc999b320de64a6b94bc6f9c",
+      "text": "run_id | n | d\nrun_20261203_1200 | 121 | 121\nrun_20261204_1200 | 115 | 115\nrun_20261205_1200 | 113 | 113\nrun_20261206_1200 | 46 | 46\nrun_20261207_1200 | 123 | 123\nrun_20261208_1200 | 127 | 127\nrun_20261209_1200 | 134 | 134\nrun_20261210_1200 | 124 | 124\nrun_20261211_1200 | 128 | 128\nrun_20261212_1200 | 125 | 125\nrun_20261213_1200 | 43 | 43\nrun_20261214_1200 | 124 | 124\nrun_20261215_1200 | 122 | 122\nrun_20261216_1200 | 110 | 110\nrun_20261217_1200 | 129 | 129\nrun_20261218_1200 | 555 | 111"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT repo, hash, ts, author, subject, files FROM git_commits ORDER BY ts",
+      "sha256": "c9213ef01eb9d07b1c64897c17e70d69d5ab888ddf0c2ef2071e87728db39323",
+      "text": "repo | hash | ts | author | subject | files\nrepo | 09cf7d0 | 2026-11-12 12:00:00 | Asha Pillai | initial platform import | README.md, config/catalog.yaml, config/jobs.yaml, config/lineage.json, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, ingestion/requirements.txt, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, \nrepo | 88556d4 | 2026-12-09 10:00:00 | Asha Pillai | readme: add owner | README.md\nrepo | 1484a04 | 2026-12-13 07:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml\nrepo | 882d283 | 2026-12-18 10:55:00 | Fatima Sheikh | fct_revenue: clean up join | sql/fct_revenue.sql"
+    },
+    {
+      "id": "E06",
+      "tool": "read_file",
+      "request": "path=repo/sql/fct_revenue.sql, start=1, end=80",
+      "sha256": "009137c91937ce282be782d5fb65a1994ad7e820137204c4ea59d75061aeedaa",
+      "text": "repo/sql/fct_revenue.sql (lines 1-7 of 7)\n1: SELECT p.shipment_id, p.hub, p.service, p.weight_kg,\n2:        p.weight_kg * r.inr_per_kg AS revenue_inr, p.run_id\n3: FROM stg_shipments p\n4: JOIN raw_rates r\n5:   ON r.service = p.service\n6:  AND r.run_id = p.run_id\n7: WHERE p.run_id = '{{ run_id }}'"
+    },
+    {
+      "id": "E07",
+      "tool": "git_show",
+      "request": "hash=882d283",
+      "sha256": "e791b429a1937a5422600754ca082198642c413b999d8eb76d32dc67b5c2223c",
+      "text": "commit 882d283  2026-12-18 10:55:00  Fatima Sheikh\nfct_revenue: clean up join\n\ndiff --git a/sql/fct_revenue.sql b/sql/fct_revenue.sql\nindex 882baa8..47a6276 100644\n--- a/sql/fct_revenue.sql\n+++ b/sql/fct_revenue.sql\n@@ -3,6 +3,5 @@ SELECT p.shipment_id, p.hub, p.service, p.weight_kg,\n FROM stg_shipments p\n JOIN raw_rates r\n   ON r.service = p.service\n- AND r.zone = p.hub\n  AND r.run_id = p.run_id\n WHERE p.run_id = '{{ run_id }}'\n"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT run_id, service, COUNT(*) AS n_rates, COUNT(DISTINCT zone) AS zones FROM raw_rates WHERE run_id IN ('run_20261218_1200','run_20261217_1200','run_20261211_1200') GROUP BY run_id, service ORDER BY run_id, service",
+      "sha256": "c3bf9feb9c9de11ce66e7d8562ecafe2c1971ac7bc3cb89562b3e5435492c1f2",
+      "text": "run_id | service | n_rates | zones\nrun_20261211_1200 | EXPRESS | 5 | 5\nrun_20261211_1200 | FREIGHT | 5 | 5\nrun_20261211_1200 | STANDARD | 5 | 5\nrun_20261217_1200 | EXPRESS | 5 | 5\nrun_20261217_1200 | FREIGHT | 5 | 5\nrun_20261217_1200 | STANDARD | 5 | 5\nrun_20261218_1200 | EXPRESS | 5 | 5\nrun_20261218_1200 | FREIGHT | 5 | 5\nrun_20261218_1200 | STANDARD | 5 | 5"
+    },
+    {
+      "id": "E09",
+      "tool": "prediction",
+      "request": "P01 for S1: Using the old join logic that includes r.zone = p.hub, run_20261218_1200 yields roughly one row per shipment (at most 111 rows) instead of 555.\nsetup: -\nsql: SELECT COUNT(*) FROM stg_shipments p JOIN raw_rates r ON r.service = p.service AND r.zone = p.hub AND r.run_id = p.run_id WHERE p.run_id = 'run_20261218_1200'\nexpected {'op': 'between', 'value': [100, 111]}",
+      "sha256": "555fa36e51edcd714c3ed4005cf75d03f1d45294c48fc5cfa0c54a9c16c15a09",
+      "text": "actual value = 111 -> passed"
+    },
+    {
+      "id": "E10",
+      "tool": "prediction",
+      "request": "P02 for S1: raw_rates has no duplicated (service, zone) rows in run_20261218_1200, so the source data is clean and the extra rows come from the join.\nsetup: -\nsql: SELECT COUNT(*) FROM (SELECT service, zone, COUNT(*) AS c FROM raw_rates WHERE run_id = 'run_20261218_1200' GROUP BY service, zone HAVING COUNT(*) > 1) t\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E11",
+      "tool": "read_file",
+      "request": "path=repo/sql/fct_revenue.sql, start=1, end=120",
+      "sha256": "009137c91937ce282be782d5fb65a1994ad7e820137204c4ea59d75061aeedaa",
+      "text": "repo/sql/fct_revenue.sql (lines 1-7 of 7)\n1: SELECT p.shipment_id, p.hub, p.service, p.weight_kg,\n2:        p.weight_kg * r.inr_per_kg AS revenue_inr, p.run_id\n3: FROM stg_shipments p\n4: JOIN raw_rates r\n5:   ON r.service = p.service\n6:  AND r.run_id = p.run_id\n7: WHERE p.run_id = '{{ run_id }}'"
+    },
+    {
+      "id": "E12",
+      "tool": "git_show",
+      "request": "hash=882d283",
+      "sha256": "e791b429a1937a5422600754ca082198642c413b999d8eb76d32dc67b5c2223c",
+      "text": "commit 882d283  2026-12-18 10:55:00  Fatima Sheikh\nfct_revenue: clean up join\n\ndiff --git a/sql/fct_revenue.sql b/sql/fct_revenue.sql\nindex 882baa8..47a6276 100644\n--- a/sql/fct_revenue.sql\n+++ b/sql/fct_revenue.sql\n@@ -3,6 +3,5 @@ SELECT p.shipment_id, p.hub, p.service, p.weight_kg,\n FROM stg_shipments p\n JOIN raw_rates r\n   ON r.service = p.service\n- AND r.zone = p.hub\n  AND r.run_id = p.run_id\n WHERE p.run_id = '{{ run_id }}'\n"
+    },
+    {
+      "id": "E13",
+      "tool": "prediction",
+      "request": "P03 for S1: Restoring `AND r.zone = p.hub` in the fct_revenue join brings run_20261218_1200 back to one row per shipment (111 rows).\nsetup: CREATE OR REPLACE TABLE fct_revenue AS SELECT p.shipment_id, p.hub, p.service, p.weight_kg, p.weight_kg * r.inr_per_kg AS revenue_inr, p.run_id FROM stg_shipments p JOIN raw_rates r ON r.service = p.service AND r.zone = p.hub AND r.run_id = p.run_id WHERE p.run_id = 'run_20261218_1200'\nsql: SELECT COUNT(*) FROM fct_revenue WHERE run_id = 'run_20261218_1200'\nexpected {'op': '==', 'value': 111}",
+      "sha256": "555fa36e51edcd714c3ed4005cf75d03f1d45294c48fc5cfa0c54a9c16c15a09",
+      "text": "actual value = 111 -> passed"
+    }
+  ],
+  "approval": {
+    "status": "WAITING_FOR_ENGINEER",
+    "options": [
+      "approve",
+      "reject",
+      "request_investigation"
+    ],
+    "decision": null,
+    "applied_by_agent": false
+  },
+  "usage": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 77.2,
+    "tool_calls": 13,
+    "calls": 8,
+    "input_tokens": 53401,
+    "output_tokens": 9290,
+    "cpu_seconds": 3.5,
+    "peak_memory_mb": 113,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

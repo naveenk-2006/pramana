@@ -1,0 +1,21 @@
+{
+ "incident": "final-03",
+ "fault": "stricter_partner_limit",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The partner API now enforces X-RateLimit-Limit: 5/min on /v2/rates. ingest_rates makes 9 unthrottled page calls per run (4200 rows, size 500), so page 6 gets HTTP 429. Our code and config did not change the call volume.",
+ "summary": "partner-api now enforces 5 calls per minute (X-RateLimit-Limit: 5/min). ingest_rates needs 9 sequential page calls per run, so the 6th call is rejected with 429 on every attempt. Our call pattern and page_size did not change. The partner-side limit appears to have dropped between the last successful run (2026-12-13 20:02) and the first failure (2026-12-14 00:02). ingest_customs makes only 4 calls and keeps succeeding.",
+ "model": "claude-sonnet-5-5",
+ "calls": 8,
+ "input_tokens": 75512,
+ "output_tokens": 10922,
+ "seconds": 102.3,
+ "tool_calls": 21,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

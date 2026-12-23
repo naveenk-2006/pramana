@@ -1,0 +1,21 @@
+{
+ "incident": "final-07",
+ "fault": "alert_storm",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "HIGH",
+ "root_cause": "Two independent failures starve the pipeline: (1) ingest_shipments fails with 'remaining connection slots are reserved for non-replication superuser connections' because audit event 2026-12-08 11:26 cut cloudsql shipments-db max_connections from 200 to 20; (2) ingest_customs fails with HTTP 403 'missing scope customs.read' because audit event 2026-12-08 13:01 removed customs.read from sa-partner. Both upstream ingests fail on every attempt, so stg_shipments, fct_shipment_events, fct_revenue, mart_revenue, mart_hub_sla and export_tracking_portal are skipped as upstream_failed.",
+ "summary": "A1, A2, A4 and A5 point to the same outage: the 2000 and 1600 runs have upstream_failed rows for mart_revenue and mart_hub_sla, and the mart tables have no rows for those runs. The root cause is two access changes made on 2026-12-08 by two principals: the shipments-db max_connections reduction from 200 to 20 at 11:26, and the removal of the customs.read scope from sa-partner at 13:01. A4 (division by zero in margin_test.sql) is a real error but is a secondary symptom: it fires only in the attempt where fct_revenue runs with degraded inputs, and fct_revenue itself is skipped in the failed runs, so it is not the cause of the missing data. Note that the audit log shows the connection cut was logged as a change to the shipments-db instance and does not confirm whether it was intentional.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36721,
+ "output_tokens": 732,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

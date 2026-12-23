@@ -1,0 +1,21 @@
+{
+ "incident": "final-04",
+ "fault": "slots_without_logs",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "undetermined",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "MEDIUM",
+ "root_cause": "fct_shipment_events fails on all 3 attempts every run (0 rows written, each attempt ~3 minutes). mart_hub_sla depends on it and is marked upstream_failed, so it gets no rows. export_tracking_portal is skipped for the same reason. The task's actual error message is not in the evidence, so the exact failure mechanism is unknown.",
+ "summary": "The stale dashboard is a real incident. fct_shipment_events has failed on every attempt in each run since at least run_20261215_0800, which blocks mart_hub_sla (upstream_failed) and the portal export. Upstream ingestion, staging, fct_revenue and mart_revenue all succeed, and service_metrics show no infrastructure degradation. The recent commits are comment-only changes and none touches the failing task. The error text for fct_shipment_events and its SQL are missing, so the specific cause cannot be confirmed. One lead is the NULL scan statuses, which appear in both raw_scans and stg_scans and in fct_shipment_events from run_20261214_1600. That is unproven and should be checked against the task's error log.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 32660,
+ "output_tokens": 590,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

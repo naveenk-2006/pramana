@@ -1,0 +1,21 @@
+{
+ "incident": "final-03",
+ "fault": "stricter_partner_limit",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Every ingest_rates attempt fails with HTTP 429 Too Many Requests from partner-api on page 6 of 9 (rate limit 5/min). The three retries are spaced 5 minutes apart and still exceed the partner's limit. Because ingest_rates fails, fct_revenue and mart_revenue are skipped as upstream_failed, so revenue data is stale.",
+ "summary": "The SIG-6213 alert is a real incident, not a transient blip: ingest_rates has failed all three attempts in every run for roughly 32 hours, always at page 6 of 9 with the partner's 5/min rate limit. Downstream fct_revenue and mart_revenue are skipped on every run, so revenue reporting is stale. The logs show the 429s but not the cause of the limit change, and the commits in the window only touch config comments and monitoring TODOs, so the commit history does not explain it; the partner's rate-limit policy or the job's request pacing needs checking.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36870,
+ "output_tokens": 458,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

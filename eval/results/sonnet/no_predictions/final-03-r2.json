@@ -1,0 +1,21 @@
+{
+ "incident": "final-03",
+ "fault": "stricter_partner_limit",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "partner-api now enforces X-RateLimit-Limit: 5/min on /v2/rates. The unchanged ingest_rates job (page_size 500, 9 pages) is rejected on page 6 of 9 in every attempt. The earlier higher limit is inferred from successful 9-page runs, and a past incident cited 60/min.",
+ "summary": "ingest_rates fetches 9 pages of 500 rows from partner-api and now gets HTTP 429 on page 6 with X-RateLimit-Limit: 5/min, in every run since 2026-12-14 00:02. Our code and config for this job did not change before the first failure (the only commits are comments, lint and unrelated settings), and the same 9-page fetch worked on 2026-12-13. The most likely cause is that the partner lowered the rate limit, which is inferred rather than directly proven. Downstream fct_revenue and mart_revenue are stale.",
+ "model": "claude-sonnet-5-5",
+ "calls": 8,
+ "input_tokens": 103349,
+ "output_tokens": 8845,
+ "seconds": 76.8,
+ "tool_calls": 28,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "final-06",
+ "fault": "paused_pipeline",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "composer.dags.patch by principal 2ba2 set is_paused from false to true; no resume entry followed",
+ "summary": "The dags/parcel_pipeline DAG was paused by a manual composer.dags.patch at 2026-12-07 22:47 UTC. Since the last successful chain at 20:00 on 2026-12-07 no scheduled runs have started, so the scan ingest, staging, mart_hub_sla and the dashboard feed have stopped updating. The pause is supported by a single audit row, so the reason for it must be confirmed by an engineer.",
+ "model": "claude-haiku-5-5",
+ "calls": 15,
+ "input_tokens": 324794,
+ "output_tokens": 29870,
+ "seconds": 160.9,
+ "tool_calls": 53,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

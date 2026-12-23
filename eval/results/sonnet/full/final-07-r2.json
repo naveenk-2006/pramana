@@ -1,0 +1,21 @@
+{
+ "incident": "final-07",
+ "fault": "alert_storm",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "cloudsql.instances.patch on shipments-db lowered max_connections from 200 to 20, so ingest_shipments gets 'remaining connection slots are reserved' errors",
+ "summary": "At 11:26 shipments-db max_connections was patched from 200 to 20. From the 12:00 run onward ingest_shipments cannot get a connection and fails every attempt. stg_shipments, fct_revenue, fct_shipment_events, mart_revenue and mart_hub_sla are then skipped as upstream_failed. The ingest_customs 403 has a separate cause (scope removed from sa-partner), and the fct_revenue division-by-zero error is a manual notebook run, not a scheduled task.",
+ "model": "claude-sonnet-5-5",
+ "calls": 10,
+ "input_tokens": 105835,
+ "output_tokens": 14839,
+ "seconds": 113.7,
+ "tool_calls": 24,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

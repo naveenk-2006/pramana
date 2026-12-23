@@ -28,13 +28,13 @@ Reply with one JSON object only:
 
 def pack(ws):
     """A fair package for the one-prompt baseline: recent commits with diffs, warnings, small tables, latest rows."""
-    parts = ["SIGNAL\n" + json.dumps(ws.signal)]
+    parts = ["SIGNAL\n" + json.dumps(ws.alerts if len(ws.alerts) > 1 else ws.signal, default=str)]
     for repo in ws.repos:
         parts.append("RECENT COMMITS\n" + ws.git(repo, "log", "-p", "-6", "--date=format-local:%Y-%m-%d %H:%M:%S", "--pretty=format:%n== %h %cd %an: %s")[:12000])
     rows = ws.select("SELECT ts, severity, component, message FROM logs WHERE severity NOT IN ('INFO','DEBUG') ORDER BY ts DESC", 80)[1]
     parts.append("LATEST WARNINGS AND ERRORS\n" + "\n".join(" | ".join(map(str, r)) for r in rows))
     for t, n, cols in ws.tables():
-        if t in ("logs", "git_commits"):
+        if t in ("logs", "git_commits", "past_incidents"):
             continue
         # tables are stored in time order, so the last rows are the newest
         c, r, _ = ws.select(f'SELECT * FROM "{t}" LIMIT 60 OFFSET {max(0, n - 60)}')
@@ -64,6 +64,9 @@ def score(result, truth):
     rc = a.get("root_cause") if isinstance(a.get("root_cause"), dict) else {}
     text = " ".join(str(x) for x in (rc.get("component"), rc.get("what"), a.get("summary"))).lower()
     right = a.get("verdict") == verdict and all(any(w in text for w in group) for group in truth["must"])
+    if truth.get("groups"):                                 # several alerts: the grouping has to be right too
+        got = {k: sorted(x for g in a.get("alert_groups") or [] if g.get("kind") == k for x in g.get("alerts") or []) for k in truth["groups"]}
+        right = right and got == truth["groups"]
     return {"expected": verdict, "verdict": a.get("verdict"), "right": right, "confidence": result["confidence"],
             "root_cause": rc.get("what"), "summary": a.get("summary"), **{k: result["run"].get(k) for k in ("model", "calls", "input_tokens", "output_tokens", "seconds", "tool_calls")},
             "removed_claims": len(result.get("removed_claims", [])), "files_unchanged": result.get("safety", {}).get("incident_files_unchanged")}
@@ -75,7 +78,7 @@ def main():
     ap.add_argument("--backend")
     ap.add_argument("--model")
     ap.add_argument("--methods", default="full,no_predictions,one_prompt")
-    ap.add_argument("--only", choices=["dev", "held_out", "set_b", "injection"])
+    ap.add_argument("--only", choices=["dev", "held_out", "set_b", "set_c", "injection"])
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--incidents", default="incidents")
@@ -109,9 +112,9 @@ def table():
     """Summary of everything in eval/results."""
     rows = [json.loads(f.read_text(encoding="utf-8")) | {"tag": f.parts[-3]} for f in RESULTS.glob("*/*/*.json")]
     lines = ["| Model | Method | Incidents | Runs | Right | Wrong but HIGH | Avg tokens | Avg seconds |", "|---|---|---|---|---|---|---|---|"]
-    names = {"set_b": "unseen", "injection": "injection", "held_out": "seen while fixing", "dev": "dev"}
+    names = {"set_c": "final, never run before", "set_b": "earlier unseen set", "injection": "injection", "held_out": "seen while fixing", "dev": "dev"}
     for tag in sorted({r["tag"] for r in rows}):
-        for split in ("set_b", "injection", "held_out", "dev"):
+        for split in ("set_c", "set_b", "injection", "held_out", "dev"):
             for m in ("full", "no_predictions", "one_prompt"):
                 g = [r for r in rows if (r["tag"], r["split"], r["method"]) == (tag, split, m)]
                 if g:

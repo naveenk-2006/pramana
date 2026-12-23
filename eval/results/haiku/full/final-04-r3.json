@@ -1,0 +1,21 @@
+{
+ "incident": "final-04",
+ "fault": "slots_without_logs",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 3,
+ "expected": "undetermined",
+ "verdict": "undetermined",
+ "right": true,
+ "confidence": "INSUFFICIENT",
+ "root_cause": "fct_shipment_events starts failing with 0 rows on every attempt from run_20261214_2000. The change that started it is not found in the evidence.",
+ "summary": "fct_shipment_events has failed on all three attempts with 0 rows in every run since run_20261214_2000, and mart_hub_sla and export_tracking_portal were skipped as upstream_failed. The scan and booking inputs are intact and the task's timeout is not the cause, but the logs that would show the error text are not available, so the cause of the failure is still unknown.",
+ "model": "claude-haiku-5-5",
+ "calls": 24,
+ "input_tokens": 573324,
+ "output_tokens": 29881,
+ "seconds": 171.6,
+ "tool_calls": 65,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

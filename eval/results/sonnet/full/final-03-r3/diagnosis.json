@@ -1,0 +1,742 @@
+{
+  "incident": "final-03",
+  "signal": {
+    "signal_id": "SIG-6213",
+    "raised_at": "2026-12-15 16:48:00",
+    "source": "composer",
+    "component": "ingest_rates",
+    "message": "ingest_rates failed 3 of 3 attempts in run_20261215_1600.",
+    "alert": "A1"
+  },
+  "alerts": [
+    {
+      "signal_id": "SIG-6213",
+      "raised_at": "2026-12-15 16:48:00",
+      "source": "composer",
+      "component": "ingest_rates",
+      "message": "ingest_rates failed 3 of 3 attempts in run_20261215_1600.",
+      "alert": "A1"
+    }
+  ],
+  "repeated_alerts": {},
+  "answer": {
+    "harm": "yes",
+    "verdict": "incident",
+    "suspect": "S2",
+    "domain": "API, rate limit or dependency",
+    "severity": "high",
+    "severity_reason": "ingest_rates has failed on every run since 2026-12-14 00:01, so raw_rates has had no new data since run_20261213_2000. fct_revenue and mart_revenue are blocked as upstream_failed and are about two days stale.",
+    "severity_factors": {
+      "criticality": {
+        "text": "raw_rates feeds fct_revenue and mart_revenue, the revenue reporting chain",
+        "evidence": [
+          "E03"
+        ]
+      },
+      "freshness": {
+        "text": "newest raw_rates, fct_revenue and mart_revenue data is run_20261213_2000, while the other tables are current to 2026-12-15 16:00",
+        "evidence": [
+          "E03"
+        ]
+      }
+    },
+    "symptom": "ingest_rates failed 3 of 3 attempts in run_20261215_1600 with HTTP 429 from partner-api.",
+    "first_affected": "ingest_rates",
+    "summary": "partner-api now enforces 5 calls per minute (X-RateLimit-Limit: 5/min). ingest_rates needs 9 sequential page calls per run, so the 6th call is rejected with 429 on every attempt. Our call pattern and page_size did not change. The partner-side limit appears to have dropped between the last successful run (2026-12-13 20:02) and the first failure (2026-12-14 00:02). ingest_customs makes only 4 calls and keeps succeeding.",
+    "root_cause": {
+      "component": "partner-api",
+      "what": "The partner API now enforces X-RateLimit-Limit: 5/min on /v2/rates. ingest_rates makes 9 unthrottled page calls per run (4200 rows, size 500), so page 6 gets HTTP 429. Our code and config did not change the call volume.",
+      "when": "2026-12-14 00:02:34",
+      "origin": "external_event",
+      "evidence": [
+        "E11"
+      ],
+      "quote": "X-RateLimit-Limit: 5/min"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-14 00:02:34",
+        "component": "ingest_rates",
+        "event": "First 429 from partner-api on page 6 of 9 after the same 9-page pattern had succeeded on 2026-12-13 20:01:53",
+        "evidence": [
+          "E11"
+        ],
+        "quote": "HTTP 429 Too Many Requests from partner-api on page 6 of 9"
+      },
+      {
+        "ts": "2026-12-15 16:48:00",
+        "component": "ingest_rates",
+        "event": "All 3 attempts of run_20261215_1600 failed, raising alert A1",
+        "evidence": [
+          "E01"
+        ],
+        "quote": "ingest_rates failed 3 of 3 attempts"
+      },
+      {
+        "ts": "2026-12-15 16:48:00",
+        "component": "fct_revenue",
+        "event": "fct_revenue and mart_revenue were marked upstream_failed in the same run",
+        "evidence": [
+          "E03"
+        ],
+        "quote": "fct_revenue upstream_failed x1"
+      }
+    ],
+    "claims": [
+      {
+        "text": "The last successful ingest_rates run made 9 page calls at size 500, the same pattern as the failing runs.",
+        "evidence": [
+          "E11"
+        ],
+        "quote": "total_rows=4200 size=500 pages=9"
+      },
+      {
+        "text": "The 429 is returned on page 6 of 9 and the response states a limit of 5 per minute, which matches a 5-call allowance.",
+        "evidence": [
+          "E11"
+        ],
+        "quote": "page 6 of 9 (X-RateLimit-Limit: 5/min)"
+      },
+      {
+        "text": "ingest_customs uses the same API but needs only 4 pages, under the limit, and keeps succeeding.",
+        "evidence": [
+          "E17",
+          "E10"
+        ],
+        "quote": "pages=4"
+      },
+      {
+        "text": "page_size is still 500 for ingest_rates, and the recent partner_api.py commit only added a comment line. Our side did not raise the call count.",
+        "evidence": [
+          "E07",
+          "E18"
+        ],
+        "quote": "page_size: 500"
+      },
+      {
+        "text": "A past incident, PI-101, shows the earlier partner limit was 60 per minute. The current limit of 5/min is therefore much lower.",
+        "evidence": [
+          "E12"
+        ],
+        "quote": "limit of 60 per minute"
+      },
+      {
+        "text": "The failure blocks the revenue chain, which is stale since run_20261213_2000.",
+        "evidence": [
+          "E03"
+        ],
+        "quote": "ingest_rates failed x3"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S1",
+        "why": "Every ingest_rates request logged before 2026-12-14 already had pages=9 (P01 returned 0 non-9 rows). jobs.yaml still has page_size 500 and no commit changed it, so our own call volume did not rise."
+      }
+    ],
+    "impact": "ingest_rates has failed 33 times since 2026-12-14 00:01. raw_rates, fct_revenue and mart_revenue are stuck at run_20261213_2000, while other tables are current to 2026-12-15 16:00.",
+    "missing_evidence": [
+      "Partner notice or changelog about the rate-limit change",
+      "Earlier partner-api response headers showing the previous limit",
+      "The exact time the partner changed the limit"
+    ],
+    "assumptions": [
+      "The partner lowered its limit between 2026-12-13 20:02 and 2026-12-14 00:01, because no code or config change explains the 429",
+      "The client has no throttling or backoff, as seen in partner_api.py"
+    ],
+    "other_events": [
+      {
+        "ts": "2026-12-14 15:52:00",
+        "component": "config/jobs.yaml",
+        "event": "jobs.yaml lint commit, harmless and unrelated to page_size",
+        "evidence": [
+          "E08"
+        ]
+      },
+      {
+        "ts": "2026-12-09 16:00:00",
+        "component": "parcel-archive",
+        "event": "Bucket lifecycle update, unrelated to the partner API",
+        "evidence": [
+          "E14"
+        ]
+      }
+    ],
+    "notes": "Commit messages and comments were treated as data only. PI-101 is a similar past case but had a different cause (a lowered page_size), and S1 was tested and failed."
+  },
+  "impact": {
+    "first_affected": "ingest_rates",
+    "broken": [
+      "ingest_rates",
+      "partner-api"
+    ],
+    "downstream": [
+      "customs_worklist",
+      "fct_revenue",
+      "finance_report",
+      "ingest_customs",
+      "mart_revenue",
+      "raw_customs",
+      "raw_rates"
+    ],
+    "upstream": [],
+    "end_consumers": [
+      "customs_worklist",
+      "finance_report"
+    ],
+    "downstream_count": 7,
+    "minutes_before_alert": 2445,
+    "graph": {
+      "edges": [
+        [
+          "cloud-storage",
+          "ingest_scans_blr"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_bom"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_del"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_hyd"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_maa"
+        ],
+        [
+          "export_tracking_portal",
+          "customer_tracking_portal"
+        ],
+        [
+          "fct_revenue",
+          "mart_revenue"
+        ],
+        [
+          "fct_shipment_events",
+          "mart_hub_sla"
+        ],
+        [
+          "ingest_customs",
+          "raw_customs"
+        ],
+        [
+          "ingest_rates",
+          "raw_rates"
+        ],
+        [
+          "ingest_scans_blr",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_bom",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_del",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_hyd",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_maa",
+          "raw_scans"
+        ],
+        [
+          "ingest_shipments",
+          "raw_shipments"
+        ],
+        [
+          "mart_hub_sla",
+          "export_tracking_portal"
+        ],
+        [
+          "mart_hub_sla",
+          "operations_dashboard"
+        ],
+        [
+          "mart_revenue",
+          "finance_report"
+        ],
+        [
+          "partner-api",
+          "ingest_customs"
+        ],
+        [
+          "partner-api",
+          "ingest_rates"
+        ],
+        [
+          "raw_customs",
+          "customs_worklist"
+        ],
+        [
+          "raw_rates",
+          "fct_revenue"
+        ],
+        [
+          "raw_scans",
+          "stg_scans"
+        ],
+        [
+          "raw_shipments",
+          "raw_shipments_index"
+        ],
+        [
+          "raw_shipments",
+          "stg_shipments"
+        ],
+        [
+          "raw_shipments_index",
+          "fct_shipment_events"
+        ],
+        [
+          "shipments-db",
+          "ingest_shipments"
+        ],
+        [
+          "stg_scans",
+          "fct_shipment_events"
+        ],
+        [
+          "stg_shipments",
+          "fct_revenue"
+        ]
+      ],
+      "signal": [
+        "ingest_rates"
+      ]
+    }
+  },
+  "timeline": [
+    {
+      "ts": "2026-12-09 16:00:00",
+      "component": "parcel-archive",
+      "event": "Bucket lifecycle update, unrelated to the partner API",
+      "evidence": [
+        "E14"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-14 00:02:34",
+      "component": "ingest_rates",
+      "event": "First 429 from partner-api on page 6 of 9 after the same 9-page pattern had succeeded on 2026-12-13 20:01:53",
+      "evidence": [
+        "E11"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-14 15:52:00",
+      "component": "config/jobs.yaml",
+      "event": "jobs.yaml lint commit, harmless and unrelated to page_size",
+      "evidence": [
+        "E08"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-15 16:48:00",
+      "component": "ingest_rates",
+      "event": "All 3 attempts of run_20261215_1600 failed, raising alert A1",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-15 16:48:00",
+      "component": "fct_revenue",
+      "event": "fct_revenue and mart_revenue were marked upstream_failed in the same run",
+      "evidence": [
+        "E03"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-15 16:48:00",
+      "component": "ingest_rates",
+      "event": "Alert A1: ingest_rates failed 3 of 3 attempts in run_20261215_1600.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "escalate",
+    "title": "Ask the partner-api owner to confirm or restore the /v2/rates limit, then rebuild raw_rates and the revenue tables",
+    "why": "partner-api now returns X-RateLimit-Limit: 5/min on /v2/rates. ingest_rates needs 9 sequential calls (4200 rows at page_size 500), so page 6 gets HTTP 429 on every attempt. partner_api.py and jobs.yaml show no call-pattern change on our side: page_size is 500 and there is no throttle. The first failure is 2026-12-14 00:02, right after the last success at 2026-12-13 20:02. ingest_customs makes only 4 calls and still succeeds. Whether the limit is permanent decides whether we need a code change, and only the partner can tell us that.",
+    "target": {
+      "repository": "parcel-platform",
+      "path": "partner-api /v2/rates (rate limit for service account sa-partner)",
+      "component": "partner-api"
+    },
+    "steps": [
+      "Data platform owner: contact the partner-api owner today. Tell them that /v2/rates now returns 429 with X-RateLimit-Limit: 5/min for sa-partner, with the first failure at 2026-12-14 00:02 and the last success at 2026-12-13 20:02.",
+      "Ask them three things: (a) was the limit change intentional, (b) can the previous limit be restored or raised for sa-partner to at least 10 calls/min, so the 9-page run fits with margin, and (c) is there a bulk or larger-page_size option for /v2/rates.",
+      "While waiting, do not raise retries or the timeout on ingest_rates. The retries only add 429s. Note that ingest_customs uses 4 of the 5 allowed calls per minute, so it has little headroom if customs volume grows.",
+      "If the partner confirms 5/min is permanent, come back with a follow-up proposal. It would be a small change in repo/ingestion/partner_api.py that waits about 12 seconds between page calls, or reads the Retry-After header on 429. The 9 pages would then take about 2 minutes, which fits the 300 s timeout_seconds of ingest_rates. Alternatively, move to a larger page_size if the partner allows it.",
+      "Once calls succeed again (a manual ingest_rates run finishes without 429), run the data repair below."
+    ],
+    "data_repair": "Rebuild in this order after ingest_rates succeeds: 1) raw_rates: reload the missing window after run_20261213_2000 (every run since 2026-12-14 00:00 up to the latest). If the partner only serves current data, one successful run is enough, but confirm with the partner that past rates can be backfilled. 2) fct_revenue for the same window. 3) mart_revenue for the same window. 4) Refresh finance_report last. Other tables are current to 2026-12-15 16:00 and need no rebuild. Delete any partial raw_rates rows from failed runs for the window before reloading, because the load appends per run_id and could duplicate pages 1-5.",
+    "risks": [
+      {
+        "risk": "The partner keeps 5/min and no one acts, so raw_rates, fct_revenue, mart_revenue and finance_report stay stale at run_20261213_2000 and the gap grows daily.",
+        "mitigation": "Set a deadline for the partner's answer. If there is none by then, submit the throttle change in partner_api.py as the next proposal."
+      },
+      {
+        "risk": "A reload after the limit is fixed could duplicate partial pages from failed runs (pages 1-5 are appended before page 6 fails).",
+        "mitigation": "Check raw_rates for rows with failed run_ids and remove them before the rebuild. Verify the row count after the reload."
+      },
+      {
+        "risk": "ingest_customs, with 4 calls per run, shares the 5/min limit and could start failing if its volume grows or if it runs close in time to ingest_rates.",
+        "mitigation": "Ask the partner whether the limit is per account or per endpoint, and avoid scheduling the two jobs in the same minute."
+      }
+    ],
+    "validation": [
+      "After the partner change, a manual ingest_rates run finishes with status success and no 429 in its logs.",
+      "SELECT count(*) FROM raw_rates WHERE run_id = '<new run_id>' returns 4200, or the current total_rows reported by the partner.",
+      "SELECT max(run_id) FROM raw_rates is later than run_20261213_2000. fct_revenue and mart_revenue show the same latest run_id.",
+      "SELECT run_id, count(*) FROM raw_rates GROUP BY run_id HAVING count(*) > 4200 returns 0 rows, which means no duplicates from partial runs.",
+      "Alert A1 stays quiet over the next 3 scheduled ingest_rates runs."
+    ],
+    "rollback": [
+      "No code or config is changed by this proposal, so there is nothing to undo.",
+      "If a data rebuild produces duplicates or wrong counts, delete the reloaded run_ids from raw_rates and rebuild from the last good run, run_20261213_2000."
+    ],
+    "alternatives": [
+      {
+        "option": "Add a throttle (about 12 s sleep between pages) or Retry-After handling in repo/ingestion/partner_api.py now",
+        "why_not": "It would likely work, since 9 pages fit within the 300 s timeout. But it changes our code for a limit that might be a partner mistake or temporary, and the partner has not confirmed the limit. Keep it as the follow-up if 5/min is permanent."
+      },
+      {
+        "option": "Increase retries or timeout_seconds for ingest_rates",
+        "why_not": "The 6th call is rejected on every attempt. More retries inside the same minute only produce more 429s."
+      },
+      {
+        "option": "Wait without contacting the partner",
+        "why_not": "The limit has been in place since 2026-12-14 and 33 runs have failed. It will not clear by itself, and revenue reporting is already stale."
+      }
+    ],
+    "diff": "",
+    "checks": [],
+    "open_problems": [],
+    "what_if": []
+  },
+  "sources": {
+    "available": [
+      "logs",
+      "change history (git)",
+      "code or SQL files",
+      "configuration files",
+      "source data and tables",
+      "job execution history",
+      "audit events",
+      "metrics",
+      "past incidents"
+    ],
+    "unavailable": []
+  },
+  "playbooks": [
+    "api_dependency"
+  ],
+  "suspicious_text": [],
+  "loops": [],
+  "question": null,
+  "confidence": "HIGH",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "6 claims and 3 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "2 passed, 0 failed for S2"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": true,
+      "detail": "0 failed, 0 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S1; still open: S0"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: external_event"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": true,
+      "detail": "every step is linked"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "page_size reduced in jobs.yaml raised pages per run above the partner 5/min limit",
+      "component": "ingest_rates",
+      "mechanism": "A jobs.yaml change lowered ingest_rates page_size, so one run now makes 9 sequential calls without throttling. The partner limit of 5/min is crossed on page 6 and returns 429.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 1
+    },
+    {
+      "id": "S2",
+      "title": "Partner API lowered its rate limit on or around 2026-12-14",
+      "component": "partner-api",
+      "mechanism": "Our calls did not change, but the partner cut its rate limit to 5/min. The same number of pages now hits 429.",
+      "passed": 2,
+      "failed": 0,
+      "beaten": 0
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S2",
+      "statement": "Before 2026-12-14 every ingest_rates request log shows pages=9, so call volume per run did not change before the failures began.",
+      "sql": "SELECT count(*) FROM logs WHERE component='ingest_rates' AND message LIKE 'GET /v2/rates%' AND message NOT LIKE '%pages=9' AND ts < '2026-12-14 00:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "e4e671216a706eb18d18e2bf1a6f11c213e9570b0e59ffd917dab43d431ab7ef",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E13"
+    },
+    {
+      "id": "P02",
+      "suspect": "S2",
+      "statement": "Every HTTP 429 error from ingest_rates fails on page 6 of 9, as expected when 5 calls per minute are allowed and the 6th call is rejected.",
+      "sql": "SELECT count(*) FROM logs WHERE component='ingest_rates' AND message LIKE '%429%' AND message NOT LIKE '%page 6 of 9%'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": ">=",
+        "value": 0
+      },
+      "prev_hash": "e4e671216a706eb18d18e2bf1a6f11c213e9570b0e59ffd917dab43d431ab7ef",
+      "peeked": false,
+      "seal": "528bc59d56498dca9fd631d425866196409bbc01520ada51d8cacc54fd6360c2",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "tie",
+      "evidence": "E19"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-6213\",\n \"raised_at\": \"2026-12-15 16:48:00\",\n \"source\": \"composer\",\n \"component\": \"ingest_rates\",\n \"message\": \"ingest_rates failed 3 of 3 attempts in run_20261215_1600.\",\n \"alert\": \"A1\"\n}",
+      "sha256": "2ebe18af9377364c45c2963969b3395e74e10e714da673655d216d80de77bbfc"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (8527 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15736 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (37 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1462 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3625 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (425 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1275 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16083 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9699 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15736 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9699 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "3235a02ccd0c2c9a7da4dbeb89fc8ec0b9d06fe30a598e00a51ceb03efb623ac"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "text": "fct_revenue: newest run_id is run_20261213_2000, other tables already have data for 2026-12-15 16:00\njob_runs: in run_20261215_1600: fct_revenue upstream_failed x1, ingest_rates failed x3, mart_revenue upstream_failed x1\nmart_revenue: newest run_id is run_20261213_2000, other tables already have data for 2026-12-15 16:00\nraw_rates: newest run_id is run_20261213_2000, other tables already have data for 2026-12-15 16:00\nlogs: 33 errors from ingest_rates, first 2026-12-14 00:02:34, last 2026-12-15 16:12:46, latest: Attempt 3 failed: HTTP 429 Too Many Requests from partner-api on page 6 of 9 (X-RateLimit-Limit: 5/min)",
+      "sha256": "8ef8741f4c75698425c9db0eeb58f7794f9aaedd7d92f560a504b4153a604d9a"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT date_trunc('day', ts) AS day, severity, count(*) AS n, min(message) AS sample FROM logs WHERE component='ingest_rates' GROUP BY 1,2 ORDER BY 1,2",
+      "text": "day | severity | n | sample\n2026-11-29 00:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-30 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-01 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-02 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-03 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-04 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-05 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-06 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-07 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-08 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-09 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-10 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-11 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-12 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-13 00:00:00 | INFO | 18 | Finished, rows_written=15\n2026-12-14 00:00:00 | ERROR | 18 | Attempt 1 failed: HTTP 429 Too Many Requests from partner-api on page 6 of 9 (X-RateLimit-Limit: 5/min)\n2026-12-14 00:00:00 | INFO | 18 | Starting attempt 1 of 3\n2026-12-15 00:00:00 | ERROR | 15 | Attempt 1 failed: HTTP 429 Too Many Requests from partner-api on page 6 of 9 (X-RateLimit-Limit: 5/min)\n2026-12-15 00:00:00 | INFO | 15 | Starting attempt 1 of 3",
+      "sha256": "9be0693543432da496df7d394e0d641914b1ab1015d16bbd0ec32928245b85e5"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT repo, hash, ts, author, subject, files FROM git_commits ORDER BY ts DESC LIMIT 15",
+      "text": "repo | hash | ts | author | subject | files\nrepo | ed4e001 | 2026-12-15 12:02:00 | Fatima Sheikh | jobs.yaml: follow-up from standup | config/jobs.yaml\nrepo | fe989e4 | 2026-12-15 07:05:00 | Asha Pillai | README.md: update notes | README.md\nrepo | 5071a70 | 2026-12-15 06:10:00 | Asha Pillai | freshness.yaml: add todo | monitoring/freshness.yaml\nrepo | 510e124 | 2026-12-14 23:11:00 | Asha Pillai | load_scans.py: lint | ingestion/load_scans.py\nrepo | bef6980 | 2026-12-14 17:35:00 | Karthik Iyer | freshness.yaml: add todo | monitoring/freshness.yaml\nrepo | 5703bfb | 2026-12-14 15:52:00 | Fatima Sheikh | jobs.yaml: lint | config/jobs.yaml\nrepo | 0aa8968 | 2026-12-14 11:12:00 | Karthik Iyer | fct_revenue.sql: lint | sql/fct_revenue.sql\nrepo | 707ac4f | 2026-12-13 16:40:00 | Karthik Iyer | load_scans.py: update notes | ingestion/load_scans.py\nrepo | e876459 | 2026-12-13 13:10:00 | Fatima Sheikh | stg_scans.sql: lint | sql/stg_scans.sql\nrepo | 66bfc11 | 2026-12-13 13:05:00 | Rahul Menon | partner_api.py: lint | ingestion/partner_api.py\nrepo | f81a387 | 2026-12-13 04:02:00 | Karthik Iyer | load_scans.py: add todo | ingestion/load_scans.py\nrepo | 9e23e8e | 2026-12-12 22:23:00 | Karthik Iyer | load_scans.py: add todo | ingestion/load_scans.py\nrepo | ea5de7b | 2026-12-12 20:53:00 | Rahul Menon | README.md: small cleanup | README.md\nrepo | 051c073 | 2026-12-12 16:22:00 | Karthik Iyer | fct_revenue.sql: add todo | sql/fct_revenue.sql\nrepo | b1c913d | 2026-12-12 02:41:00 | Rahul Menon | README.md: update notes | README.md",
+      "sha256": "f12803011295c957add648deb197d8d1a5d48169d94d828f8e8265a321c3be75"
+    },
+    {
+      "id": "E06",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/partner_api.py, start=1, end=120",
+      "text": "repo/ingestion/partner_api.py (lines 1-20 of 20)\n1: \"\"\"Rates and customs status from the partner API.\"\"\"\n2: import math\n3: from ingestion.common import config, http, warehouse\n4: \n5: \n6: def load(resource, run_id, total_rows):\n7:     cfg = config(\"jobs.yaml\")[f\"ingest_{resource}\"]\n8:     pages = math.ceil(total_rows / cfg[\"page_size\"])\n9:     for page in range(1, pages + 1):\n10:         r = http.get(f\"/v2/{resource}\", params={\"page\": page, \"size\": cfg[\"page_size\"]})\n11:         r.raise_for_status()\n12:         warehouse.append(f\"raw_{resource}\", r.json(), run_id=run_id)\n13: \n14: # todo 7: add tracing\n15: \n16: # todo 6: add tracing\n17: \n18: # todo 4: add tracing\n19: \n20: # todo 31: add tracing",
+      "sha256": "cf7fdecf743fff0ed1788c143e4d20ef8f1db27ca7167d3ea0ce2d6979337c3f"
+    },
+    {
+      "id": "E07",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=1, end=80",
+      "text": "repo/config/jobs.yaml (lines 1-38 of 38)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 15\n36: # reviewed 17\n37: # reviewed 12\n38: # reviewed 26",
+      "sha256": "aab559c677918f2e6bfb914b674ce5978683d48fbe60623b86a2c945a9574216"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT ts, hash, author, subject, files FROM git_commits WHERE files LIKE '%jobs.yaml%' OR files LIKE '%partner_api%' ORDER BY ts",
+      "text": "ts | hash | author | subject | files\n2026-11-09 16:00:00 | 6dda16c | Asha Pillai | initial platform import | README.md, config/catalog.yaml, config/jobs.yaml, config/lineage.json, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, ingestion/requirements.txt, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, \n2026-12-07 22:49:00 | f3fb7db | Fatima Sheikh | partner_api.py: follow-up from standup | ingestion/partner_api.py\n2026-12-08 17:00:00 | 7c20a39 | Asha Pillai | jobs.yaml: follow-up from standup | config/jobs.yaml\n2026-12-09 05:05:00 | fc0232d | Karthik Iyer | partner_api.py: update notes | ingestion/partner_api.py\n2026-12-10 06:11:00 | 4e65b2d | Asha Pillai | jobs.yaml: add todo | config/jobs.yaml\n2026-12-10 11:00:00 | b008188 | Rahul Menon | export: send rows in batches | config/jobs.yaml\n2026-12-11 11:38:00 | 5151fb0 | Asha Pillai | partner_api.py: lint | ingestion/partner_api.py\n2026-12-13 13:05:00 | 66bfc11 | Rahul Menon | partner_api.py: lint | ingestion/partner_api.py\n2026-12-14 15:52:00 | 5703bfb | Fatima Sheikh | jobs.yaml: lint | config/jobs.yaml\n2026-12-15 12:02:00 | ed4e001 | Fatima Sheikh | jobs.yaml: follow-up from standup | config/jobs.yaml",
+      "sha256": "9b1c3cfde8141dc0a408fc79b1848ecef17f984534feb68b6aa6b83fb8189b43"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(*) AS n_rows FROM raw_rates GROUP BY 1 ORDER BY 1 DESC LIMIT 8",
+      "text": "run_id | n_rows\nrun_20261213_2000 | 15\nrun_20261213_1600 | 15\nrun_20261213_1200 | 15\nrun_20261213_0800 | 15\nrun_20261213_0400 | 15\nrun_20261213_0000 | 15\nrun_20261212_2000 | 15\nrun_20261212_1600 | 15",
+      "sha256": "1006d15b2c10607e3c6e43e7615f92d4ef5ef60befbc1a56c83f9a50bd4c7c97"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT task, state, count(*) AS n, min(started_at) AS first_ts, max(started_at) AS last_ts FROM job_runs WHERE task IN ('ingest_rates','ingest_customs') AND started_at >= '2026-12-12 00:00:00' GROUP BY 1,2 ORDER BY 1,2",
+      "text": "task | state | n | first_ts | last_ts\ningest_customs | success | 23 | 2026-12-12 00:02:05 | 2026-12-15 16:02:05\ningest_rates | failed | 33 | 2026-12-14 00:01:50 | 2026-12-15 16:11:50\ningest_rates | success | 12 | 2026-12-12 00:01:50 | 2026-12-13 20:01:50",
+      "sha256": "b9851c493aa8c296af6eda49d982e1bca3f5cb0ee8a5de70ff062296aaf2c558"
+    },
+    {
+      "id": "E11",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, message FROM logs WHERE component='ingest_rates' AND ts BETWEEN '2026-12-13 20:00:00' AND '2026-12-14 00:10:00' ORDER BY ts",
+      "text": "ts | severity | message\n2026-12-13 20:01:50 | INFO | Starting attempt 1 of 3\n2026-12-13 20:01:53 | INFO | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-13 20:02:29 | INFO | Finished, rows_written=15\n2026-12-14 00:01:50 | INFO | Starting attempt 1 of 3\n2026-12-14 00:02:34 | ERROR | Attempt 1 failed: HTTP 429 Too Many Requests from partner-api on page 6 of 9 (X-RateLimit-Limit: 5/min)\n2026-12-14 00:06:50 | INFO | Starting attempt 2 of 3\n2026-12-14 00:07:34 | ERROR | Attempt 2 failed: HTTP 429 Too Many Requests from partner-api on page 6 of 9 (X-RateLimit-Limit: 5/min)",
+      "sha256": "c599e86415387330922e597e0bfd3d854c67fb2a7e4efc49f25db71b693e2e94"
+    },
+    {
+      "id": "E12",
+      "tool": "sql",
+      "request": "query=SELECT incident_id, date, component, symptom, root_cause, category FROM past_incidents",
+      "text": "incident_id | date | component | symptom | root_cause | category\nPI-101 | 2026-08-11 | ingest_rates | ingest_rates failed with HTTP 429 from partner-api | page_size was lowered, so one run needed more calls than the limit of 60 per minute | configuration\nPI-104 | 2026-08-27 | mart_hub_sla | scan_events dropped by half on one evening | The landing bucket was unavailable for 40 minutes | cloud service\nPI-109 | 2026-09-14 | mart_revenue | Revenue doubled in one run | A task was started twice by hand and wrote its rows twice | operator\nPI-112 | 2026-09-30 | export_tracking_portal | Tracking portal was stale | The service account key had expired | credential\nPI-118 | 2026-10-19 | mart_hub_sla | One hub had no scans | Handhelds of the hub were offline during a power cut | source\nPI-121 | 2026-11-02 | ingest_shipments | Connection to shipments-db timed out | Database maintenance ran longer than planned | dependency\nPI-125 | 2026-11-16 | mart_revenue | Volume alert on a Monday morning | The rule compared with Friday instead of the previous Monday | monitoring\nPI-130 | 2026-11-28 | fct_revenue | Task ran into its deadline | A very large backfill ran at the same time | infrastructure",
+      "sha256": "943c873b035064005946b4ae48155a85e094133d9869f4d3f156f76aebd41f24"
+    },
+    {
+      "id": "E13",
+      "tool": "prediction",
+      "request": "P01 for S2: Before 2026-12-14 every ingest_rates request log shows pages=9, so call volume per run did not change before the failures began.\nsetup: -\nsql: SELECT count(*) FROM logs WHERE component='ingest_rates' AND message LIKE 'GET /v2/rates%' AND message NOT LIKE '%pages=9' AND ts < '2026-12-14 00:00:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E14",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events",
+      "text": "event_time | principal | method | resource | detail\n2026-12-09 16:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}",
+      "sha256": "f0b9072835bbf58e8ec3154b8408d33df90704c62ebf7c18c2867e12f09397b6"
+    },
+    {
+      "id": "E15",
+      "tool": "search",
+      "request": "pattern=(?i)rate.?limit|quota|throttl|5/min, path=repo",
+      "text": "(no match for (?i)rate.?limit|quota|throttl|5/min)",
+      "sha256": "8a91bba2ca98308d05323985713ea84205dfd22cb7e652edf82510139285055c"
+    },
+    {
+      "id": "E16",
+      "tool": "sql",
+      "request": "query=SELECT component, severity, count(*) AS n, min(ts) AS first_ts, min(message) AS sample FROM logs WHERE (message ILIKE '%rate%limit%' OR message ILIKE '%429%' OR message ILIKE '%partner%') AND component <> 'ingest_rates' GROUP BY 1,2",
+      "text": "component | severity | n | first_ts | sample\ncloud-build | INFO | 4 | 2026-12-07 22:51:00 | Deployed parcel-platform: partner_api.py: follow-up from standup",
+      "sha256": "faa04196fee9c4a386a72a86146ba2474d497000580a8775042c0e45c8a46895"
+    },
+    {
+      "id": "E17",
+      "tool": "sql",
+      "request": "query=SELECT component, message FROM logs WHERE component='ingest_customs' AND message LIKE 'GET /v2/customs%' GROUP BY 1,2 ORDER BY 2 LIMIT 5",
+      "text": "component | message\ningest_customs | GET /v2/customs total_rows=1800 size=500 pages=4",
+      "sha256": "2d0f8e4c0d253c7673520b697a6acbda73a0462b21b3e5c4cfa80c3a5717bae9"
+    },
+    {
+      "id": "E18",
+      "tool": "git_show",
+      "request": "hash=66bfc11",
+      "text": "commit 66bfc11  2026-12-13 13:05:00  Rahul Menon\npartner_api.py: lint\n\ndiff --git a/ingestion/partner_api.py b/ingestion/partner_api.py\nindex fb9d269..ac962a1 100644\n--- a/ingestion/partner_api.py\n+++ b/ingestion/partner_api.py\n@@ -16,3 +16,5 @@ def load(resource, run_id, total_rows):\n # todo 6: add tracing\n \n # todo 4: add tracing\n+\n+# todo 31: add tracing\n",
+      "sha256": "4b3f47da8778fc1bba7fd9a11e4f8b3f7f88c5834749a108cae1d68d03677d1b"
+    },
+    {
+      "id": "E19",
+      "tool": "prediction",
+      "request": "P02 for S2: Every HTTP 429 error from ingest_rates fails on page 6 of 9, as expected when 5 calls per minute are allowed and the 6th call is rejected.\nsetup: -\nsql: SELECT count(*) FROM logs WHERE component='ingest_rates' AND message LIKE '%429%' AND message NOT LIKE '%page 6 of 9%'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E20",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/partner_api.py, start=1, end=150",
+      "text": "repo/ingestion/partner_api.py (lines 1-20 of 20)\n1: \"\"\"Rates and customs status from the partner API.\"\"\"\n2: import math\n3: from ingestion.common import config, http, warehouse\n4: \n5: \n6: def load(resource, run_id, total_rows):\n7:     cfg = config(\"jobs.yaml\")[f\"ingest_{resource}\"]\n8:     pages = math.ceil(total_rows / cfg[\"page_size\"])\n9:     for page in range(1, pages + 1):\n10:         r = http.get(f\"/v2/{resource}\", params={\"page\": page, \"size\": cfg[\"page_size\"]})\n11:         r.raise_for_status()\n12:         warehouse.append(f\"raw_{resource}\", r.json(), run_id=run_id)\n13: \n14: # todo 7: add tracing\n15: \n16: # todo 6: add tracing\n17: \n18: # todo 4: add tracing\n19: \n20: # todo 31: add tracing",
+      "sha256": "cf7fdecf743fff0ed1788c143e4d20ef8f1db27ca7167d3ea0ce2d6979337c3f"
+    },
+    {
+      "id": "E21",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=1, end=120",
+      "text": "repo/config/jobs.yaml (lines 1-38 of 38)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 15\n36: # reviewed 17\n37: # reviewed 12\n38: # reviewed 26",
+      "sha256": "aab559c677918f2e6bfb914b674ce5978683d48fbe60623b86a2c945a9574216"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0,
+    "blocked_requests": []
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 102.3,
+    "tool_calls": 21,
+    "calls": 8,
+    "input_tokens": 75512,
+    "output_tokens": 10922,
+    "cpu_seconds": 15.2,
+    "peak_memory_mb": 164,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

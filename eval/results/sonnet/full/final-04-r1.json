@@ -1,0 +1,21 @@
+{
+ "incident": "final-04",
+ "fault": "slots_without_logs",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 1,
+ "expected": "undetermined",
+ "verdict": "undetermined",
+ "right": true,
+ "confidence": "INSUFFICIENT",
+ "root_cause": "The fct_shipment_events task fails on every attempt from run_20261214_2000 onward. The cause is not identifiable from the available evidence. It is outside the repo SQL, the config and the input data, so it is probably a runtime or environment fault on this task.",
+ "summary": "fct_shipment_events has failed on all 3 attempts in every run since run_20261214_2000. The last success was run_20261214_1600. mart_hub_sla and export_tracking_portal are skipped as upstream_failed. The SQL, the data and the repo were all checked and none explains the failure. No logs are available, so the actual error is unknown.",
+ "model": "claude-sonnet-5-5",
+ "calls": 18,
+ "input_tokens": 360524,
+ "output_tokens": 24199,
+ "seconds": 206.4,
+ "tool_calls": 55,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

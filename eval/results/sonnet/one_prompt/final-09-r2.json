@@ -1,0 +1,21 @@
+{
+ "incident": "final-09",
+ "fault": "double_delivery",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "MAA scans are counted about twice, so mart_hub_sla.scan_events for MAA is roughly 2x shipments_tracked. The MAA ingest writes about double the rows of the other hubs. The same MAA scan_ids appear twice in fct_shipment_events (5029827557, 4862153795, 2242922139, 7595526458, 9104456020), and stg_scans does not dedupe them. The exact layer is not confirmed: the visible raw_scans and stg_scans samples show no duplicate scan_ids, so the duplication may enter at the source feed, at ingest, or at the fct build.",
+ "summary": "The alert is real. MAA scan_events is about double its shipments_tracked in every run since run_20261216_0000, for example 68 vs 33 in run_20261217_1200, while the other hubs stay near 1:1. This lifts the hub total to 225, and with handheld usage unchanged it is duplication, not real volume. No recent commit touches scan logic (they are comment and README edits) and the 12-11 bucket lifecycle change is unrelated. Dedupe on scan_id and check the MAA feed and ingest_scans_maa to confirm where the duplicates start.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 35759,
+ "output_tokens": 2109,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

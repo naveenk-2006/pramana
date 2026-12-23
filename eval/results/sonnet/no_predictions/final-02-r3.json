@@ -1,0 +1,21 @@
+{
+ "incident": "final-02",
+ "fault": "endpoint_retired",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The partner announced a Sunset of /v2/rates for Mon, 07 Dec 2026 08:00:00 GMT and then returned HTTP 410 Gone. Our ingest_rates job still calls /v2/rates.",
+ "summary": "The partner API retired /v2/rates at its announced Sunset time (2026-12-07 08:00 GMT). Since then ingest_rates gets HTTP 410 Gone on every attempt, raw_rates gets no new data, and fct_revenue and mart_revenue are marked upstream_failed. Nothing on our side changed the endpoint; the code still calls /v2/{resource}, so it needs to move to whatever replaces /v2/rates.",
+ "model": "claude-sonnet-5-5",
+ "calls": 4,
+ "input_tokens": 35622,
+ "output_tokens": 5837,
+ "seconds": 48.6,
+ "tool_calls": 12,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

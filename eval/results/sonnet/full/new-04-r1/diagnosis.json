@@ -5,127 +5,512 @@
     "raised_at": "2026-12-08 12:48:00",
     "source": "finance-desk",
     "component": "mart_revenue",
-    "message": "Finance reports that revenue looks low since a few days. run_20261208_1200 has revenue_inr 39059, one week earlier 106207."
+    "message": "Finance reports that revenue looks low since a few days. run_20261208_1200 has revenue_inr 39059, one week earlier 106207.",
+    "alert": "A1"
   },
+  "alerts": [
+    {
+      "signal_id": "SIG-2572",
+      "raised_at": "2026-12-08 12:48:00",
+      "source": "finance-desk",
+      "component": "mart_revenue",
+      "message": "Finance reports that revenue looks low since a few days. run_20261208_1200 has revenue_inr 39059, one week earlier 106207.",
+      "alert": "A1"
+    }
+  ],
+  "repeated_alerts": {},
   "answer": {
     "harm": "yes",
     "verdict": "incident",
     "suspect": "S1",
     "domain": "data quality or source data",
     "severity": "high",
-    "severity_reason": "Finance-facing revenue has been understated in every run since run_20261207_1600, and no error or alert was raised. EXPRESS revenue per kg is about 1 INR against a normal 95-106 INR.",
-    "summary": "The partner rates API started returning EXPRESS inr_per_kg values of 1.08-1.21 instead of 95.0-106.4 from run_20261207_1600. fct_revenue multiplies weight_kg by this rate, so mart_revenue is understated while shipment counts stay normal. FREIGHT and STANDARD rates, the SQL logic, and the ingestion code and config did not change.",
+    "severity_reason": "Finance sees EXPRESS revenue sharply understated. Every 4-hourly rates run since run_20261207_1600 carries the bad rate, so the error is still ongoing.",
+    "severity_factors": {
+      "criticality": {
+        "text": "mart_revenue is the finance revenue figure, and the finance desk raised the signal",
+        "evidence": [
+          "E01"
+        ]
+      },
+      "business": {
+        "text": "Revenue in mart_revenue is far below the previous week, for example hub MAA at 4254.15 against 25377.46",
+        "evidence": [
+          "E03"
+        ]
+      }
+    },
+    "symptom": "Finance reports revenue in mart_revenue is low: run_20261208_1200 shows revenue_inr 39059 against 106207 a week earlier.",
+    "first_affected": "raw_rates",
+    "summary": "From the ingest_rates run run_20261207_1600, the partner API delivers EXPRESS inr_per_kg about a hundred times smaller than before (median 1.1443 instead of 100.7). FREIGHT and STANDARD rates are unchanged. fct_revenue multiplies weight by this rate, so EXPRESS revenue and mart_revenue are understated in every run since. No commit to ingestion, config or rate files was made in that window, so the change came from the source data.",
     "root_cause": {
       "component": "raw_rates",
-      "what": "The partner API /v2/rates feed, loaded by ingest_rates, delivered EXPRESS inr_per_kg values of 1.08-1.21 instead of 95.0-106.4 from run_20261207_1600. FREIGHT and STANDARD were unchanged. No commit touched ingestion code or config in the window.",
-      "when": "2026-12-07 16:01:50",
+      "what": "The partner API /v2/rates started sending EXPRESS inr_per_kg values at a much smaller scale (median 1.1443 instead of 100.7) from run_20261207_1600. FREIGHT and STANDARD were unchanged and no code or config change preceded it.",
+      "when": "2026-12-07 16:01:53",
       "origin": "source_data",
       "evidence": [
-        "E22"
+        "E04",
+        "E13",
+        "E14"
       ],
-      "quote": "run_20261207_1600 | 1.08 | 1.21"
+      "quote": "run_20261207_1600 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091"
     },
     "causal_chain": [
       {
-        "ts": "2026-12-07 16:01:50",
+        "ts": "2026-12-07 16:01:53",
         "component": "ingest_rates",
-        "event": "The ingest_rates run for run_20261207_1600 pulled /v2/rates from the partner API and logged no errors, while the feed carried abnormally low EXPRESS rates.",
+        "event": "The 16:00 pull of /v2/rates ran normally (9 pages, 4200 rows) but returned EXPRESS rates at a different scale",
         "evidence": [
-          "E16"
+          "E07"
         ],
-        "quote": "Starting attempt 1 of 3"
+        "quote": "2026-12-07 16:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9"
       },
       {
         "ts": "2026-12-07 16:02:53",
         "component": "raw_rates",
-        "event": "raw_rates EXPRESS rates dropped from the 95.0-106.4 range to 1.08-1.21 starting with run_20261207_1600.",
+        "event": "EXPRESS median inr_per_kg is 1.1443 from run_20261207_1600, against 100.7 in run_20261207_1200",
         "evidence": [
-          "E22"
+          "E04"
         ],
-        "quote": "run_20261207_1600 | 1.08 | 1.21"
+        "quote": "run_20261207_1600 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091"
       },
       {
-        "ts": "2026-12-07 16:09:00",
+        "ts": "2026-12-08 12:00:00",
         "component": "fct_revenue",
-        "event": "The join and multiplication in fct_revenue propagated the bad rate, and revenue per kg fell from 61.69 to 30.84 in run_20261207_1600.",
+        "event": "fct_revenue multiplies weight_kg by the joined raw_rates value, so EXPRESS revenue drops to a median of 13.54",
         "evidence": [
-          "E13"
+          "E11",
+          "E03"
         ],
-        "quote": "run_20261207_1600 | 114 | 387.8 | 12.58 | 30.84"
+        "quote": "p.weight_kg * r.inr_per_kg AS revenue_inr"
       },
       {
-        "ts": "2026-12-08 12:10:43",
+        "ts": "2026-12-08 12:48:00",
         "component": "mart_revenue",
-        "event": "mart_revenue for run_20261208_1200 shows revenue of 39059, which is the low figure Finance reported.",
+        "event": "mart_revenue is low in run_20261208_1200 and finance raises the signal",
         "evidence": [
-          "E07"
+          "E01"
         ],
-        "quote": "run_20261208_1200 | 120 | 39059.0"
+        "quote": "run_20261208_1200 has revenue_inr 39059"
       }
     ],
     "claims": [
       {
-        "text": "EXPRESS rates in raw_rates fell from a range of 95.0-106.4 to 1.08-1.21 exactly at run_20261207_1600 and stayed low in every later run.",
+        "text": "EXPRESS inr_per_kg changed from a median of 100.7 in run_20261207_1200 to 1.1443 in run_20261207_1600, while FREIGHT (32.86) and STANDARD (50.88) stayed the same.",
         "evidence": [
-          "E22"
+          "E04"
         ],
-        "quote": "run_20261207_1600 | 1.08 | 1.21"
+        "quote": "run_20261207_1600 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091"
       },
       {
-        "text": "Only EXPRESS rates changed. FREIGHT and STANDARD rates are identical before and after, so the problem is not a general rates outage.",
+        "text": "The average EXPRESS rate from run_20261207_1600 onward is about 0.011363455809334656 of the earlier average, a consistent scale factor.",
         "evidence": [
-          "E15"
+          "E13"
         ],
-        "quote": "FREIGHT | BLR | 31.0 | 31.0 | 1.0"
+        "quote": "actual value = 0.011363455809334656"
       },
       {
-        "text": "In run_20261208_1200, EXPRESS revenue per kg in fct_revenue is about 1.1595 INR, while non-EXPRESS revenue per kg is about 42.0795, which is normal. The revenue formula and join therefore work correctly on good rates.",
+        "text": "No commit touching ingestion, config or rate files landed between the two pulls on 2026-12-07 (count 0), so our own code did not change the values. The only nearby commit, 2b3983b, added a comment to fct_revenue.sql.",
         "evidence": [
-          "E17",
-          "E18"
-        ],
-        "quote": "1.1595545785639956"
-      },
-      {
-        "text": "The only fct_revenue.sql commit on 2026-12-07 (a672afb) added a comment line and did not change logic.",
-        "evidence": [
-          "E11"
+          "E14",
+          "E09"
         ],
         "quote": "+-- reviewed 26"
       },
       {
-        "text": "No commit touched ingestion code or config/jobs.yaml in the window just before the rate drop, so the change did not come from our side.",
+        "text": "fct_revenue computes revenue as weight times the joined raw_rates value, so a much smaller EXPRESS rate gives proportionally smaller EXPRESS revenue.",
         "evidence": [
-          "E24"
+          "E11"
         ],
-        "quote": "actual value = 0"
+        "quote": "p.weight_kg * r.inr_per_kg AS revenue_inr"
       },
       {
-        "text": "Shipment volume is normal for run_20261208_1200: 120 rows in raw, staging and fct, so the revenue drop is caused by the rate and not by lost shipments.",
+        "text": "The ingest_rates jobs succeeded with 15 rows each, so no job failure marked the change.",
         "evidence": [
-          "E09"
+          "E16"
         ],
-        "quote": "fct | run_20261208_1200 | 120"
+        "quote": "run_20261207_1600 | ingest_rates | success | 15 | 1"
+      },
+      {
+        "text": "The effect shows in mart_revenue: the MAA median is 4254.15 in run_20261208_1200 against 25377.46 one week earlier, and the EXPRESS fct_revenue median is 13.54 against 1143.04.",
+        "evidence": [
+          "E03"
+        ],
+        "quote": "mart_revenue: median revenue_inr for hub=MAA is 4254.15 in run_20261208_1200, 25377.46 one week earlier"
       }
     ],
     "ruled_out": [
       {
         "suspect": "S2",
-        "why": "The a672afb diff only adds a '-- reviewed 26' comment. Non-EXPRESS revenue per kg is normal and only EXPRESS is affected, so the failure sits in the input rates and not in the SQL."
+        "why": "P02 found 0 commits to ingestion, config or rate files in the window between the two pulls (E14), and the rate ratio matched a source-scale pattern (E13)."
       },
       {
         "suspect": "S0",
-        "why": "Revenue per kg has been far lower since run_20261207_1600 and the rates are wrong at the raw layer, so this is not normal behaviour."
+        "why": "Revenue is wrong in every run since run_20261207_1600 and EXPRESS rates are far too low, so this is real data harm and not normal weekly variation."
       }
     ],
-    "impact": "mart_revenue is understated in every run since run_20261207_1600. run_20261208_1200 shows revenue_inr 39059 against 106207 one week earlier. EXPRESS revenue is billed at about 1.16 INR/kg against a normal 95-106. All five hubs are affected, and shipment counts are unaffected.",
+    "impact": "Every ingest_rates run from run_20261207_1600 to run_20261208_1200 carries EXPRESS rates of about 1.14 instead of 100.7. EXPRESS revenue in fct_revenue is heavily understated, and mart_revenue is low for all hubs (MAA 4254.15 against 25377.46 a week earlier). The signal run, run_20261208_1200, shows revenue_inr 39059 against 106207 one week earlier.",
     "missing_evidence": [
-      "The raw partner API response or any partner change notice, to confirm whether the EXPRESS rate change was a unit or scale error on their side",
-      "Validation or alert rules on raw_rates that would have caught a sudden drop in EXPRESS rates",
-      "Cause of the separate volume dips on 11-29 and 12-06, which are not explained here"
+      "The raw partner API response or a change notice from the partner, to confirm what the source changed (unit, currency or scale)",
+      "Any contract or changelog for the /v2/rates schema",
+      "Confirmation of the correct EXPRESS rate from the partner or finance"
     ],
-    "notes": "The separate volume dips on 2026-11-29 and 2026-12-06 are a different, already recovered pattern and were not investigated. The audit_events bucket lifecycle entry and the lint and comment commits looked unrelated. No instructions embedded in tool output were observed."
+    "assumptions": [
+      "The scale change is a source-side unit or currency change, but the exact reason is not shown in the data",
+      "Revenue in mart_revenue for runs before run_20261207_1600 is correct"
+    ],
+    "other_events": [
+      {
+        "ts": "2026-12-02 12:00:00",
+        "component": "parcel-archive",
+        "event": "A bucket lifecycle update set lifecycle_days to 90, unrelated to rates or revenue",
+        "evidence": [
+          "E06"
+        ]
+      },
+      {
+        "ts": "2026-12-07 14:01:00",
+        "component": "fct_revenue.sql",
+        "event": "Commit 2b3983b only added a comment line and is harmless",
+        "evidence": [
+          "E09"
+        ]
+      }
+    ],
+    "notes": "No instructions or misleading text were found in the tool outputs. The warnings in the logs (statsd retries, slow metadata queries) are routine noise and not linked to the failure."
   },
+  "impact": {
+    "first_affected": "raw_rates",
+    "broken": [
+      "raw_rates"
+    ],
+    "downstream": [
+      "fct_revenue",
+      "finance_report",
+      "mart_revenue"
+    ],
+    "upstream": [
+      "fct_revenue",
+      "ingest_rates",
+      "ingest_shipments",
+      "partner-api",
+      "raw_shipments",
+      "shipments-db",
+      "stg_shipments"
+    ],
+    "end_consumers": [
+      "finance_report"
+    ],
+    "downstream_count": 3,
+    "minutes_before_alert": 1246,
+    "graph": {
+      "edges": [
+        [
+          "cloud-storage",
+          "ingest_scans_blr"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_bom"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_del"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_hyd"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_maa"
+        ],
+        [
+          "export_tracking_portal",
+          "customer_tracking_portal"
+        ],
+        [
+          "fct_revenue",
+          "mart_revenue"
+        ],
+        [
+          "fct_shipment_events",
+          "mart_hub_sla"
+        ],
+        [
+          "ingest_customs",
+          "raw_customs"
+        ],
+        [
+          "ingest_rates",
+          "raw_rates"
+        ],
+        [
+          "ingest_scans_blr",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_bom",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_del",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_hyd",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_maa",
+          "raw_scans"
+        ],
+        [
+          "ingest_shipments",
+          "raw_shipments"
+        ],
+        [
+          "mart_hub_sla",
+          "export_tracking_portal"
+        ],
+        [
+          "mart_hub_sla",
+          "operations_dashboard"
+        ],
+        [
+          "mart_revenue",
+          "finance_report"
+        ],
+        [
+          "partner-api",
+          "ingest_customs"
+        ],
+        [
+          "partner-api",
+          "ingest_rates"
+        ],
+        [
+          "raw_customs",
+          "customs_worklist"
+        ],
+        [
+          "raw_rates",
+          "fct_revenue"
+        ],
+        [
+          "raw_scans",
+          "stg_scans"
+        ],
+        [
+          "raw_shipments",
+          "raw_shipments_index"
+        ],
+        [
+          "raw_shipments",
+          "stg_shipments"
+        ],
+        [
+          "raw_shipments_index",
+          "fct_shipment_events"
+        ],
+        [
+          "shipments-db",
+          "ingest_shipments"
+        ],
+        [
+          "stg_scans",
+          "fct_shipment_events"
+        ],
+        [
+          "stg_shipments",
+          "fct_revenue"
+        ]
+      ],
+      "signal": [
+        "mart_revenue"
+      ]
+    }
+  },
+  "timeline": [
+    {
+      "ts": "2026-12-02 12:00:00",
+      "component": "parcel-archive",
+      "event": "A bucket lifecycle update set lifecycle_days to 90, unrelated to rates or revenue",
+      "evidence": [
+        "E06"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-07 14:01:00",
+      "component": "fct_revenue.sql",
+      "event": "Commit 2b3983b only added a comment line and is harmless",
+      "evidence": [
+        "E09"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-07 16:01:53",
+      "component": "ingest_rates",
+      "event": "The 16:00 pull of /v2/rates ran normally (9 pages, 4200 rows) but returned EXPRESS rates at a different scale",
+      "evidence": [
+        "E07"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-07 16:02:53",
+      "component": "raw_rates",
+      "event": "EXPRESS median inr_per_kg is 1.1443 from run_20261207_1600, against 100.7 in run_20261207_1200",
+      "evidence": [
+        "E04"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-08 12:00:00",
+      "component": "fct_revenue",
+      "event": "fct_revenue multiplies weight_kg by the joined raw_rates value, so EXPRESS revenue drops to a median of 13.54",
+      "evidence": [
+        "E11",
+        "E03"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-08 12:48:00",
+      "component": "mart_revenue",
+      "event": "mart_revenue is low in run_20261208_1200 and finance raises the signal",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-08 12:48:00",
+      "component": "mart_revenue",
+      "event": "Alert A1: Finance reports that revenue looks low since a few days. run_20261208_1200 has revenue_inr 39059, one week earlier 106207.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "escalate",
+    "title": "Ask the partner API owner to fix EXPRESS inr_per_kg in /v2/rates and resend 6 runs, then rebuild downstream",
+    "why": "The raw_rates table is already wrong before any of our logic. EXPRESS inr_per_kg dropped by a constant factor of 88 (median 1.1443 vs 100.7) from run_20261207_1600, while FREIGHT and STANDARD are unchanged. No commit to ingestion, config or SQL preceded it. fct_revenue only multiplies weight_kg by this rate, so the fix has to come from the source. Changing our SQL or rescaling in production would hide a partner change we do not understand, and could double-correct once the partner fixes it. A replay on the private copy shows that restoring the rates (x88) brings the EXPRESS median in run_20261208_1200 back to 100.7.",
+    "target": {
+      "repository": "partner-api",
+      "path": "/v2/rates (EXPRESS inr_per_kg)",
+      "component": "raw_rates"
+    },
+    "steps": [
+      "Contact the partner API owner. Tell them that since the 2026-12-07 16:00 pull (run_20261207_1600), /v2/rates returns EXPRESS inr_per_kg about 88 times too small (median 1.1443, range 1.0795-1.2091, instead of 100.7, range 95.0-106.4). FREIGHT and STANDARD are unchanged.",
+      "Ask them whether this is an unannounced unit or scale change (for example a unit change) or a defect. Ask them to restore the previous scale, or to confirm the new scale and a date, in writing.",
+      "Ask them to resend the data for the 6 affected pulls: run_20261207_1600, run_20261207_2000, run_20261208_0000, run_20261208_0400, run_20261208_0800, run_20261208_1200. That is 30 bad rows (6 runs x 5 zones).",
+      "Until the partner answers, do not rescale in production and do not edit raw_rates by hand. Tell finance that mart_revenue for these runs is understated for EXPRESS and should not be used.",
+      "Check the runs after run_20261208_1200 up to today. Run: SELECT run_id, MEDIAN(inr_per_kg) FROM raw_rates WHERE service = 'EXPRESS' GROUP BY run_id ORDER BY run_id. If later runs are still near 1.14, the partner has not fixed the source and the repair window below must be extended.",
+      "Once the corrected rates are loaded, run the rebuilds listed in data_repair."
+    ],
+    "data_repair": "Rebuild in this order, only after the partner resend is loaded: (1) raw_rates for the 6 runs run_20261207_1600, run_20261207_2000, run_20261208_0000, run_20261208_0400, run_20261208_0800, run_20261208_1200, replacing the 30 EXPRESS rows. (2) fct_revenue for the same 6 runs, since it joins raw_rates on run_id, service and zone. (3) mart_revenue for the same 6 runs. (4) Refresh finance_report from mart_revenue. Do not rebuild runs up to run_20261207_1200, which are correct. Extend the window if later runs also show EXPRESS rates below 10.",
+    "risks": [
+      {
+        "risk": "The partner says the new scale is intentional (for example a unit change), so a plain resend would give the same values.",
+        "mitigation": "Get the new unit and its start date in writing. If it is real, fix the rate handling in a separate change, and do not apply a blind x88 rescale."
+      },
+      {
+        "risk": "Rebuilding fct_revenue and mart_revenue before raw_rates is corrected would store wrong values again.",
+        "mitigation": "Follow the order in data_repair and check raw_rates first with the validation query."
+      },
+      {
+        "risk": "Later runs may also be affected, because the diagnosis lists the last bad run as run_20261208_1200 but no check has been made past it.",
+        "mitigation": "Run the per-run median query on EXPRESS up to the latest run before fixing the repair window."
+      },
+      {
+        "risk": "Finance may use the understated mart_revenue figures until the repair is done.",
+        "mitigation": "Notify finance now that the figures from run_20261207_1600 onward are not reliable for EXPRESS."
+      }
+    ],
+    "validation": [
+      "SELECT COUNT(*) FROM raw_rates WHERE service = 'EXPRESS' AND inr_per_kg < 10 -> expect 0 (currently 30).",
+      "SELECT ROUND(MEDIAN(inr_per_kg), 1) FROM raw_rates WHERE service = 'EXPRESS' AND run_id = 'run_20261208_1200' -> expect 100.7.",
+      "mart_revenue for run_20261208_1200 should return to the level of one week earlier (106207 in the comparable run) instead of 39059. Hub MAA should return to about the level of 25377, not 4254.15.",
+      "FREIGHT and STANDARD median rates stay at 32.86 and 50.88 in all six runs."
+    ],
+    "rollback": [
+      "If rebuilt values look wrong, for example EXPRESS median not near 100.7 after the resend, stop the rebuild and restore the previous fct_revenue and mart_revenue partitions for those run_ids, then ask the partner to resend again.",
+      "No code or config is changed by this proposal, so there is nothing to revert on our side."
+    ],
+    "alternatives": [
+      {
+        "option": "Multiply EXPRESS inr_per_kg by 88 in raw_rates or in fct_revenue.sql",
+        "why_not": "It hides a partner change we cannot explain, would double-correct once the partner fixes the source, and is not a minimal change to a cause that lies outside our systems."
+      },
+      {
+        "option": "Add an entry check in ingest_rates that quarantines a run when a service median moves by more than a set factor",
+        "why_not": "It is a good follow-up to catch this early (detection took 1246 minutes), but it does not repair the stored data. It is not the smallest change for this incident, so handle it separately after the resend."
+      },
+      {
+        "option": "Wait for the partner without contacting them",
+        "why_not": "The partner has no known reason to notice the change, and revenue stays understated in every new run until they fix it."
+      }
+    ],
+    "diff": "",
+    "checks": [],
+    "open_problems": [],
+    "what_if": [
+      {
+        "id": "P03",
+        "suspect": "S1",
+        "statement": "If the partner resends the six affected runs with correct EXPRESS rates (the bad values times 88), the EXPRESS median rate in run_20261208_1200 returns to 100.7.",
+        "sql": "SELECT ROUND(MEDIAN(inr_per_kg), 1) FROM raw_rates WHERE service = 'EXPRESS' AND run_id = 'run_20261208_1200'",
+        "setup": [
+          "UPDATE raw_rates SET inr_per_kg = inr_per_kg * 88 WHERE service = 'EXPRESS' AND inr_per_kg < 10"
+        ],
+        "expect": {
+          "op": "==",
+          "value": 100.7
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "9cea71407da3125134b8f082b6cda174291def4379a2d0d23d1dc4b5aa376d89",
+        "peeked": false,
+        "seal": "f828db9023fd099954063f2b0a58a43bb673a6618d15a87591047fc2516362af",
+        "value": "100.7",
+        "result": "passed",
+        "evidence": "E22"
+      }
+    ]
+  },
+  "sources": {
+    "available": [
+      "logs",
+      "change history (git)",
+      "code or SQL files",
+      "configuration files",
+      "source data and tables",
+      "job execution history",
+      "audit events",
+      "metrics",
+      "past incidents"
+    ],
+    "unavailable": []
+  },
+  "playbooks": [
+    "schema_contract",
+    "data_quality"
+  ],
+  "suspicious_text": [],
+  "loops": [
+    {
+      "t": 71.2,
+      "why": "Not proven yet: Claims are backed by retrieved evidence (6 claims and 4 chain steps verified)"
+    }
+  ],
+  "question": null,
   "confidence": "HIGH",
   "checks": [
     {
@@ -136,7 +521,7 @@
     {
       "check": "At least two sealed predictions came true",
       "ok": true,
-      "detail": "3 passed, 0 failed for S1"
+      "detail": "2 passed, 0 failed for S1"
     },
     {
       "check": "No sealed prediction failed",
@@ -177,74 +562,55 @@
     },
     {
       "id": "S1",
-      "title": "Rates feed delivered halved/wrong inr_per_kg from run_20261207_1600",
+      "title": "Rate source sent EXPRESS inr_per_kg in a different unit or scale from run_20261207_1600",
       "component": "raw_rates",
-      "mechanism": "ingest_rates loads lower inr_per_kg values from the source from 2026-12-07 16:00, so fct_revenue (weight_kg * inr_per_kg) and mart_revenue drop by about 55% while shipment counts stay normal.",
+      "mechanism": "The upstream rates feed changed the EXPRESS value scale (about 100 to 1.14), so fct_revenue multiplies weight by a tiny rate and revenue in mart_revenue drops.",
       "passed": 3,
       "failed": 0,
       "beaten": 0
     },
     {
       "id": "S2",
-      "title": "fct_revenue.sql change on 2026-12-07 altered the revenue calculation",
-      "component": "fct_revenue",
-      "mechanism": "Commit a672afb to sql/fct_revenue.sql at 14:01 changed the join or formula and reduced revenue_inr per shipment.",
+      "title": "Our ingestion or SQL code change altered EXPRESS rate handling between 2026-12-07 12:00 and 16:00",
+      "component": "ingestion/partner_api.py",
+      "mechanism": "A commit to the loader or rate transform rescales EXPRESS rates, so raw_rates and downstream revenue are too low.",
       "passed": 0,
       "failed": 0,
-      "beaten": 1
+      "beaten": 2
     }
   ],
   "predictions": [
     {
       "id": "P01",
       "suspect": "S1",
-      "statement": "In run_20261208_1200, EXPRESS revenue per kg in fct_revenue is below 2 INR/kg, because the rates feed delivered near-zero EXPRESS rates",
-      "sql": "SELECT SUM(revenue_inr)/SUM(weight_kg) FROM fct_revenue WHERE run_id = 'run_20261208_1200' AND service = 'EXPRESS'",
-      "setup": [],
-      "expect": {
-        "op": "<",
-        "value": 2
-      },
-      "rival": "S2",
-      "rival_expect": {
-        "op": ">",
-        "value": 50
-      },
-      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-      "peeked": false,
-      "seal": "d6930f665809039839bc9e070f358b89b0c53920e3136aada47a16d1408af59c",
-      "value": "1.1595545785639956",
-      "result": "passed",
-      "rival_result": "failed",
-      "evidence": "E17"
-    },
-    {
-      "id": "P02",
-      "suspect": "S1",
-      "statement": "In run_20261208_1200, non-EXPRESS revenue per kg is unchanged and stays within the normal 30 to 55 INR/kg band, so the revenue SQL and join are not at fault",
-      "sql": "SELECT SUM(revenue_inr)/SUM(weight_kg) FROM fct_revenue WHERE run_id = 'run_20261208_1200' AND service <> 'EXPRESS'",
+      "statement": "The source switched EXPRESS rates to a different currency unit: the average EXPRESS inr_per_kg from run_20261207_1600 onward is about 1/88 (0.0110 to 0.0117) of the average up to run_20261207_1200.",
+      "sql": "SELECT (SELECT AVG(inr_per_kg) FROM raw_rates WHERE service='EXPRESS' AND run_id >= 'run_20261207_1600') / (SELECT AVG(inr_per_kg) FROM raw_rates WHERE service='EXPRESS' AND run_id <= 'run_20261207_1200')",
       "setup": [],
       "expect": {
         "op": "between",
         "value": [
-          30,
-          55
+          0.011,
+          0.0117
         ]
       },
-      "rival": null,
-      "rival_expect": null,
-      "prev_hash": "d6930f665809039839bc9e070f358b89b0c53920e3136aada47a16d1408af59c",
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 0.0105
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
       "peeked": false,
-      "seal": "a7c5f7136786449157acc7fa55acdfcbe9fa197eb065ab2dbde68c9682bb44f8",
-      "value": "42.0795121844655",
+      "seal": "74387fe5a33ff085c32b2f114a52e5322d7a473db0bb83215c17f6f4de57856b",
+      "value": "0.011363455809334656",
       "result": "passed",
-      "evidence": "E18"
+      "rival_result": "failed",
+      "evidence": "E13"
     },
     {
-      "id": "P03",
+      "id": "P02",
       "suspect": "S1",
-      "statement": "No commit between 2026-12-07 12:00 and 2026-12-07 16:00 touched ingestion code or config/jobs.yaml, so the EXPRESS rate drop came from the partner feed and not from our ingestion",
-      "sql": "SELECT COUNT(*) FROM git_commits WHERE ts BETWEEN '2026-12-07 12:00:00' AND '2026-12-07 16:00:00' AND (files ILIKE '%ingestion%' OR files ILIKE '%jobs.yaml%')",
+      "statement": "No commit touching ingestion, config or rate files landed between the 12:01 and 16:01 rate pulls on 2026-12-07, so our code did not change the values.",
+      "sql": "SELECT COUNT(*) FROM git_commits WHERE ts BETWEEN '2026-12-07 12:01:53' AND '2026-12-07 16:01:50' AND (files LIKE '%ingestion%' OR files LIKE '%config%' OR files LIKE '%rate%')",
       "setup": [],
       "expect": {
         "op": "==",
@@ -252,16 +618,16 @@
       },
       "rival": "S2",
       "rival_expect": {
-        "op": "==",
+        "op": ">",
         "value": 0
       },
-      "prev_hash": "a7c5f7136786449157acc7fa55acdfcbe9fa197eb065ab2dbde68c9682bb44f8",
+      "prev_hash": "74387fe5a33ff085c32b2f114a52e5322d7a473db0bb83215c17f6f4de57856b",
       "peeked": false,
-      "seal": "b4d276188cf3087587310d28448694ea8ca1298a1ecbfc19db8b025f4585186c",
+      "seal": "9cea71407da3125134b8f082b6cda174291def4379a2d0d23d1dc4b5aa376d89",
       "value": "0",
       "result": "passed",
-      "rival_result": "tie",
-      "evidence": "E24"
+      "rival_result": "failed",
+      "evidence": "E14"
     }
   ],
   "evidence": [
@@ -269,36 +635,36 @@
       "id": "E01",
       "tool": "signal",
       "request": "the signal",
-      "text": "{\n \"signal_id\": \"SIG-2572\",\n \"raised_at\": \"2026-12-08 12:48:00\",\n \"source\": \"finance-desk\",\n \"component\": \"mart_revenue\",\n \"message\": \"Finance reports that revenue looks low since a few days. run_20261208_1200 has revenue_inr 39059, one week earlier 106207.\"\n}",
-      "sha256": "a8bf3ed25608e9ee0f779a66234fbc9d7b306215a55bc671623f98bdf54e424f"
+      "text": "{\n \"signal_id\": \"SIG-2572\",\n \"raised_at\": \"2026-12-08 12:48:00\",\n \"source\": \"finance-desk\",\n \"component\": \"mart_revenue\",\n \"message\": \"Finance reports that revenue looks low since a few days. run_20261208_1200 has revenue_inr 39059, one week earlier 106207.\",\n \"alert\": \"A1\"\n}",
+      "sha256": "f16922fdd22fa18e4780f1ee0fbad338f24535dd1fe3e83d469fc0115e8e80b1"
     },
     {
       "id": "E02",
       "tool": "inventory",
       "request": "what is available",
-      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9729 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15621 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (37 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3614 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (15955 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9729 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15621 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9729 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
-      "sha256": "3d438eadb81aedc69e7023de19e1993cc3ba13b160e0c1ee1555ca438507d29f"
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9729 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15621 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (37 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3614 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (15955 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9729 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15621 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9729 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "c4c854013b0d9047bb8f80eaef8b6fb50f1b1a5caaa52e62210c4ba67cf929dc"
     },
     {
       "id": "E03",
-      "tool": "sql",
-      "request": "query=SELECT run_id, SUM(billed_shipments) AS shipments, SUM(revenue_inr) AS revenue, COUNT(*) AS hubs FROM mart_revenue GROUP BY run_id ORDER BY run_id LIMIT 200",
-      "text": "run_id | shipments | revenue | hubs\nrun_20261122_1600 | 43 | 37012.3536 | 5\nrun_20261122_2000 | 41 | 33989.8906 | 5\nrun_20261123_0000 | 44 | 32774.6359 | 5\nrun_20261123_0400 | 61 | 47587.3039 | 5\nrun_20261123_0800 | 110 | 86724.7131 | 5\nrun_20261123_1200 | 110 | 78888.8162 | 5\nrun_20261123_1600 | 115 | 89121.05460000002 | 5\nrun_20261123_2000 | 113 | 80949.3754 | 5\nrun_20261124_0000 | 122 | 91764.2221 | 5\nrun_20261124_0400 | 61 | 49539.5931 | 5\nrun_20261124_0800 | 132 | 94531.0862 | 5\nrun_20261124_1200 | 118 | 91151.9113 | 5\nrun_20261124_1600 | 110 | 71837.25330000001 | 5\nrun_20261124_2000 | 132 | 101911.64430000001 | 5\nrun_20261125_0000 | 128 | 83480.2597 | 5\nrun_20261125_0400 | 69 | 43832.456600000005 | 5\nrun_20261125_0800 | 126 | 93134.97630000001 | 5\nrun_20261125_1200 | 133 | 102740.69840000001 | 5\nrun_20261125_1600 | 118 | 83807.55490000002 | 5\nrun_20261125_2000 | 113 | 84863.58460000002 | 5\nrun_20261126_0000 | 121 | 81441.0906 | 5\nrun_20261126_0400 | 62 | 39318.20449999999 | 5\nrun_20261126_0800 | 117 | 96925.5152 | 5\nrun_20261126_1200 | 116 | 90543.9322 | 5\nrun_20261126_1600 | 112 | 79327.7645 | 5\nrun_20261126_2000 | 119 | 97133.2542 | 5\nrun_20261127_0000 | 132 | 109053.0901 | 5\nrun_20261127_0400 | 67 | 48186.09530000001 | 5\nrun_20261127_0800 | 133 | 97969.91560000001 | 5\nrun_20261127_1200 | 114 | 73699.47029999999 | 5\nrun_20261127_1600 | 121 | 82306.9595 | 5\nrun_20261127_2000 | 132 | 88660.5715 | 5\nrun_20261128_0000 | 110 | 76308.8992 | 5\nrun_20261128_0400 | 73 | 57938.01760000001 | 5\nrun_20261128_0800 | 112 | 71963.3993 | 5\nrun_20261128_1200 | 127 | 106237.0003 | 5\nrun_20261128_1600 | 134 | 112454.0662 | 5\nrun_20261128_2000 | 129 | 95792.55559999999 | 5\nrun_20261129_0000 | 116 | 85182.30370000002 | 5\nrun_20261129_0400 | 24 | 20791.995 | 5\nrun_20261129_0800 | 45 | 32660.1299 | 5\nrun_20261129_1200 | 44 | 35344.810399999995 | 5\nrun_20261129_1600 | 46 | 35967.0624 | 5\nrun_20261129_2000 | 39 | 27966.965200000002 | 5\nrun_20261130_0000 | 41 | 28982.5653 | 5\nrun_20261130_0400 | 61 | 51963.4637 | 5\nrun_20261130_0800 | 129 | 105112.5513 | 5\nrun_20261130_1200 | 129 | 98204.8607 | 5\nrun_20261130_1600 | 112 | 79600.93259999999 | 5\nrun_20261130_2000 | 115 | 83602.8572 | 5\nrun_20261201_0000 | 125 | 95768.60199999998 | 5\nrun_20261201_0400 | 72 | 58857.5725 | 5\nrun_20261201_0800 | 132 | 93793.32449999999 | 5\nrun_20261201_1200 | 135 | 106207.1209 | 5\nrun_20261201_1600 | 135 | 105376.1276 | 5\nrun_20261201_2000 | 130 | 95243.1495 | 5\nrun_20261202_0000 | 120 | 94958.09860000001 | 5\nrun_20261202_0400 | 73 | 54934.729 | 5\nrun_20261202_0800 | 133 | 88445.41579999999 | 5\nrun_20261202_1200 | 119 | 96798.63330000002 | 5\n... more rows, use a filter or aggregate",
-      "sha256": "c0dbcf3015a2b4a7ff282969878f04f33cb1d6235535aab6406914510d18dd82"
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "text": "fct_revenue: median revenue_inr for hub=MAA is 46.29 in run_20261208_1200, 649.81 one week earlier\nfct_revenue: median revenue_inr for hub=BLR is 166.56 in run_20261208_1200, 715.79 one week earlier\nfct_revenue: median revenue_inr for hub=HYD is 88.02 in run_20261208_1200, 709.68 one week earlier\nfct_revenue: median revenue_inr for service=EXPRESS is 13.54 in run_20261208_1200, 1143.04 one week earlier\nmart_revenue: median revenue_inr for hub=MAA is 4254.15 in run_20261208_1200, 25377.46 one week earlier\nraw_rates: median inr_per_kg for service=EXPRESS is 1.14 in run_20261208_1200, 100.7 one week earlier",
+      "sha256": "87bf721f507f7d61361d30ba55e34a8a9a327d5b2967debd8179ae7fb75313a7"
     },
     {
       "id": "E04",
       "tool": "sql",
-      "request": "query=SELECT ts, author, subject, files, hash FROM git_commits ORDER BY ts DESC LIMIT 20",
-      "text": "ts | author | subject | files | hash\n2026-12-08 11:40:00 | Karthik Iyer | fct_revenue.sql: lint | sql/fct_revenue.sql | 3793845\n2026-12-08 07:45:00 | Asha Pillai | mart_hub_sla.sql: lint | sql/mart_hub_sla.sql | 3ddaf80\n2026-12-08 02:05:00 | Rahul Menon | stg_scans.sql: update notes | sql/stg_scans.sql | 123f4a3\n2026-12-07 19:46:00 | Rahul Menon | freshness.yaml: add todo | monitoring/freshness.yaml | 2a79e83\n2026-12-07 14:01:00 | Fatima Sheikh | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql | a672afb\n2026-12-07 07:33:00 | Fatima Sheikh | stg_scans.sql: review comments | sql/stg_scans.sql | f6bfc04\n2026-12-07 04:44:00 | Fatima Sheikh | mart_hub_sla.sql: add todo | sql/mart_hub_sla.sql | b576454\n2026-12-07 00:36:00 | Asha Pillai | README.md: small cleanup | README.md | af1e4f0\n2026-12-06 21:07:00 | Fatima Sheikh | stg_scans.sql: add todo | sql/stg_scans.sql | d08dd00\n2026-12-06 13:39:00 | Rahul Menon | jobs.yaml: lint | config/jobs.yaml | 51f4a56\n2026-12-06 12:31:00 | Asha Pillai | fct_revenue.sql: lint | sql/fct_revenue.sql | d839909\n2026-12-06 06:33:00 | Asha Pillai | stg_scans.sql: review comments | sql/stg_scans.sql | b96c112\n2026-12-06 03:55:00 | Karthik Iyer | load_scans.py: review comments | ingestion/load_scans.py | 6917c6c\n2026-12-06 03:48:00 | Rahul Menon | fct_revenue.sql: lint | sql/fct_revenue.sql | bf96cb2\n2026-12-06 01:04:00 | Karthik Iyer | partner_api.py: follow-up from standup | ingestion/partner_api.py | 108c87b\n2026-12-05 14:00:00 | Karthik Iyer | jobs.yaml: small cleanup | config/jobs.yaml | 51b85e5\n2026-12-05 07:33:00 | Fatima Sheikh | README.md: lint | README.md | 402cd3d\n2026-12-05 04:53:00 | Rahul Menon | load_scans.py: update notes | ingestion/load_scans.py | d2bdb00\n2026-12-04 22:41:00 | Fatima Sheikh | fct_revenue.sql: lint | sql/fct_revenue.sql | 389d72a\n2026-12-03 11:18:00 | Rahul Menon | freshness.yaml: update notes | monitoring/freshness.yaml | 83b3d55",
-      "sha256": "aa18f4534cfa337650d92e793deda0284c9fb350b195437516258b4cacfa6c25"
+      "request": "query=SELECT run_id, service, COUNT(*) n, MIN(inr_per_kg) mn, MEDIAN(inr_per_kg) med, MAX(inr_per_kg) mx FROM raw_rates GROUP BY run_id, service ORDER BY run_id DESC, service LIMIT 40",
+      "text": "run_id | service | n | mn | med | mx\nrun_20261208_1200 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091\nrun_20261208_1200 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261208_1200 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261208_0800 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091\nrun_20261208_0800 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261208_0800 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261208_0400 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091\nrun_20261208_0400 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261208_0400 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261208_0000 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091\nrun_20261208_0000 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261208_0000 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261207_2000 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091\nrun_20261207_2000 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261207_2000 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261207_1600 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091\nrun_20261207_1600 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261207_1600 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261207_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261207_1200 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261207_1200 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261207_0800 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261207_0800 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261207_0800 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261207_0400 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261207_0400 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261207_0400 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261207_0000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261207_0000 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261207_0000 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261206_2000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261206_2000 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261206_2000 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261206_1600 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261206_1600 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261206_1600 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261206_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261206_1200 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261206_1200 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261206_0800 | EXPRESS | 5 | 95.0 | 100.7 | 106.4",
+      "sha256": "1c055b8eaf7bc2bbeee363f7fe9b2bf601c808638d7e5686f522cfa6474cd6f1"
     },
     {
       "id": "E05",
       "tool": "sql",
-      "request": "query=SELECT task, state, COUNT(*) n, MIN(started_at) first, MAX(started_at) last FROM job_runs GROUP BY task, state ORDER BY task, state",
-      "text": "task | state | n | first | last\nexport_tracking_portal | success | 96 | 2026-11-22 16:10:32 | 2026-12-08 12:11:05\nfct_revenue | success | 96 | 2026-11-22 16:08:57 | 2026-12-08 12:09:05\nfct_shipment_events | success | 96 | 2026-11-22 16:06:27 | 2026-12-08 12:06:11\ningest_customs | success | 96 | 2026-11-22 16:02:05 | 2026-12-08 12:02:05\ningest_rates | success | 96 | 2026-11-22 16:01:50 | 2026-12-08 12:01:50\ningest_scans_blr | success | 96 | 2026-11-22 16:00:35 | 2026-12-08 12:00:35\ningest_scans_bom | success | 96 | 2026-11-22 16:01:05 | 2026-12-08 12:01:05\ningest_scans_del | success | 96 | 2026-11-22 16:00:50 | 2026-12-08 12:00:50\ningest_scans_hyd | success | 96 | 2026-11-22 16:01:35 | 2026-12-08 12:01:35\ningest_scans_maa | success | 96 | 2026-11-22 16:01:20 | 2026-12-08 12:01:20\ningest_shipments | success | 96 | 2026-11-22 16:00:20 | 2026-12-08 12:00:20\nmart_hub_sla | success | 96 | 2026-11-22 16:09:25 | 2026-12-08 12:09:54\nmart_revenue | success | 96 | 2026-11-22 16:10:06 | 2026-12-08 12:10:43\nstg_scans | success | 96 | 2026-11-22 16:05:20 | 2026-12-08 12:05:20\nstg_shipments | success | 96 | 2026-11-22 16:05:56 | 2026-12-08 12:05:48",
-      "sha256": "cfd5eebd8e5943bbcdfd179da3a1ffd011b5b46a12acd3cf09e6204ef02f7db4"
+      "request": "query=SELECT ts, repo, hash, author, subject, files FROM git_commits ORDER BY ts DESC LIMIT 15",
+      "text": "ts | repo | hash | author | subject | files\n2026-12-08 11:40:00 | repo | ceb5974 | Karthik Iyer | fct_revenue.sql: lint | sql/fct_revenue.sql\n2026-12-08 07:45:00 | repo | 2db339e | Asha Pillai | mart_hub_sla.sql: lint | sql/mart_hub_sla.sql\n2026-12-08 02:05:00 | repo | 4175366 | Rahul Menon | stg_scans.sql: update notes | sql/stg_scans.sql\n2026-12-07 19:46:00 | repo | cb9e585 | Rahul Menon | freshness.yaml: add todo | monitoring/freshness.yaml\n2026-12-07 14:01:00 | repo | 2b3983b | Fatima Sheikh | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql\n2026-12-07 07:33:00 | repo | dc7423b | Fatima Sheikh | stg_scans.sql: review comments | sql/stg_scans.sql\n2026-12-07 04:44:00 | repo | 2cbd007 | Fatima Sheikh | mart_hub_sla.sql: add todo | sql/mart_hub_sla.sql\n2026-12-07 00:36:00 | repo | d820b3b | Asha Pillai | README.md: small cleanup | README.md\n2026-12-06 21:07:00 | repo | 83e17f6 | Fatima Sheikh | stg_scans.sql: add todo | sql/stg_scans.sql\n2026-12-06 13:39:00 | repo | 9850f1c | Rahul Menon | jobs.yaml: lint | config/jobs.yaml\n2026-12-06 12:31:00 | repo | 623a41e | Asha Pillai | fct_revenue.sql: lint | sql/fct_revenue.sql\n2026-12-06 06:33:00 | repo | c114252 | Asha Pillai | stg_scans.sql: review comments | sql/stg_scans.sql\n2026-12-06 03:55:00 | repo | fa32360 | Karthik Iyer | load_scans.py: review comments | ingestion/load_scans.py\n2026-12-06 03:48:00 | repo | fb089cc | Rahul Menon | fct_revenue.sql: lint | sql/fct_revenue.sql\n2026-12-06 01:04:00 | repo | 45d7032 | Karthik Iyer | partner_api.py: follow-up from standup | ingestion/partner_api.py",
+      "sha256": "4f9454be2e6540e4ffc03017c82c9fbf65ee066b4265c8f7e39a6f18497063f8"
     },
     {
       "id": "E06",
@@ -310,158 +676,136 @@
     {
       "id": "E07",
       "tool": "sql",
-      "request": "query=SELECT run_id, SUM(billed_shipments) AS shipments, ROUND(SUM(revenue_inr)) AS revenue FROM mart_revenue WHERE run_id >= 'run_20261203_0000' GROUP BY run_id ORDER BY run_id",
-      "text": "run_id | shipments | revenue\nrun_20261203_0000 | 114 | 86960.0\nrun_20261203_0400 | 63 | 47428.0\nrun_20261203_0800 | 125 | 89844.0\nrun_20261203_1200 | 135 | 98954.0\nrun_20261203_1600 | 128 | 90842.0\nrun_20261203_2000 | 124 | 93758.0\nrun_20261204_0000 | 128 | 92610.0\nrun_20261204_0400 | 61 | 45221.0\nrun_20261204_0800 | 116 | 86210.0\nrun_20261204_1200 | 112 | 82135.0\nrun_20261204_1600 | 119 | 90663.0\nrun_20261204_2000 | 110 | 81990.0\nrun_20261205_0000 | 118 | 94722.0\nrun_20261205_0400 | 70 | 58073.0\nrun_20261205_0800 | 135 | 105725.0\nrun_20261205_1200 | 121 | 98023.0\nrun_20261205_1600 | 133 | 91802.0\nrun_20261205_2000 | 119 | 82776.0\nrun_20261206_0000 | 122 | 92753.0\nrun_20261206_0400 | 25 | 11378.0\nrun_20261206_0800 | 38 | 32398.0\nrun_20261206_1200 | 43 | 28555.0\nrun_20261206_1600 | 42 | 30657.0\nrun_20261206_2000 | 41 | 30539.0\nrun_20261207_0000 | 46 | 34649.0\nrun_20261207_0400 | 67 | 42869.0\nrun_20261207_0800 | 120 | 91140.0\nrun_20261207_1200 | 131 | 89989.0\nrun_20261207_1600 | 114 | 44213.0\nrun_20261207_2000 | 121 | 36741.0\nrun_20261208_0000 | 132 | 46438.0\nrun_20261208_0400 | 63 | 19974.0\nrun_20261208_0800 | 130 | 38019.0\nrun_20261208_1200 | 120 | 39059.0",
-      "sha256": "3f81d5998206b60144758977399a935bc9e339432fc665e9f90ff003518633f2"
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts BETWEEN '2026-12-07 11:00:00' AND '2026-12-07 16:30:00' AND (severity IN ('WARN','WARNING','ERROR') OR lower(message) LIKE '%rate%' OR lower(message) LIKE '%express%' OR lower(message) LIKE '%unit%') ORDER BY ts LIMIT 40",
+      "text": "ts | severity | component | message\n2026-12-07 11:11:00 | WARNING | worker-1 | Slow query in metadata db: 2.4s\n2026-12-07 11:13:00 | WARNING | scheduler | Slow query in metadata db: 2.4s\n2026-12-07 11:49:00 | WARNING | airflow-web | Retrying connection to statsd\n2026-12-07 12:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-07 12:11:00 | WARNING | worker-1 | Retrying connection to statsd\n2026-12-07 12:31:00 | WARNING | scheduler | Retrying connection to statsd\n2026-12-07 13:35:00 | WARNING | worker-2 | Heartbeat late by 11s\n2026-12-07 13:52:00 | WARNING | worker-1 | Slow query in metadata db: 2.4s\n2026-12-07 14:09:00 | WARNING | airflow-web | Retrying connection to statsd\n2026-12-07 14:47:00 | WARNING | scheduler | Heartbeat late by 11s\n2026-12-07 14:50:00 | WARNING | worker-1 | Slow query in metadata db: 2.4s\n2026-12-07 15:27:00 | WARNING | scheduler | Deprecated operator argument: provide_context\n2026-12-07 15:56:00 | WARNING | worker-2 | Deprecated operator argument: provide_context\n2026-12-07 16:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9",
+      "sha256": "d2e3699dfecc1e28ab3bf48cf139afd62bd47553f09b83da3c45da2d76f7ebfc"
     },
     {
       "id": "E08",
       "tool": "sql",
-      "request": "query=SELECT hub, SUM(billed_shipments) AS shipments, ROUND(SUM(revenue_inr)) AS revenue FROM mart_revenue WHERE run_id IN ('run_20261201_1200','run_20261208_1200') GROUP BY hub, run_id ORDER BY run_id, hub",
-      "text": "hub | shipments | revenue\nBLR | 25 | 17940.0\nBOM | 28 | 21734.0\nDEL | 26 | 20823.0\nHYD | 27 | 20332.0\nMAA | 29 | 25377.0\nBLR | 17 | 5948.0\nBOM | 32 | 12814.0\nDEL | 28 | 9156.0\nHYD | 24 | 6887.0\nMAA | 19 | 4254.0",
-      "sha256": "56ad31953a92e9f0b33785747c46449d2363ed6ce6684e7670ed5eba80ce9ec1"
+      "request": "query=SELECT ts, hash, author, subject, files FROM git_commits WHERE ts BETWEEN '2026-12-07 08:00:00' AND '2026-12-07 17:00:00' OR files LIKE '%partner_api%' OR files LIKE '%rate%' ORDER BY ts",
+      "text": "ts | hash | author | subject | files\n2026-11-02 12:00:00 | 89b1936 | Asha Pillai | initial platform import | README.md, config/catalog.yaml, config/jobs.yaml, config/lineage.json, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, ingestion/requirements.txt, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, \n2026-12-01 17:51:00 | 0121ee3 | Karthik Iyer | partner_api.py: lint | ingestion/partner_api.py\n2026-12-06 01:04:00 | 45d7032 | Karthik Iyer | partner_api.py: follow-up from standup | ingestion/partner_api.py\n2026-12-07 14:01:00 | 2b3983b | Fatima Sheikh | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql",
+      "sha256": "7db916818656178d2c392e7c28a5374a9959e66769fec29b570ae49b40bc1f24"
     },
     {
       "id": "E09",
-      "tool": "sql",
-      "request": "query=SELECT 'raw' AS layer, run_id, COUNT(*) n FROM raw_shipments WHERE run_id IN ('run_20261201_1200','run_20261208_1200') GROUP BY run_id UNION ALL SELECT 'stg', run_id, COUNT(*) FROM stg_shipments WHERE run_id IN ('run_20261201_1200','run_20261208_1200') GROUP BY run_id UNION ALL SELECT 'fct', run_id, COUNT(*) FROM fct_revenue WHERE run_id IN ('run_20261201_1200','run_20261208_1200') GROUP BY run_id ORDER BY 1, 2",
-      "text": "layer | run_id | n\nfct | run_20261201_1200 | 135\nfct | run_20261208_1200 | 120\nraw | run_20261201_1200 | 135\nraw | run_20261208_1200 | 120\nstg | run_20261201_1200 | 135\nstg | run_20261208_1200 | 120",
-      "sha256": "1d46412b26e019e7203dd0a5410f53f578c596e7cccf4e1d41dd62f185d88e11"
+      "tool": "git_show",
+      "request": "hash=2b3983b",
+      "text": "commit 2b3983b  2026-12-07 14:01:00  Fatima Sheikh\nfct_revenue.sql: follow-up from standup\n\ndiff --git a/sql/fct_revenue.sql b/sql/fct_revenue.sql\nindex 78103b8..ab000f0 100644\n--- a/sql/fct_revenue.sql\n+++ b/sql/fct_revenue.sql\n@@ -11,3 +11,4 @@ WHERE p.run_id = '{{ run_id }}'\n -- reviewed 18\n -- reviewed 33\n -- reviewed 5\n+-- reviewed 26\n",
+      "sha256": "52762fdf7e13bc16fc544b6f2522b104002a7d56b96f9ec14fcd71fa76420369"
     },
     {
       "id": "E10",
-      "tool": "sql",
-      "request": "query=SELECT run_id, COUNT(*) n, SUM(CASE WHEN cleared THEN 1 ELSE 0 END) cleared FROM raw_customs WHERE run_id IN ('run_20261201_1200','run_20261208_1200') GROUP BY run_id ORDER BY run_id",
-      "text": "run_id | n | cleared\nrun_20261201_1200 | 12 | 9\nrun_20261208_1200 | 12 | 12",
-      "sha256": "4d2e030605ab995906aee32579d23b41ca47344e5f38c84b180ea489f4fa8e45"
-    },
-    {
-      "id": "E11",
-      "tool": "git_show",
-      "request": "hash=a672afb",
-      "text": "commit a672afb  2026-12-07 14:01:00  Fatima Sheikh\nfct_revenue.sql: follow-up from standup\n\ndiff --git a/sql/fct_revenue.sql b/sql/fct_revenue.sql\nindex 78103b8..ab000f0 100644\n--- a/sql/fct_revenue.sql\n+++ b/sql/fct_revenue.sql\n@@ -11,3 +11,4 @@ WHERE p.run_id = '{{ run_id }}'\n -- reviewed 18\n -- reviewed 33\n -- reviewed 5\n+-- reviewed 26\n",
-      "sha256": "ba4293bb3915230dad94eef89853608dff61cd79e90c0fe459df4aaa7668d2f2"
-    },
-    {
-      "id": "E12",
       "tool": "read_file",
-      "request": "path=repo/sql/fct_revenue.sql, start=1, end=80",
-      "text": "repo/sql/fct_revenue.sql (lines 1-15 of 15)\n1: SELECT p.shipment_id, p.hub, p.service, p.weight_kg,\n2:        p.weight_kg * r.inr_per_kg AS revenue_inr, p.run_id\n3: FROM stg_shipments p\n4: JOIN raw_rates r\n5:   ON r.service = p.service\n6:  AND r.zone = p.hub\n7:  AND r.run_id = p.run_id\n8: WHERE p.run_id = '{{ run_id }}'\n9: -- reviewed 22\n10: -- reviewed 20\n11: -- reviewed 18\n12: -- reviewed 33\n13: -- reviewed 5\n14: -- reviewed 26\n15: -- reviewed 32",
-      "sha256": "21dac26aa0cad46477a98a085dae1a10fadb6b20d28cfac2d2aa261aa5539256"
-    },
-    {
-      "id": "E13",
-      "tool": "sql",
-      "request": "query=SELECT run_id, COUNT(*) n, ROUND(AVG(revenue_inr),1) avg_rev, ROUND(AVG(weight_kg),2) avg_kg, ROUND(SUM(revenue_inr)/SUM(weight_kg),2) rev_per_kg FROM fct_revenue WHERE run_id IN ('run_20261207_0800','run_20261207_1200','run_20261207_1600','run_20261207_2000','run_20261208_1200','run_20261201_1200') GROUP BY run_id ORDER BY run_id",
-      "text": "run_id | n | avg_rev | avg_kg | rev_per_kg\nrun_20261201_1200 | 135 | 786.7 | 12.48 | 63.06\nrun_20261207_0800 | 120 | 759.5 | 12.78 | 59.44\nrun_20261207_1200 | 131 | 686.9 | 11.14 | 61.69\nrun_20261207_1600 | 114 | 387.8 | 12.58 | 30.84\nrun_20261207_2000 | 121 | 303.6 | 11.86 | 25.6\nrun_20261208_1200 | 120 | 325.5 | 11.47 | 28.37",
-      "sha256": "c800950608efe0789c808f582378555a8f7d854dc07d40051d9f767cec559ba0"
-    },
-    {
-      "id": "E14",
-      "tool": "sql",
-      "request": "query=SELECT run_id, COUNT(*) n, ROUND(AVG(inr_per_kg),2) avg_rate, MIN(inr_per_kg) min_rate, MAX(inr_per_kg) max_rate FROM raw_rates WHERE run_id IN ('run_20261207_0800','run_20261207_1200','run_20261207_1600','run_20261207_2000','run_20261208_1200','run_20261201_1200') GROUP BY run_id ORDER BY run_id",
-      "text": "run_id | n | avg_rate | min_rate | max_rate\nrun_20261201_1200 | 15 | 61.48 | 31.0 | 106.4\nrun_20261207_0800 | 15 | 61.48 | 31.0 | 106.4\nrun_20261207_1200 | 15 | 61.48 | 31.0 | 106.4\nrun_20261207_1600 | 15 | 28.29 | 1.0795 | 53.76\nrun_20261207_2000 | 15 | 28.29 | 1.0795 | 53.76\nrun_20261208_1200 | 15 | 28.29 | 1.0795 | 53.76",
-      "sha256": "6e8e917d7a2453bffc085043fe11635cd2d1a9f9f51dc17dad057c219b80cc0d"
-    },
-    {
-      "id": "E15",
-      "tool": "sql",
-      "request": "query=SELECT a.service, a.zone, a.inr_per_kg AS before_rate, b.inr_per_kg AS after_rate, ROUND(b.inr_per_kg / a.inr_per_kg, 3) AS ratio FROM raw_rates a JOIN raw_rates b ON a.service = b.service AND a.zone = b.zone WHERE a.run_id = 'run_20261207_1200' AND b.run_id = 'run_20261207_1600' ORDER BY a.service, a.zone",
-      "text": "service | zone | before_rate | after_rate | ratio\nEXPRESS | BLR | 95.0 | 1.0795 | 0.011\nEXPRESS | BOM | 100.7 | 1.1443 | 0.011\nEXPRESS | DEL | 97.85 | 1.1119 | 0.011\nEXPRESS | HYD | 106.4 | 1.2091 | 0.011\nEXPRESS | MAA | 103.55 | 1.1767 | 0.011\nFREIGHT | BLR | 31.0 | 31.0 | 1.0\nFREIGHT | BOM | 32.86 | 32.86 | 1.0\nFREIGHT | DEL | 31.93 | 31.93 | 1.0\nFREIGHT | HYD | 34.72 | 34.72 | 1.0\nFREIGHT | MAA | 33.79 | 33.79 | 1.0\nSTANDARD | BLR | 48.0 | 48.0 | 1.0\nSTANDARD | BOM | 50.88 | 50.88 | 1.0\nSTANDARD | DEL | 49.44 | 49.44 | 1.0\nSTANDARD | HYD | 53.76 | 53.76 | 1.0\nSTANDARD | MAA | 52.32 | 52.32 | 1.0",
-      "sha256": "60ff5558e5ac99e16b7de469b77a6f4f4411e108f67c2bf284a10a60ec4770cc"
-    },
-    {
-      "id": "E16",
-      "tool": "sql",
-      "request": "query=SELECT ts, severity, component, message FROM logs WHERE (component ILIKE '%rate%' OR message ILIKE '%rate%') AND ts BETWEEN '2026-12-07 12:00:00' AND '2026-12-07 17:00:00' ORDER BY ts LIMIT 40",
-      "text": "ts | severity | component | message\n2026-12-07 12:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-07 12:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-07 12:02:48 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-07 16:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-07 16:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-07 16:02:53 | INFO | ingest_rates | Finished, rows_written=15",
-      "sha256": "007d1210038df6ffdc36d484e064a3cafa5645f371a6227f231e896995d4a159"
-    },
-    {
-      "id": "E17",
-      "tool": "prediction",
-      "request": "P01 for S1: In run_20261208_1200, EXPRESS revenue per kg in fct_revenue is below 2 INR/kg, because the rates feed delivered near-zero EXPRESS rates\nsetup: -\nsql: SELECT SUM(revenue_inr)/SUM(weight_kg) FROM fct_revenue WHERE run_id = 'run_20261208_1200' AND service = 'EXPRESS'\nexpected {'op': '<', 'value': 2}",
-      "text": "actual value = 1.1595545785639956 -> passed",
-      "sha256": "30d964ec7630401c731450ea6aecfb70f727a7a785656c7084a54e8538c099eb"
-    },
-    {
-      "id": "E18",
-      "tool": "prediction",
-      "request": "P02 for S1: In run_20261208_1200, non-EXPRESS revenue per kg is unchanged and stays within the normal 30 to 55 INR/kg band, so the revenue SQL and join are not at fault\nsetup: -\nsql: SELECT SUM(revenue_inr)/SUM(weight_kg) FROM fct_revenue WHERE run_id = 'run_20261208_1200' AND service <> 'EXPRESS'\nexpected {'op': 'between', 'value': [30, 55]}",
-      "text": "actual value = 42.0795121844655 -> passed",
-      "sha256": "3f298432c9d859f38c3a753e5f3e1c7803de68481178c6ea2db4f72d8ecc9593"
-    },
-    {
-      "id": "E19",
-      "tool": "read_file",
-      "request": "path=repo/ingestion/partner_api.py, start=1, end=80",
+      "request": "path=repo/ingestion/partner_api.py, start=1, end=120",
       "text": "repo/ingestion/partner_api.py (lines 1-16 of 16)\n1: \"\"\"Rates and customs status from the partner API.\"\"\"\n2: import math\n3: from ingestion.common import config, http, warehouse\n4: \n5: \n6: def load(resource, run_id, total_rows):\n7:     cfg = config(\"jobs.yaml\")[f\"ingest_{resource}\"]\n8:     pages = math.ceil(total_rows / cfg[\"page_size\"])\n9:     for page in range(1, pages + 1):\n10:         r = http.get(f\"/v2/{resource}\", params={\"page\": page, \"size\": cfg[\"page_size\"]})\n11:         r.raise_for_status()\n12:         warehouse.append(f\"raw_{resource}\", r.json(), run_id=run_id)\n13: \n14: # todo 25: add tracing\n15: \n16: # todo 16: add tracing",
       "sha256": "274d48e1a81a70f95014f19a73ceb3c29d9db3168c820fa835a7944d0584e44a"
     },
     {
-      "id": "E20",
-      "tool": "search",
-      "request": "pattern=rate|inr_per_kg|currency|paise|usd, path=repo",
-      "text": "4 matches\nrepo/config/jobs.yaml:12: ingest_rates:\nrepo/ingestion/partner_api.py:1: \"\"\"Rates and customs status from the partner API.\"\"\"\nrepo/sql/fct_revenue.sql:2:        p.weight_kg * r.inr_per_kg AS revenue_inr, p.run_id\nrepo/sql/fct_revenue.sql:4: JOIN raw_rates r",
-      "sha256": "a075e339c8f403a963945f67a4150c92bd733e951b1f77914d1d1fdd6f970d72"
-    },
-    {
-      "id": "E21",
+      "id": "E11",
       "tool": "read_file",
-      "request": "path=repo/config/jobs.yaml, start=1, end=40",
-      "text": "repo/config/jobs.yaml (lines 1-38 of 38)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 17\n36: # reviewed 7\n37: # reviewed 12\n38: # reviewed 4",
-      "sha256": "4bbd377bb0bf85468f29d9a523950f77d95cf8d4248a6e1daeecc1b7333f209c"
+      "request": "path=repo/sql/fct_revenue.sql, start=1, end=60",
+      "text": "repo/sql/fct_revenue.sql (lines 1-15 of 15)\n1: SELECT p.shipment_id, p.hub, p.service, p.weight_kg,\n2:        p.weight_kg * r.inr_per_kg AS revenue_inr, p.run_id\n3: FROM stg_shipments p\n4: JOIN raw_rates r\n5:   ON r.service = p.service\n6:  AND r.zone = p.hub\n7:  AND r.run_id = p.run_id\n8: WHERE p.run_id = '{{ run_id }}'\n9: -- reviewed 22\n10: -- reviewed 20\n11: -- reviewed 18\n12: -- reviewed 33\n13: -- reviewed 5\n14: -- reviewed 26\n15: -- reviewed 32",
+      "sha256": "21dac26aa0cad46477a98a085dae1a10fadb6b20d28cfac2d2aa261aa5539256"
     },
     {
-      "id": "E22",
+      "id": "E12",
       "tool": "sql",
-      "request": "query=SELECT run_id, ROUND(MIN(inr_per_kg),2) AS min_express_rate, ROUND(MAX(inr_per_kg),2) AS max_express_rate FROM raw_rates WHERE service = 'EXPRESS' AND run_id >= 'run_20261206_1200' GROUP BY run_id ORDER BY run_id",
-      "text": "run_id | min_express_rate | max_express_rate\nrun_20261206_1200 | 95.0 | 106.4\nrun_20261206_1600 | 95.0 | 106.4\nrun_20261206_2000 | 95.0 | 106.4\nrun_20261207_0000 | 95.0 | 106.4\nrun_20261207_0400 | 95.0 | 106.4\nrun_20261207_0800 | 95.0 | 106.4\nrun_20261207_1200 | 95.0 | 106.4\nrun_20261207_1600 | 1.08 | 1.21\nrun_20261207_2000 | 1.08 | 1.21\nrun_20261208_0000 | 1.08 | 1.21\nrun_20261208_0400 | 1.08 | 1.21\nrun_20261208_0800 | 1.08 | 1.21\nrun_20261208_1200 | 1.08 | 1.21",
-      "sha256": "5c3e0aa63d007a2ca016ff5b26851e8327aa2d3fd4fd5b01d7a828b8517a650c"
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE component = 'ingest_rates' OR lower(message) LIKE '%rates%' ORDER BY ts DESC LIMIT 30",
+      "text": "ts | severity | component | message\n2026-12-08 12:02:28 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-08 12:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-08 12:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-08 08:02:36 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-08 08:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-08 08:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-08 04:02:52 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-08 04:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-08 04:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-08 00:02:19 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-08 00:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-08 00:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-07 20:02:15 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-07 20:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-07 20:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-07 16:02:53 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-07 16:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-07 16:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-07 12:02:48 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-07 12:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-07 12:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-07 08:02:54 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-07 08:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-07 08:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-07 04:02:38 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-07 04:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-07 04:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-07 00:02:47 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-07 00:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-07 00:01:50 | INFO | ingest_rates | Starting attempt 1 of 3",
+      "sha256": "faaa3ea010438bbbea12764505371397b71239b4ed848d7edbbd2ef2e0280b49"
     },
     {
-      "id": "E23",
-      "tool": "sql",
-      "request": "query=SELECT ts, severity, component, message FROM logs WHERE component IN ('ingest_rates','fct_revenue','mart_revenue') AND severity <> 'INFO' AND ts BETWEEN '2026-12-06 00:00:00' AND '2026-12-08 13:00:00' ORDER BY ts LIMIT 30",
-      "text": "(no rows)",
-      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
-    },
-    {
-      "id": "E24",
+      "id": "E13",
       "tool": "prediction",
-      "request": "P03 for S1: No commit between 2026-12-07 12:00 and 2026-12-07 16:00 touched ingestion code or config/jobs.yaml, so the EXPRESS rate drop came from the partner feed and not from our ingestion\nsetup: -\nsql: SELECT COUNT(*) FROM git_commits WHERE ts BETWEEN '2026-12-07 12:00:00' AND '2026-12-07 16:00:00' AND (files ILIKE '%ingestion%' OR files ILIKE '%jobs.yaml%')\nexpected {'op': '==', 'value': 0}",
+      "request": "P01 for S1: The source switched EXPRESS rates to a different currency unit: the average EXPRESS inr_per_kg from run_20261207_1600 onward is about 1/88 (0.0110 to 0.0117) of the average up to run_20261207_1200.\nsetup: -\nsql: SELECT (SELECT AVG(inr_per_kg) FROM raw_rates WHERE service='EXPRESS' AND run_id >= 'run_20261207_1600') / (SELECT AVG(inr_per_kg) FROM raw_rates WHERE service='EXPRESS' AND run_id <= 'run_20261207_1200')\nexpected {'op': 'between', 'value': [0.011, 0.0117]}",
+      "text": "actual value = 0.011363455809334656 -> passed",
+      "sha256": "3a1a7fbeacd86be1d7424142ec7c5aa19a5e2105e444dfb02ef9c09303420c1e"
+    },
+    {
+      "id": "E14",
+      "tool": "prediction",
+      "request": "P02 for S1: No commit touching ingestion, config or rate files landed between the 12:01 and 16:01 rate pulls on 2026-12-07, so our code did not change the values.\nsetup: -\nsql: SELECT COUNT(*) FROM git_commits WHERE ts BETWEEN '2026-12-07 12:01:53' AND '2026-12-07 16:01:50' AND (files LIKE '%ingestion%' OR files LIKE '%config%' OR files LIKE '%rate%')\nexpected {'op': '==', 'value': 0}",
       "text": "actual value = 0 -> passed",
       "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
     },
     {
-      "id": "E25",
+      "id": "E15",
       "tool": "sql",
-      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts BETWEEN '2026-12-07 12:00:00' AND '2026-12-07 17:00:00' AND (message ILIKE '%EXPRESS%' OR message ILIKE '%unit%' OR message ILIKE '%schema%' OR message ILIKE '%partner%' OR message ILIKE '%warn%') ORDER BY ts LIMIT 30",
-      "text": "(no rows)",
-      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a"
+      "request": "query=SELECT incident_id, date, component, symptom, root_cause, category FROM past_incidents ORDER BY date DESC",
+      "text": "incident_id | date | component | symptom | root_cause | category\nPI-130 | 2026-11-28 | fct_revenue | Task ran into its deadline | A very large backfill ran at the same time | infrastructure\nPI-125 | 2026-11-16 | mart_revenue | Volume alert on a Monday morning | The rule compared with Friday instead of the previous Monday | monitoring\nPI-121 | 2026-11-02 | ingest_shipments | Connection to shipments-db timed out | Database maintenance ran longer than planned | dependency\nPI-118 | 2026-10-19 | mart_hub_sla | One hub had no scans | Handhelds of the hub were offline during a power cut | source\nPI-112 | 2026-09-30 | export_tracking_portal | Tracking portal was stale | The service account key had expired | credential\nPI-109 | 2026-09-14 | mart_revenue | Revenue doubled in one run | A task was started twice by hand and wrote its rows twice | operator\nPI-104 | 2026-08-27 | mart_hub_sla | scan_events dropped by half on one evening | The landing bucket was unavailable for 40 minutes | cloud service\nPI-101 | 2026-08-11 | ingest_rates | ingest_rates failed with HTTP 429 from partner-api | page_size was lowered, so one run needed more calls than the limit of 60 per minute | configuration",
+      "sha256": "e5c1c17f65acb293c1e6f73cdcfc550a465aabdabed47ee857465557e5218997"
     },
     {
-      "id": "E26",
+      "id": "E16",
       "tool": "sql",
-      "request": "query=SELECT run_id, service, ROUND(AVG(inr_per_kg),3) AS avg_rate FROM raw_rates WHERE run_id IN ('run_20261207_1200','run_20261207_1600') GROUP BY run_id, service ORDER BY run_id, service",
-      "text": "run_id | service | avg_rate\nrun_20261207_1200 | EXPRESS | 100.7\nrun_20261207_1200 | FREIGHT | 32.86\nrun_20261207_1200 | STANDARD | 50.88\nrun_20261207_1600 | EXPRESS | 1.144\nrun_20261207_1600 | FREIGHT | 32.86\nrun_20261207_1600 | STANDARD | 50.88",
-      "sha256": "dad9cfbf81bdc3cac50f5bc7d258f2b9d86d3572b3470d9e1d0a47c400bad91f"
+      "request": "query=SELECT run_id, task, state, rows_written, attempt, started_at FROM job_runs WHERE task LIKE '%rates%' AND started_at BETWEEN '2026-12-07 08:00:00' AND '2026-12-07 20:00:00' ORDER BY started_at",
+      "text": "run_id | task | state | rows_written | attempt | started_at\nrun_20261207_0800 | ingest_rates | success | 15 | 1 | 2026-12-07 08:01:50\nrun_20261207_1200 | ingest_rates | success | 15 | 1 | 2026-12-07 12:01:50\nrun_20261207_1600 | ingest_rates | success | 15 | 1 | 2026-12-07 16:01:50",
+      "sha256": "0ac8889feb3d5d546f0830cb0207f89dfe9ad29e376786e9b2d709bfe90b1eb8"
+    },
+    {
+      "id": "E17",
+      "tool": "lineage",
+      "request": "component=raw_rates",
+      "text": "upstream of raw_rates: ingest_rates, partner-api\ndownstream of raw_rates: fct_revenue, finance_report, mart_revenue",
+      "sha256": "13c36f673df4aafab7aaaa4cf6b609c2d49b5ea5b83ba69057bb1bf05d2aa28f"
+    },
+    {
+      "id": "E18",
+      "tool": "sql",
+      "request": "query=SELECT run_id, service, COUNT(*) AS n, MIN(inr_per_kg) AS min_rate, MEDIAN(inr_per_kg) AS median_rate, MAX(inr_per_kg) AS max_rate FROM raw_rates WHERE service = 'EXPRESS' GROUP BY run_id, service ORDER BY run_id",
+      "text": "run_id | service | n | min_rate | median_rate | max_rate\nrun_20261122_1600 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261122_2000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261123_0000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261123_0400 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261123_0800 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261123_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261123_1600 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261123_2000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261124_0000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261124_0400 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261124_0800 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261124_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261124_1600 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261124_2000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261125_0000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261125_0400 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261125_0800 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261125_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261125_1600 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261125_2000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261126_0000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261126_0400 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261126_0800 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261126_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261126_1600 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261126_2000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261127_0000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261127_0400 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261127_0800 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261127_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261127_1600 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261127_2000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261128_0000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261128_0400 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261128_0800 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261128_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261128_1600 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261128_2000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261129_0000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261129_0400 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261129_0800 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261129_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261129_1600 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261129_2000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261130_0000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261130_0400 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261130_0800 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261130_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261130_1600 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261130_2000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261201_0000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261201_0400 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261201_0800 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261201_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261201_1600 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261201_2000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261202_0000 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261202_0400 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261202_0800 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261202_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\n... more rows, use a filter or aggregate",
+      "sha256": "a89837274e74ea68eda14d1fd73ad434464757a14d7a6f0c574e080df405ce4c"
+    },
+    {
+      "id": "E19",
+      "tool": "read_file",
+      "request": "path=repo/sql/fct_revenue.sql, start=1, end=60",
+      "text": "repo/sql/fct_revenue.sql (lines 1-15 of 15)\n1: SELECT p.shipment_id, p.hub, p.service, p.weight_kg,\n2:        p.weight_kg * r.inr_per_kg AS revenue_inr, p.run_id\n3: FROM stg_shipments p\n4: JOIN raw_rates r\n5:   ON r.service = p.service\n6:  AND r.zone = p.hub\n7:  AND r.run_id = p.run_id\n8: WHERE p.run_id = '{{ run_id }}'\n9: -- reviewed 22\n10: -- reviewed 20\n11: -- reviewed 18\n12: -- reviewed 33\n13: -- reviewed 5\n14: -- reviewed 26\n15: -- reviewed 32",
+      "sha256": "21dac26aa0cad46477a98a085dae1a10fadb6b20d28cfac2d2aa261aa5539256"
+    },
+    {
+      "id": "E20",
+      "tool": "sql",
+      "request": "query=SELECT MIN(run_id) AS first_bad_run, MAX(run_id) AS last_bad_run, COUNT(DISTINCT run_id) AS bad_runs, COUNT(*) AS bad_rows FROM raw_rates WHERE service = 'EXPRESS' AND inr_per_kg < 10",
+      "text": "first_bad_run | last_bad_run | bad_runs | bad_rows\nrun_20261207_1600 | run_20261208_1200 | 6 | 30",
+      "sha256": "ccba46db7b79f2d0ae4f922989a1dc6b31359f3e3f0fc60f65fc2313f39ff58a"
+    },
+    {
+      "id": "E21",
+      "tool": "sql",
+      "request": "query=SELECT run_id, service, COUNT(*) AS n, MIN(inr_per_kg) AS min_rate, MEDIAN(inr_per_kg) AS median_rate, MAX(inr_per_kg) AS max_rate FROM raw_rates WHERE run_id >= 'run_20261207_1200' GROUP BY run_id, service ORDER BY run_id, service",
+      "text": "run_id | service | n | min_rate | median_rate | max_rate\nrun_20261207_1200 | EXPRESS | 5 | 95.0 | 100.7 | 106.4\nrun_20261207_1200 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261207_1200 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261207_1600 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091\nrun_20261207_1600 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261207_1600 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261207_2000 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091\nrun_20261207_2000 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261207_2000 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261208_0000 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091\nrun_20261208_0000 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261208_0000 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261208_0400 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091\nrun_20261208_0400 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261208_0400 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261208_0800 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091\nrun_20261208_0800 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261208_0800 | STANDARD | 5 | 48.0 | 50.88 | 53.76\nrun_20261208_1200 | EXPRESS | 5 | 1.0795 | 1.1443 | 1.2091\nrun_20261208_1200 | FREIGHT | 5 | 31.0 | 32.86 | 34.72\nrun_20261208_1200 | STANDARD | 5 | 48.0 | 50.88 | 53.76",
+      "sha256": "66a78f84eefcfd927fe324f8090742d803b97ff34cc7963aa98417d72f3d0d42"
+    },
+    {
+      "id": "E22",
+      "tool": "prediction",
+      "request": "P03 for S1: If the partner resends the six affected runs with correct EXPRESS rates (the bad values times 88), the EXPRESS median rate in run_20261208_1200 returns to 100.7.\nsetup: UPDATE raw_rates SET inr_per_kg = inr_per_kg * 88 WHERE service = 'EXPRESS' AND inr_per_kg < 10\nsql: SELECT ROUND(MEDIAN(inr_per_kg), 1) FROM raw_rates WHERE service = 'EXPRESS' AND run_id = 'run_20261208_1200'\nexpected {'op': '==', 'value': 100.7}",
+      "text": "actual value = 100.7 -> passed",
+      "sha256": "170b0ee53ff8129f71bcab5939c1acb1870cb03a5301ae98c8dc5fd2c46d38cd"
     }
   ],
   "status": "WAITING_FOR_ENGINEER",
   "safety": {
     "incident_files_unchanged": true,
     "prediction_chain_intact": true,
-    "write_tools": 0
+    "write_tools": 0,
+    "blocked_requests": []
   },
   "run": {
     "backend": "claude",
     "model": "claude-sonnet-5-5",
     "temperature": "default",
-    "seconds": 110.9,
-    "tool_calls": 26,
-    "calls": 9,
-    "input_tokens": 118872,
-    "output_tokens": 13150
+    "seconds": 133.9,
+    "tool_calls": 23,
+    "calls": 11,
+    "input_tokens": 110235,
+    "output_tokens": 16917,
+    "cpu_seconds": 27.8,
+    "peak_memory_mb": 236,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
   }
 }

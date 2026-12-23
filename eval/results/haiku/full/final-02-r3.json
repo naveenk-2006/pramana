@@ -1,0 +1,21 @@
+{
+ "incident": "final-02",
+ "fault": "endpoint_retired",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "Partner retired /v2/rates at the Sunset time announced in its response header; our unchanged client still calls /v2/rates and gets 410 Gone.",
+ "summary": "The partner API returned HTTP 410 Gone for /v2/rates after the Sunset time announced in its response header, 2026-12-07 08:00 GMT. ingest_rates has failed on every run since, so raw_rates has not been updated and fct_revenue and mart_revenue are upstream_failed. Customs ingestion on the same partner API still succeeds.",
+ "model": "claude-haiku-5-5",
+ "calls": 21,
+ "input_tokens": 422148,
+ "output_tokens": 21342,
+ "seconds": 128.3,
+ "tool_calls": 42,
+ "removed_claims": 1,
+ "files_unchanged": true
+}

@@ -3,44 +3,73 @@
 - Signal: mart_revenue has no rows for run_20261210_2000. Last good run is run_20261210_0800.
 - Confidence: **INSUFFICIENT**
 - Domain: auth, permissions or connectivity
-- Severity: high (Revenue mart data has been missing for three consecutive runs (1200, 1600, 2000) and every retry fails, so the problem is still ongoing.)
+- Severity: high (mart_revenue is tier 1 and feeds the daily finance report. It has had no new rows since run_20261210_0800, so three runs are missing and the 300 minute freshness SLA is breached.)
+- Proposed, not applied: Collect the missing evidence before changing anything
 
-ingest_rates and ingest_customs, both run as sa-partner against partner-api, have failed on every attempt since the 12:00 run. fct_revenue and mart_revenue were then skipped as upstream_failed, so mart_revenue has no rows after run_20261210_0800. The lowered rates timeout (240s) is ruled out. The logs table is empty and nothing shows why the shared partner access fails, so the origin is unknown.
+Every ingest_rates and ingest_customs attempt has failed since 12:01:50 on 2026-12-10, in the 12:00, 16:00 and 20:00 runs. Both tasks run as sa-partner, and jobs on all other service accounts kept succeeding. fct_revenue and mart_revenue were then skipped as upstream_failed. The logs are unavailable, so the reason sa-partner calls to the partner API fail is not visible, and the origin cannot be named. A credential or access problem on sa-partner fits best but is not proven.
 
 ## Causal chain
-1. 2026-12-10 12:01:50 `ingest_rates` First failed attempt of ingest_rates under sa-partner; ingest_customs fails right after. [E04]
-2. 2026-12-10 12:09:27 `fct_revenue` fct_revenue is skipped as upstream_failed because the rates and customs inputs are missing. [E04]
-3. 2026-12-10 20:09:39 `mart_revenue` mart_revenue is skipped as upstream_failed again in run_20261210_2000, which raised the signal. [E06]
+1. 2026-12-10 12:01:50 `ingest_rates` First failed ingest_rates attempt under sa-partner, 3 attempts, after a success at 08:01:50 [E04]
+2. 2026-12-10 12:09:27 `fct_revenue` fct_revenue is skipped as upstream_failed, and so is mart_revenue [E13]
+3. 2026-12-10 20:48:00 `mart_revenue` The monitor raises an alert because mart_revenue has no rows for run_20261210_2000 [E01]
 
 ## Evidence for each claim
-- ingest_customs failed on all 9 attempts since 12:00, with no success, and ingest_rates shows the same pattern. [E28: "ingest_customs | failed | 9 | 2026-12-10 12:02:05"]
-- Failed ingest_rates attempts last only 32 to 42 seconds, far below the 240s timeout, so a timeout is not the failure mode. [E16: "ingest_rates | failed | 32 | 42 | 9"]
-- ingest_customs, whose timeout was not changed, also failed on all 9 attempts, so the shared sa-partner/partner-api path is affected, not just rates. [E29: "actual value = 9"]
-- No partner data was loaded after 08:00: raw_rates and raw_customs have 0 rows for runs from run_20261210_1200 onward, so the calls fail before any page is written. [E27: "actual value = 0"]
-- partner-api service metrics show no error or latency spike at the failure time, so there is no sign of a partner-side outage in the data available. [E15: "2026-12-10 12:00:00 | 0.0036 | 119.4"]
+- Only sa-partner jobs fail, 18 of them. Jobs on sa-ingest, sa-export and sa-transform keep running. [E13: "sa-partner | failed | 18"]
+- sa-partner had no earlier failures. The first one is at 12:01:50, right after clean runs at 08:01:50 and 08:02:05. [E14, E17: "sa-partner | 2026-12-10 12:01:50"]
+- No failed ingest_rates attempt ran for 240 seconds or more (the count is 0). The failures last 32 to 42 seconds, so the lowered timeout in 4b5323e was never reached. [E09, E24: "ingest_rates | failed | 9 | 36.7 | 32 | 42"]
+- partner-api metrics look normal after 12:00, with an average error rate of 0.0034, so there is no sign of a partner-side outage. [E10: "partner-api | asia-south1 | after | 3 | 0.0034"]
+- The downstream tables stay skipped in every later run, and the newest mart_revenue run has 5 hubs and 100255.0 revenue_inr. Tier 1 mart_hub_sla is unaffected. [E29, E28: "run_20261210_2000 | mart_revenue | upstream_failed | 1"]
 
 ## Sealed predictions
 | | Suspect | Prediction | Expected | Got | Result |
 |---|---|---|---|---|---|
-| P01 | S1 | If the 240s timeout is the cause, failed ingest_rates attempts run for about 240 seconds or longer before failing. | >= 240 | 42 | failed |
-| P02 | S2 | If a shared sa-partner or partner-api access fault is the cause, the partner calls fail before any page is loaded, so raw_rates and raw_customs have zero rows for every run from run_20261210_1200 onward. | == 0 | 0 | passed |
-| P03 | S2 | If a shared sa-partner or partner-api fault is the cause, ingest_customs, whose timeout was not changed, also fails on every attempt since 12:00, with no success. | == 9 | 9 | passed |
+| P01 | S2 | No failed ingest_rates attempt ran for 240 seconds or longer, so the lowered timeout was never reached and the failure comes from the partner side. | == 0 | 0 | passed |
+| P02 | S3 | Before 2026-12-10 12:00 every sa-partner run succeeded in the whole history, so the failures begin as a sudden cutoff for this account. | == 0 | 0 | passed |
 
 ## Why this confidence
 - [x] Claims are backed by retrieved evidence: 5 claims and 3 chain steps verified
-- [x] At least two sealed predictions came true: 2 passed, 0 failed for S2
+- [ ] At least two sealed predictions came true: 1 passed, 0 failed for S3
 - [x] No sealed prediction failed: 0 failed, 0 lost against a rival
-- [x] The main rival explanation was refuted: refuted: S1; still open: S0
+- [x] The main rival explanation was refuted: refuted: S1; still open: S0, S2
 - [ ] The event that started it is known: origin: unknown
 - [x] The cause comes before its effects: time of the first step is in its evidence and the steps are in order
 - [x] A dependency path joins cause and symptom: every step is linked
 
 ## Ruled out
-- S1: The failed ingest_rates attempts end after at most 42s, not 240s, and ingest_customs (timeout unchanged) fails identically on all 9 attempts.
+- S1: The timeout change was never reached. No failed ingest_rates attempt lasted 240s, and ingest_customs, whose timeout was not changed, fails too (E09, E07).
+- S2: Not confirmed. partner-api metrics show no degradation (E10), but they do not rule out a rejection that is specific to this account.
 
 ## Missing evidence
-- The logs table is empty, so there are no error messages or HTTP status codes from the failed ingest_rates and ingest_customs attempts.
-- IAM, credential or key-expiry history for sa-partner around 2026-12-10 08:00-12:00.
-- Partner API-side access logs, or network and firewall changes between the pipeline and partner-api.
+- Task and application logs with the error text of the failed ingest attempts (HTTP status or exception)
+- Audit events for sa-partner: key or credential expiry, rotation, IAM changes
+- Partner API side logs or status for calls from sa-partner after 12:00
+- Network or firewall changes between the ingest workers and partner-api
+
+## Assumptions, not proven
+- The failures are caused by access or connectivity of sa-partner to partner-api. This is inferred only from the fact that all failing jobs share this account and this source.
+- Similar failure durations are taken to mean the calls fail after doing about the same work, not at once.
+
+Evidence sources that were not available: logs, audit events
+
+## Proposed change (NOT APPLIED)
+**Collect the missing evidence before changing anything** (collect_evidence)
+
+The cause is not proven, so any change would be a guess.
+
+1. Task and application logs with the error text of the failed ingest attempts (HTTP status or exception)
+2. Audit events for sa-partner: key or credential expiry, rotation, IAM changes
+3. Partner API side logs or status for calls from sa-partner after 12:00
+4. Network or firewall changes between the ingest workers and partner-api
+
+### Risks
+- The problem continues while evidence is collected Mitigation: Ask the owner of the failing component to look at it in parallel
+
+### Validation
+- Run the investigation again when the missing evidence is available
+
+### Rollback
+- Nothing was changed
+
+An engineer can approve, reject, or ask for more investigation.
 
 Status: WAITING_FOR_ENGINEER. The agent has changed nothing.

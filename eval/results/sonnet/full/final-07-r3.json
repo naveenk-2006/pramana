@@ -1,0 +1,21 @@
+{
+ "incident": "final-07",
+ "fault": "alert_storm",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "cloudsql.instances.patch on shipments-db lowered max_connections from 200 to 20, so ingest_shipments can no longer get a DB connection",
+ "summary": "The shipments-db Cloud SQL instance was patched at 11:26 and max_connections went from 200 to 20. From the next run on, ingest_shipments fails every attempt with 'remaining connection slots are reserved', so stg_shipments, fct_revenue, fct_shipment_events, mart_revenue, mart_hub_sla and export_tracking_portal are skipped. A separate failure, the removal of customs.read from sa-partner, breaks ingest_customs but does not reach these marts.",
+ "model": "claude-sonnet-5-5",
+ "calls": 12,
+ "input_tokens": 157676,
+ "output_tokens": 17826,
+ "seconds": 142.9,
+ "tool_calls": 29,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

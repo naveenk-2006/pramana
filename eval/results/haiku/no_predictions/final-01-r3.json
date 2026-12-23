@@ -1,0 +1,21 @@
+{
+ "incident": "final-01",
+ "fault": "library_upgrade",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "Dependency bump partner-client==2.4.1 -> partner-client==3.0.0 in ingestion/requirements.txt",
+ "summary": "Since commit 3e48641 (partner-client bumped from 2.4.1 to 3.0.0) was deployed at 23:21 on 2026-12-15, ingest_rates and ingest_customs fail on every attempt with a TypeError about the page_size keyword. Their raw tables stopped at run_20261215_2000, so mart_revenue is skipped on every later run. The library source is not available, so the exact removed keyword is inferred from the error text and timing.",
+ "model": "claude-haiku-5-5",
+ "calls": 17,
+ "input_tokens": 333011,
+ "output_tokens": 17890,
+ "seconds": 108.0,
+ "tool_calls": 57,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

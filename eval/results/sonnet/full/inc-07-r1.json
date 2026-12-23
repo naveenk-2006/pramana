@@ -1,0 +1,21 @@
+{
+ "incident": "inc-07",
+ "fault": "short_timeout",
+ "split": "dev",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 7e57bbf 'tune job limits' changed fct_shipment_events timeout_seconds from 900 to 90. The task needs longer than 90s, so every attempt is terminated at the deadline.",
+ "summary": "Commit 7e57bbf (tune job limits) lowered timeout_seconds for fct_shipment_events from 900 to 90 at 06:25 on 2026-12-16. Since run_20261216_0800 every attempt is killed at the 90s deadline and writes 0 rows. mart_hub_sla and export_tracking_portal are then skipped as upstream_failed. Restoring a realistic timeout (it was 900) and rerunning the missed runs should fix it.",
+ "model": "claude-sonnet-5-5",
+ "calls": 11,
+ "input_tokens": 87339,
+ "output_tokens": 10583,
+ "seconds": 92.1,
+ "tool_calls": 17,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

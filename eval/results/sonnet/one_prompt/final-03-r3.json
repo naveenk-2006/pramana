@@ -1,0 +1,21 @@
+{
+ "incident": "final-03",
+ "fault": "stricter_partner_limit",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "ingest_rates exhausts its retries every run because partner-api returns HTTP 429 on page 6 of 9 (limit 5 requests/min). The job pages through the API faster than the limit allows, and its retries 5 minutes apart do not change the outcome. No rows are written to raw_rates (0 rows_written on every attempt). fct_revenue and mart_revenue are then skipped with upstream_failed, so revenue data is stale. No recent commit touches the ingest_rates code or config; the commits shown are comment-only changes. partner-api error rate and latency look normal, so the cause is client-side request pacing against a fixed limit and not a partner outage.",
+ "summary": "ingest_rates has failed all 3 attempts in every run since at least 2026-12-14 with a 429 on page 6 of 9 against partner-api's 5/min limit. It writes nothing to raw_rates, so fct_revenue and mart_revenue are skipped and revenue marts have not updated since run_20261213_2000. Other pipelines (scans, shipments, customs, hub SLA) are healthy, and the recent commits are comment-only. The fix is to add throttling or backoff to the rates pager, or to ask the partner for a higher quota. The exact start of the failures and any change in the partner's limit are not visible in the evidence.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 36847,
+ "output_tokens": 633,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

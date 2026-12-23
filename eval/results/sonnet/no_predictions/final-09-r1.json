@@ -1,0 +1,21 @@
+{
+ "incident": "final-09",
+ "fault": "double_delivery",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "From run_20261216_0000 the maa input (gs://parcel-landing/scans/maa) sends every scan twice with identical content. The loader wrote 92 rows for 46 distinct scan_ids, and no code or config change on our side explains it.",
+ "summary": "From run_20261216_0000 the maa scan feed delivers every scan twice as an exact copy. The loader wrote these rows as received, and stg_scans, fct_shipment_events and mart_hub_sla carry them on. mart_hub_sla uses count(*), so scan_events is inflated, while distinct scans (191) match the previous Thursday (191). No code or config change explains the doubling. The cause is most likely in the source file for maa, but the file itself is not available to check.",
+ "model": "claude-sonnet-5-5",
+ "calls": 9,
+ "input_tokens": 134433,
+ "output_tokens": 13678,
+ "seconds": 111.4,
+ "tool_calls": 32,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

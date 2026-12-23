@@ -1,0 +1,21 @@
+{
+ "incident": "final-02",
+ "fault": "endpoint_retired",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "partner-api sent a Sunset header on /v2/rates with a cutover at 08:00 UTC on 2026-12-07; our code still calls /v2/{resource}",
+ "summary": "The partner sent a Sunset header for /v2/rates with a cutover at 2026-12-07 08:00 UTC, logged at 04:01:35. From the 08:00 run onward, ingest_rates gets HTTP 410 Gone on every attempt, raw_rates has not been refreshed since run_20261207_0400, and fct_revenue and mart_revenue are upstream_failed. ingest_customs still succeeds on the same /v2 base, so only the rates resource was retired.",
+ "model": "claude-haiku-5-5",
+ "calls": 19,
+ "input_tokens": 552921,
+ "output_tokens": 12365,
+ "seconds": 87.1,
+ "tool_calls": 60,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

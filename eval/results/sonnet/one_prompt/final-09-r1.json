@@ -1,0 +1,21 @@
+{
+ "incident": "final-09",
+ "fault": "double_delivery",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "MAA scan rows are duplicated, so MAA scan_events is about 2x its shipments_tracked. The MAA ratio is 90/42, 86/39, 88/42, 80/36, 92/44, 70/33 and 68/33 in every run since run_20261216_0000. Before that it was 1:1 (37/36, 34/33). Other hubs stay near 1:1. ingest_scans_maa writes 68-82 rows per run against 35-45 for the other hubs, which fits a doubled feed. fct_shipment_events holds identical repeated scan_ids, all at MAA (5029827557, 4862153795, 2242922139, 7595526458, 9104456020). The inflated MAA count is what pushes the 12:00 total to 225 (36+34+43+68+44).",
+ "summary": "The scan_events rise is real and comes from MAA, where scan rows are duplicated, not from handheld usage or a volume change. The doubling started with run_20261216_0000. Recent commits only touch comments or README, service_metrics are normal, and the Airflow warnings are routine. The 2026-12-11 bucket lifecycle change does not match the timing. I could not confirm whether the duplication is in the MAA source feed or in ingest_scans_maa. The raw_scans and stg_scans samples show no MAA duplicates, but they cover only about 15 MAA rows, so checking duplicate scan_ids per run in raw_scans and stg_scans would settle it.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 35760,
+ "output_tokens": 1898,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

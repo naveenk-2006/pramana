@@ -1,0 +1,21 @@
+{
+ "incident": "final-04",
+ "fault": "slots_without_logs",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 2,
+ "expected": "undetermined",
+ "verdict": "undetermined",
+ "right": true,
+ "confidence": "INSUFFICIENT",
+ "root_cause": "fct_shipment_events job fails on every attempt starting with run_20261214_2000, writing 0 rows",
+ "summary": "fct_shipment_events has failed on every attempt since run_20261214_2000, so mart_hub_sla and export_tracking_portal were skipped as upstream_failed. Ingestion and staging still produce full data, and mart_revenue and fct_revenue run normally, so the fault is inside the fct_shipment_events job. The job logs do not contain the error text, so the cause of the failure is not known.",
+ "model": "claude-haiku-5-5",
+ "calls": 18,
+ "input_tokens": 366247,
+ "output_tokens": 15387,
+ "seconds": 96.6,
+ "tool_calls": 51,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

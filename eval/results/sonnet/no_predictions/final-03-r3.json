@@ -1,0 +1,21 @@
+{
+ "incident": "final-03",
+ "fault": "stricter_partner_limit",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "The partner API now enforces X-RateLimit-Limit: 5/min on /v2/rates. Our unthrottled 9-page pull (4200 rows, page size 500, unchanged) is rejected with 429 on page 6 on every attempt. The limit change itself is inferred and not directly observed. The time given is the first failure, and the change happened between 2026-12-13 20:02:29 and then.",
+ "summary": "From the 2026-12-14 00:00 run onward, every ingest_rates attempt gets HTTP 429 on page 6 of 9, and the response reports X-RateLimit-Limit: 5/min. The same 9-page pull ran without errors until 2026-12-13 20:02, and no change in our code, config or paging explains the difference, so the likely cause is a lower limit on the partner side. fct_revenue and mart_revenue have been upstream_failed ever since, so revenue data is stale.",
+ "model": "claude-sonnet-5-5",
+ "calls": 11,
+ "input_tokens": 193261,
+ "output_tokens": 14371,
+ "seconds": 123.6,
+ "tool_calls": 40,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

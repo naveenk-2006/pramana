@@ -1,0 +1,21 @@
+{
+ "incident": "final-09",
+ "fault": "double_delivery",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "MAA scan_events is about twice shipments_tracked (68 scans for 33 shipments in run_20261217_1200), while other hubs stay near 1:1. Duplicate scan_ids such as 7595526458 and 4862153795 appear in fct_shipment_events, which points to duplicated MAA scan records being ingested. The 191 baseline and the handheld-usage claim cannot be verified from the provided data.",
+ "summary": "The MAA hub's scan count is inflated relative to its shipment count in every 4-hourly run since 2026-12-16 00:00, and this accounts for most of the 225 total in run_20261217_1200. Duplicate scan rows in fct_shipment_events are consistent with duplicated MAA feed ingestion, but I could not confirm the source of the duplication or the one-week-earlier baseline of 191 because that run is not in the data. The recent commits are comment-only changes and do not explain the discrepancy.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35781,
+ "output_tokens": 2268,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

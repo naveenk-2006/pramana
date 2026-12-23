@@ -1,0 +1,21 @@
+{
+ "incident": "new-09",
+ "fault": "disabled_secret",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Secret version 7 of shipments-db-password was disabled (secretmanager.versions.disable) after version 8 was added, while ingest_shipments was still reading versions/7",
+ "summary": "Version 7 of the secret shipments-db-password was disabled on 2026-12-08 at 02:54. Since then every ingest_shipments run fails with 'Permission denied ... state is DISABLED', and the downstream tasks, including mart_hub_sla, are skipped. The consumer was not moved to version 8, which was added earlier. The last good mart run is run_20261208_0000.",
+ "model": "claude-sonnet-5-5",
+ "calls": 5,
+ "input_tokens": 50203,
+ "output_tokens": 5282,
+ "seconds": 48.0,
+ "tool_calls": 14,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

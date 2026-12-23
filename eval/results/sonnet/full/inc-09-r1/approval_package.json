@@ -1,0 +1,656 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-23 15:16:37",
+  "incident": {
+    "id": "inc-09",
+    "verdict": "incident",
+    "summary": "At 19:05 the firewall rule allow-composer-sql was patched and port 5432 was removed for target 10.20.0.0/16. At 20:00 ingest_shipments timed out on all 3 attempts connecting to 10.20.4.11:5432, the host and port configured for shipments-db. The six downstream tasks were skipped as upstream_failed. Restoring port 5432 on allow-composer-sql and rerunning run_20261210_2000 should recover it. The link between the rule and the host is inferred from the address range, because no single record names both.",
+    "failure_class": "auth, permissions or connectivity",
+    "severity": {
+      "level": "high",
+      "reason": "The 20:00 shipments ingest failed on all 3 attempts and wrote 0 rows. Six downstream tasks, including fct_revenue and mart_revenue, were skipped, so shipment and revenue data stays at the 16:00 run until port 5432 is reopened.",
+      "factors": {
+        "criticality": {
+          "text": "ingest_shipments feeds stg_shipments, fct_revenue, fct_shipment_events, mart_hub_sla, mart_revenue and export_tracking_portal, all skipped in this run",
+          "evidence": [
+            "E09"
+          ]
+        },
+        "freshness": {
+          "text": "The 20:00 run of ingest_shipments failed on every attempt with 0 rows written, so the shipments chain is still at run_20261210_1600.",
+          "evidence": [
+            "E04"
+          ]
+        }
+      },
+      "measured": {
+        "downstream_count": 11,
+        "end_consumers": [
+          "customer_tracking_portal",
+          "finance_report",
+          "operations_dashboard"
+        ],
+        "minutes_before_alert": 103
+      }
+    },
+    "symptom": "stg_shipments and fct_revenue were skipped in run_20261210_2000 because ingest_shipments could not connect to its database.",
+    "first_affected_component": "ingest_shipments",
+    "affected_components": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_revenue",
+      "fct_shipment_events",
+      "finance_report",
+      "ingest_shipments",
+      "mart_hub_sla",
+      "mart_revenue",
+      "operations_dashboard",
+      "raw_shipments",
+      "raw_shipments_index",
+      "stg_shipments"
+    ],
+    "impact": "ingest_shipments wrote 0 rows in run_20261210_2000 after 3 failed attempts. Six downstream tasks were skipped as upstream_failed: stg_shipments, fct_revenue, fct_shipment_events, mart_hub_sla, mart_revenue and export_tracking_portal. Tier 1 marts mart_hub_sla and mart_revenue stay at run_20261210_1600."
+  },
+  "signal": {
+    "alerts": [
+      {
+        "signal_id": "SIG-9564",
+        "raised_at": "2026-12-10 20:48:00",
+        "source": "composer",
+        "component": "stg_shipments",
+        "message": "stg_shipments and fct_revenue were skipped in run_20261210_2000.",
+        "alert": "A1"
+      }
+    ],
+    "groups": [],
+    "repeated_alerts": {}
+  },
+  "root_cause": {
+    "component": "allow-composer-sql",
+    "what": "The firewall rule allow-composer-sql was patched so its ports went from 5432 and 3306 to 3306 only, for target 10.20.0.0/16. The shipments database host 10.20.4.11 is inside that range, so ingest_shipments could no longer open port 5432.",
+    "when": "2026-12-10 19:05:00",
+    "origin": "change",
+    "evidence": [
+      "E05"
+    ],
+    "quote": "compute.firewalls.patch"
+  },
+  "unproven_lead": null,
+  "causal_chain": [
+    {
+      "ts": "2026-12-10 19:05:00",
+      "component": "allow-composer-sql",
+      "event": "Firewall patched: port 5432 removed, only 3306 left for 10.20.0.0/16",
+      "evidence": [
+        "E05"
+      ],
+      "quote": "allow-composer-sql"
+    },
+    {
+      "ts": "2026-12-10 20:00:55",
+      "component": "ingest_shipments",
+      "event": "Attempt 1 timed out connecting to 10.20.4.11:5432, attempts 2 and 3 failed the same way",
+      "evidence": [
+        "E07"
+      ],
+      "quote": "Connection timed out"
+    },
+    {
+      "ts": "2026-12-10 20:05:53",
+      "component": "stg_shipments",
+      "event": "Skipped because the upstream task did not succeed, and fct_revenue and the other downstream tasks were skipped too",
+      "evidence": [
+        "E07"
+      ],
+      "quote": "Skipped: upstream task did not succeed"
+    }
+  ],
+  "timeline": [
+    {
+      "ts": "2026-12-04 20:00:00",
+      "component": "parcel-archive",
+      "event": "Bucket lifecycle set to 90 days, unrelated to this failure",
+      "evidence": [
+        "E05"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-10 18:45:00",
+      "component": "ingestion/load_shipments.py",
+      "event": "Docstring-only commit 31a5741, harmless",
+      "evidence": [
+        "E08"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-10 19:05:00",
+      "component": "allow-composer-sql",
+      "event": "Firewall patched: port 5432 removed, only 3306 left for 10.20.0.0/16",
+      "evidence": [
+        "E05"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-10 20:00:55",
+      "component": "ingest_shipments",
+      "event": "Attempt 1 timed out connecting to 10.20.4.11:5432, attempts 2 and 3 failed the same way",
+      "evidence": [
+        "E07"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-10 20:05:53",
+      "component": "stg_shipments",
+      "event": "Skipped because the upstream task did not succeed, and fct_revenue and the other downstream tasks were skipped too",
+      "evidence": [
+        "E07"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-10 20:48:00",
+      "component": "stg_shipments",
+      "event": "Alert A1: stg_shipments and fct_revenue were skipped in run_20261210_2000.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "outcome": "open",
+      "reason": null,
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S1",
+      "title": "Firewall rule allow-composer-sql patched to drop port 5432",
+      "component": "allow-composer-sql",
+      "outcome": "accepted",
+      "reason": null,
+      "predictions_passed": 3,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S2",
+      "title": "Code change in load_shipments.py broke the DB connection",
+      "component": "ingestion/load_shipments.py",
+      "outcome": "rejected",
+      "reason": "Commit 31a5741 only changed a docstring in load_shipments.py, and the host and port in jobs.yaml are unchanged. The error is a network timeout, not a code error.",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    }
+  ],
+  "claims": [
+    {
+      "text": "The firewall patch on allow-composer-sql removed port 5432 and left only 3306 for 10.20.0.0/16 at 19:05.",
+      "evidence": [
+        "E05"
+      ],
+      "quote": "allow-composer-sql"
+    },
+    {
+      "text": "The 16:00 ingest_shipments run succeeded, and all 3 attempts in the 20:00 run failed with 0 rows written.",
+      "evidence": [
+        "E04"
+      ],
+      "quote": "run_20261210_2000 | ingest_shipments | sa-ingest | 2026-12-10 20:10:20"
+    },
+    {
+      "text": "ingest_shipments is configured to reach shipments-db at host 10.20.4.11 on port 5432, the same endpoint that timed out. A timeout points to a blocked network path, not to an identity or rights problem.",
+      "evidence": [
+        "E15"
+      ],
+      "quote": "host: 10.20.4.11"
+    },
+    {
+      "text": "No ingest_shipments attempt failed before the patch, and 6 runs succeeded in the 24 hours before it.",
+      "evidence": [
+        "E13"
+      ],
+      "quote": "actual value = 6"
+    },
+    {
+      "text": "The other ingest tasks in the same run succeeded, and only the dependents of ingest_shipments were skipped, so the failure is confined to the one blocked connection.",
+      "evidence": [
+        "E09"
+      ],
+      "quote": "ingest_scans_blr | sa-ingest | success"
+    },
+    {
+      "text": "Commit 31a5741 at 18:45 only reworded a docstring, so it cannot cause a connection timeout.",
+      "evidence": [
+        "E08"
+      ],
+      "quote": "Pull all new bookings from shipments-db"
+    }
+  ],
+  "dependencies": {
+    "upstream": [
+      "raw_shipments",
+      "shipments-db"
+    ],
+    "downstream": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_revenue",
+      "fct_shipment_events",
+      "finance_report",
+      "mart_hub_sla",
+      "mart_revenue",
+      "operations_dashboard",
+      "raw_shipments",
+      "raw_shipments_index",
+      "stg_shipments"
+    ]
+  },
+  "confidence": {
+    "level": "HIGH",
+    "checks": [
+      {
+        "check": "Claims are backed by retrieved evidence",
+        "ok": true,
+        "detail": "6 claims and 3 chain steps verified"
+      },
+      {
+        "check": "At least two sealed predictions came true",
+        "ok": true,
+        "detail": "3 passed, 0 failed for S1"
+      },
+      {
+        "check": "No sealed prediction failed",
+        "ok": true,
+        "detail": "0 failed, 0 lost against a rival"
+      },
+      {
+        "check": "The main rival explanation was refuted",
+        "ok": true,
+        "detail": "refuted: S2; still open: S0"
+      },
+      {
+        "check": "The event that started it is known",
+        "ok": true,
+        "detail": "origin: change"
+      },
+      {
+        "check": "The cause comes before its effects",
+        "ok": true,
+        "detail": "time of the first step is in its evidence and the steps are in order"
+      },
+      {
+        "check": "A dependency path joins cause and symptom",
+        "ok": true,
+        "detail": "every step is linked"
+      }
+    ],
+    "set_by": "code checklist, not the model"
+  },
+  "limits": {
+    "missing_evidence": [
+      "A record that names both allow-composer-sql and 10.20.4.11, such as a firewall or VPC flow log showing dropped traffic to port 5432",
+      "Who requested the firewall change and why",
+      "A later run showing recovery after port 5432 is restored"
+    ],
+    "unavailable_sources": [],
+    "assumptions": [
+      "10.20.4.11 lies inside the patched target range 10.20.0.0/16, from the CIDR alone",
+      "The Composer workers reach the database through allow-composer-sql",
+      "The shipments database itself is up and the only change is the blocked port"
+    ],
+    "removed_claims": []
+  },
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "infrastructure_change",
+    "title": "Restore TCP 5432 on firewall rule allow-composer-sql for 10.20.0.0/16 and rerun run_20261210_2000",
+    "why": "The 19:05 patch of allow-composer-sql changed its ports from [5432, 3306] to [3306] for 10.20.0.0/16. The shipments-db host 10.20.4.11 (jobs.yaml, ingest_shipments, port 5432) is inside that range. From 20:00 ingest_shipments timed out on all 3 attempts, which fits a closed port. Giving back only port 5432 removes the cause. The link between the rule and the host is inferred from the address range, so the engineer should confirm it with a connectivity test after the change.",
+    "target": {
+      "repository": "n/a (cloud firewall, not in repo)",
+      "path": "allow-composer-sql",
+      "component": "allow-composer-sql"
+    },
+    "steps": [
+      "Ask the owner of the firewall rule allow-composer-sql, or the author of the 19:05 compute.firewalls.patch, whether removing 5432 was intended. If it was a deliberate hardening, escalate to them before changing anything, because ingest_shipments still needs this path.",
+      "The owner patches allow-composer-sql so its ports are again [\"5432\", \"3306\"]. Keep the target at 10.20.0.0/16 and do not add other ports, ranges or rules.",
+      "From the Composer environment, test a TCP connection to 10.20.4.11:5432 and confirm it opens.",
+      "Rerun run_20261210_2000, starting with ingest_shipments."
+    ],
+    "data_repair": "ingest_shipments wrote 0 rows in run_20261210_2000, so rebuild that run in dependency order: ingest_shipments, then stg_shipments, then fct_shipment_events and fct_revenue, then mart_hub_sla and mart_revenue, then export_tracking_portal. If later scheduled runs (after 20:00) were also skipped or failed on ingest_shipments, rebuild them in chronological order after run_20261210_2000, so Tier 1 marts mart_hub_sla and mart_revenue move on from run_20261210_1600. Check that the raw_shipments window for the 16:00 to 20:00 interval is complete after the rerun.",
+    "risks": [
+      {
+        "risk": "The port 5432 removal may have been intentional, for example a security hardening, and restoring it would undo that decision.",
+        "mitigation": "Confirm with the owner or author of the 19:05 change before applying, and escalate if it was deliberate."
+      },
+      {
+        "risk": "The rule is shared (name suggests Composer to SQL), so the 5432 restore reopens 5432 for all of 10.20.0.0/16, not just 10.20.4.11.",
+        "mitigation": "This only gives back what was removed. Do not widen it further. If tighter scope is wanted, the owner can decide that separately."
+      },
+      {
+        "risk": "The rule-to-host link is inferred from the address range only, so the restore may not fix the timeouts.",
+        "mitigation": "Run the TCP test to 10.20.4.11:5432 before the rerun. If it still fails, re-open the diagnosis and check other network paths to shipments-db."
+      },
+      {
+        "risk": "The rerun of several downstream tasks at once may load the e2-standard-4 workers and delay other scheduled runs.",
+        "mitigation": "Rerun run_20261210_2000 first and any later runs one at a time, in order."
+      }
+    ],
+    "validation": [
+      "Audit event for allow-composer-sql shows after.ports = [\"5432\", \"3306\"] with targets 10.20.0.0/16.",
+      "A TCP connection from Composer to 10.20.4.11:5432 opens, with no timeout.",
+      "ingest_shipments in run_20261210_2000 succeeds on attempt 1, and its row count is greater than 0 (it was 0).",
+      "The six skipped tasks (stg_shipments, fct_revenue, fct_shipment_events, mart_hub_sla, mart_revenue, export_tracking_portal) end as success in run_20261210_2000.",
+      "mart_hub_sla and mart_revenue now show run_20261210_2000 or later instead of run_20261210_1600."
+    ],
+    "rollback": [
+      "If the 5432 restore was not intended or causes a problem, the owner can patch allow-composer-sql back to ports [\"3306\"]. Do this only if the owner confirms the 19:05 change was deliberate, and first move ingest_shipments to an approved path to shipments-db."
+    ],
+    "alternatives": [
+      {
+        "option": "Move ingest_shipments to a different host or port in jobs.yaml",
+        "why_not": "The host and port were correct. The cause is the firewall rule, and changing the config would hide the real problem."
+      },
+      {
+        "option": "Add a new firewall rule that opens 5432 only for 10.20.4.11",
+        "why_not": "It is a new right instead of giving back the removed one, and it leaves allow-composer-sql in its broken state."
+      },
+      {
+        "option": "Only rerun the failed run without changing the firewall",
+        "why_not": "The port is still closed, so ingest_shipments would time out again."
+      }
+    ],
+    "diff": "",
+    "checks": [],
+    "open_problems": [],
+    "what_if": [],
+    "impacted_components": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_revenue",
+      "fct_shipment_events",
+      "finance_report",
+      "mart_hub_sla",
+      "mart_revenue",
+      "operations_dashboard",
+      "raw_shipments",
+      "raw_shipments_index",
+      "stg_shipments"
+    ]
+  },
+  "investigation": {
+    "steps": 36,
+    "tool_calls": 22,
+    "loops": [
+      {
+        "t": 51.0,
+        "why": "Not proven yet: A dependency path joins cause and symptom (gaps: allow-composer-sql -> ingest_shipments)"
+      }
+    ],
+    "sources_used": [
+      "git_show",
+      "inventory",
+      "lineage",
+      "prediction",
+      "read_file",
+      "scan",
+      "search",
+      "signal",
+      "sql"
+    ],
+    "playbooks": [
+      "auth_connectivity"
+    ],
+    "suspicious_text": [],
+    "blocked_requests": [],
+    "predictions": [
+      {
+        "id": "P01",
+        "suspect": "S1",
+        "statement": "ingest_shipments never failed before the 19:05 firewall patch, and every failed attempt started after it.",
+        "sql": "SELECT COUNT(*) FROM job_runs WHERE task='ingest_shipments' AND state='failed' AND started_at < TIMESTAMP '2026-12-10 19:05:00'",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": ">",
+          "value": 0
+        },
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "peeked": false,
+        "seal": "35647c5d5d6971ea2b0b2e82fac49849e32c8eb32fe1bcdc6e8eac648bebfa2b",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E11"
+      },
+      {
+        "id": "P02",
+        "suspect": "S1",
+        "statement": "Tasks in run_20261210_2000 that do not need the shipments Postgres on port 5432 all succeeded, so the failure is limited to the one blocked connection.",
+        "sql": "SELECT COUNT(*) FROM job_runs WHERE run_id='run_20261210_2000' AND state='failed' AND task != 'ingest_shipments'",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": "==",
+          "value": 0
+        },
+        "prev_hash": "35647c5d5d6971ea2b0b2e82fac49849e32c8eb32fe1bcdc6e8eac648bebfa2b",
+        "peeked": false,
+        "seal": "396c92b42354646ce5b7fdd76307e477cc2a0511a6117afb7987442027ea6c63",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "tie",
+        "evidence": "E12"
+      },
+      {
+        "id": "P03",
+        "suspect": "S1",
+        "statement": "ingest_shipments succeeded in every run in the 24 hours before the patch, so earlier connections to 10.20.4.11:5432 worked.",
+        "sql": "SELECT COUNT(*) FROM job_runs WHERE task='ingest_shipments' AND state='success' AND started_at < TIMESTAMP '2026-12-10 19:05:00' AND started_at >= TIMESTAMP '2026-12-09 19:05:00'",
+        "setup": [],
+        "expect": {
+          "op": ">=",
+          "value": 3
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "396c92b42354646ce5b7fdd76307e477cc2a0511a6117afb7987442027ea6c63",
+        "peeked": false,
+        "seal": "ad5dfb5610ac8fb928e9d01338569e507b618172250b9de06da1be0bdbba13e7",
+        "value": "6",
+        "result": "passed",
+        "evidence": "E13"
+      }
+    ],
+    "trace_file": "trace.jsonl"
+  },
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "sha256": "c708d8c3c72f6bca4c6a31053eb58646d5b40d40b6573ba85dd51e496c37b971",
+      "text": "{\n \"signal_id\": \"SIG-9564\",\n \"raised_at\": \"2026-12-10 20:48:00\",\n \"source\": \"composer\",\n \"component\": \"stg_shipments\",\n \"message\": \"stg_shipments and fct_revenue were skipped in run_20261210_2000.\",\n \"alert\": \"A1\"\n}"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "sha256": "12a1dad91322f22f85b6e206ad288ef1a5067e155c3b54045922cbb27700ef44",
+      "text": "TABLES\naudit_events (2 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9711 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15797 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (4 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1442 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3078 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (475 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (475 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16304 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9711 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (16002 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9711 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "sha256": "4b4a15b487c6565e9f55390b4356913ebb1643370bc70e7754629fe4996323f4",
+      "text": "fct_revenue: newest run_id is run_20261210_1600, other tables already have data for 2026-12-10 20:00\nfct_shipment_events: newest run_id is run_20261210_1600, other tables already have data for 2026-12-10 20:00\njob_runs: in run_20261210_2000: export_tracking_portal upstream_failed x1, fct_revenue upstream_failed x1, fct_shipment_events upstream_failed x1, ingest_shipments failed x3, mart_hub_sla upstream_failed x1, mart_revenue upstream_failed x1, stg_shipments upstream_failed x1\nmart_hub_sla: newest run_id is run_20261210_1600, other tables already have data for 2026-12-10 20:00\nmart_revenue: newest run_id is run_20261210_1600, other tables already have data for 2026-12-10 20:00\nraw_shipments: newest run_id is run_20261210_1600, other tables already have data for 2026-12-10 20:00\nstg_shipments: newest run_id is run_20261210_1600, other tables already have data for 2026-12-10 20:00\nlogs: 3 errors from ingest_shipments, first 2026-12-10 20:00:55, last 2026-12-10 20:10:55, latest: Attempt 3 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP connections on port 5432?"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, service_account, started_at, ended_at, state, rows_written, attempt FROM job_runs WHERE task='ingest_shipments' AND started_at >= TIMESTAMP '2026-12-10 08:00:00' ORDER BY started_at",
+      "sha256": "6f36b3b40ba6f3fceebd5a95f6610698b40487e15c78d1966734b1e2f71df484",
+      "text": "run_id | task | service_account | started_at | ended_at | state | rows_written | attempt\nrun_20261210_0800 | ingest_shipments | sa-ingest | 2026-12-10 08:00:20 | 2026-12-10 08:00:55 | success | 111 | 1\nrun_20261210_1200 | ingest_shipments | sa-ingest | 2026-12-10 12:00:20 | 2026-12-10 12:01:11 | success | 121 | 1\nrun_20261210_1600 | ingest_shipments | sa-ingest | 2026-12-10 16:00:20 | 2026-12-10 16:00:45 | success | 110 | 1\nrun_20261210_2000 | ingest_shipments | sa-ingest | 2026-12-10 20:00:20 | 2026-12-10 20:00:55 | failed | 0 | 1\nrun_20261210_2000 | ingest_shipments | sa-ingest | 2026-12-10 20:05:20 | 2026-12-10 20:05:55 | failed | 0 | 2\nrun_20261210_2000 | ingest_shipments | sa-ingest | 2026-12-10 20:10:20 | 2026-12-10 20:10:55 | failed | 0 | 3"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events ORDER BY event_time",
+      "sha256": "d6b9021fce33da7eac925278aa4d4943bdb9a9c5238da04a8b0f4f165c5d49d6",
+      "text": "event_time | principal | method | resource | detail\n2026-12-04 20:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}\n2026-12-10 19:05:00 | [EMAIL-0adc] | compute.firewalls.patch | allow-composer-sql | {\"before\": {\"ports\": [\"5432\", \"3306\"]}, \"after\": {\"ports\": [\"3306\"]}, \"targets\": \"10.20.0.0/16\"}"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT repo, hash, ts, author, subject, files FROM git_commits ORDER BY ts",
+      "sha256": "7d11491272f7b6d2a5327a86f69514cbe36e0eb3183c503f6256b5124a3374ba",
+      "text": "repo | hash | ts | author | subject | files\nrepo | 09b86e6 | 2026-11-04 20:00:00 | Asha Pillai | initial platform import | README.md, config/catalog.yaml, config/jobs.yaml, config/lineage.json, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, ingestion/requirements.txt, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, \nrepo | 297e5fc | 2026-12-01 18:00:00 | Asha Pillai | readme: add owner | README.md\nrepo | b053510 | 2026-12-05 15:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml\nrepo | 31a5741 | 2026-12-10 18:45:00 | Rahul Menon | docstring | ingestion/load_shipments.py"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts >= TIMESTAMP '2026-12-10 15:30:00' AND (severity IN ('ERROR','WARNING') OR component='ingest_shipments') ORDER BY ts LIMIT 40",
+      "sha256": "8d7fdd20e4fb6af7d4fa30ab7b5d8573d94a310d2e207db124d43c8fcf995218",
+      "text": "ts | severity | component | message\n2026-12-10 16:00:20 | INFO | ingest_shipments | Starting attempt 1 of 3\n2026-12-10 16:00:45 | INFO | ingest_shipments | Finished, rows_written=110\n2026-12-10 20:00:20 | INFO | ingest_shipments | Starting attempt 1 of 3\n2026-12-10 20:00:55 | ERROR | ingest_shipments | Attempt 1 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP connections on port 5432?\n2026-12-10 20:05:20 | INFO | ingest_shipments | Starting attempt 2 of 3\n2026-12-10 20:05:53 | WARNING | stg_shipments | Skipped: upstream task did not succeed\n2026-12-10 20:05:53 | WARNING | fct_shipment_events | Skipped: upstream task did not succeed\n2026-12-10 20:05:53 | WARNING | fct_revenue | Skipped: upstream task did not succeed\n2026-12-10 20:05:53 | WARNING | mart_hub_sla | Skipped: upstream task did not succeed\n2026-12-10 20:05:53 | WARNING | mart_revenue | Skipped: upstream task did not succeed\n2026-12-10 20:05:55 | ERROR | ingest_shipments | Attempt 2 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP connections on port 5432?\n2026-12-10 20:10:20 | INFO | ingest_shipments | Starting attempt 3 of 3\n2026-12-10 20:10:55 | ERROR | ingest_shipments | Attempt 3 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP connections on port 5432?"
+    },
+    {
+      "id": "E08",
+      "tool": "git_show",
+      "request": "hash=31a5741",
+      "sha256": "3eda54503a4addfb9288af890b43512061d1f3de3a5b4c5291f3015b7a5677ff",
+      "text": "commit 31a5741  2026-12-10 18:45:00  Rahul Menon\ndocstring\n\ndiff --git a/ingestion/load_shipments.py b/ingestion/load_shipments.py\nindex d4d7c95..7fc7f64 100644\n--- a/ingestion/load_shipments.py\n+++ b/ingestion/load_shipments.py\n@@ -1,4 +1,4 @@\n-\"\"\"Pull new bookings from shipments-db (Cloud SQL) into raw_shipments.\"\"\"\n+\"\"\"Pull all new bookings from shipments-db (Cloud SQL) into raw_shipments.\"\"\"\n from ingestion.common import connect, warehouse, with_retry\n \n COLUMNS = [\"shipment_id\", \"hub\", \"service\", \"weight_kg\",\n"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT task, service_account, state, COUNT(*) AS n FROM job_runs WHERE run_id='run_20261210_2000' GROUP BY task, service_account, state ORDER BY task",
+      "sha256": "f9a7d9c3ee71e6ee1e6358d3fbe177781411c701944c99caa2f673f0af95b5f3",
+      "text": "task | service_account | state | n\nexport_tracking_portal | sa-export | upstream_failed | 1\nfct_revenue | sa-transform | upstream_failed | 1\nfct_shipment_events | sa-transform | upstream_failed | 1\ningest_customs | sa-partner | success | 1\ningest_rates | sa-partner | success | 1\ningest_scans_blr | sa-ingest | success | 1\ningest_scans_bom | sa-ingest | success | 1\ningest_scans_del | sa-ingest | success | 1\ningest_scans_hyd | sa-ingest | success | 1\ningest_scans_maa | sa-ingest | success | 1\ningest_shipments | sa-ingest | failed | 3\nmart_hub_sla | sa-transform | upstream_failed | 1\nmart_revenue | sa-transform | upstream_failed | 1\nstg_scans | sa-transform | success | 1\nstg_shipments | sa-transform | upstream_failed | 1"
+    },
+    {
+      "id": "E10",
+      "tool": "search",
+      "request": "pattern=5432|10\\.20\\.4\\.11|3306",
+      "sha256": "50a15c5123cfdf75f9956d24eb21bd1be9385b9ee5e6b376a7fad366e46bbea7",
+      "text": "6 matches\ndata/audit_events.json:14:   \"detail\": \"{\\\"before\\\": {\\\"ports\\\": [\\\"5432\\\", \\\"3306\\\"]}, \\\"after\\\": {\\\"ports\\\": [\\\"3306\\\"]}, \\\"targets\\\": \\\"10.20.0.0/16\\\"}\"\nlogs/composer.jsonl:3053: {\"timestamp\": \"2026-12-10T20:00:55Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Attempt 1 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP \nlogs/composer.jsonl:3076: {\"timestamp\": \"2026-12-10T20:05:55Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Attempt 2 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP \nlogs/composer.jsonl:3078: {\"timestamp\": \"2026-12-10T20:10:55Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Attempt 3 failed: could not connect to server: Connection timed out. Is the server running on host 10.20.4.11 and accepting TCP/IP \nrepo/config/jobs.yaml:9:   host: 10.20.4.11\nrepo/config/jobs.yaml:10:   port: 5432"
+    },
+    {
+      "id": "E11",
+      "tool": "prediction",
+      "request": "P01 for S1: ingest_shipments never failed before the 19:05 firewall patch, and every failed attempt started after it.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task='ingest_shipments' AND state='failed' AND started_at < TIMESTAMP '2026-12-10 19:05:00'\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E12",
+      "tool": "prediction",
+      "request": "P02 for S1: Tasks in run_20261210_2000 that do not need the shipments Postgres on port 5432 all succeeded, so the failure is limited to the one blocked connection.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE run_id='run_20261210_2000' AND state='failed' AND task != 'ingest_shipments'\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E13",
+      "tool": "prediction",
+      "request": "P03 for S1: ingest_shipments succeeded in every run in the 24 hours before the patch, so earlier connections to 10.20.4.11:5432 worked.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task='ingest_shipments' AND state='success' AND started_at < TIMESTAMP '2026-12-10 19:05:00' AND started_at >= TIMESTAMP '2026-12-09 19:05:00'\nexpected {'op': '>=', 'value': 3}",
+      "sha256": "628707053825fcca8d4fb55ff3d97b9420e575552cb8060b68eba53eb5b3974a",
+      "text": "actual value = 6 -> passed"
+    },
+    {
+      "id": "E14",
+      "tool": "lineage",
+      "request": "component=ingest_shipments",
+      "sha256": "0dd4b84bc714a4c6a8bb86718c840c2374966ecb5f05e540dcc65c42a86d097e",
+      "text": "upstream of ingest_shipments: shipments-db\ndownstream of ingest_shipments: customer_tracking_portal, export_tracking_portal, fct_revenue, fct_shipment_events, finance_report, mart_hub_sla, mart_revenue, operations_dashboard, raw_shipments, raw_shipments_index, stg_shipments"
+    },
+    {
+      "id": "E15",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=1, end=40",
+      "sha256": "d4671d2e81868d338981d3a1683874064da4b23e8a64bbfd8f8dfbd4c62bfc49",
+      "text": "repo/config/jobs.yaml (lines 1-34 of 34)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300"
+    },
+    {
+      "id": "E16",
+      "tool": "search",
+      "request": "pattern=allow-composer-sql|firewall|composer",
+      "sha256": "44936ce276df89d759a90bd602f23693516f879e067439b15ddf5e6786914035",
+      "text": "3081 matches, showing the last 25\nlogs/composer.jsonl:3055: {\"timestamp\": \"2026-12-10T20:01:05Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_bom\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3056: {\"timestamp\": \"2026-12-10T20:01:20Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_maa\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3057: {\"timestamp\": \"2026-12-10T20:01:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3058: {\"timestamp\": \"2026-12-10T20:01:45Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_del\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Finished, rows_written=40\"}\nlogs/composer.jsonl:3059: {\"timestamp\": \"2026-12-10T20:01:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3060: {\"timestamp\": \"2026-12-10T20:01:53Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"GET /v2/rates total_rows=4200 size=500 pages=9\"}\nlogs/composer.jsonl:3061: {\"timestamp\": \"2026-12-10T20:01:56Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_bom\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Finished, rows_written=42\"}\nlogs/composer.jsonl:3062: {\"timestamp\": \"2026-12-10T20:02:05Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3063: {\"timestamp\": \"2026-12-10T20:02:07Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Finished, rows_written=42\"}\nlogs/composer.jsonl:3064: {\"timestamp\": \"2026-12-10T20:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3065: {\"timestamp\": \"2026-12-10T20:02:15Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Finished, rows_written=15\"}\nlogs/composer.jsonl:3066: {\"timestamp\": \"2026-12-10T20:02:20Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_maa\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Finished, rows_written=42\"}\nlogs/composer.jsonl:3067: {\"timestamp\": \"2026-12-10T20:02:33Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261210_2000\"}, \"textPayload\": \"Finished, rows_written=12\"}\nlogs/composer.jsonl:3068: {\"timestamp\": \"2026-12-10T20:05:20Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_202\n... cut, ask for a smaller part"
+    },
+    {
+      "id": "E17",
+      "tool": "search",
+      "request": "pattern=allow-composer-sql|10\\.20\\.|shipments-db, path=repo/config",
+      "sha256": "2c0f3a5efa9bd967ae28b5efba562e3293904bd4b6781cacbe59e2a8144e07da",
+      "text": "3 matches\nrepo/config/jobs.yaml:8:   source: shipments-db\nrepo/config/jobs.yaml:9:   host: 10.20.4.11\nrepo/config/lineage.json:2:  [\"shipments-db\", \"ingest_shipments\"],"
+    },
+    {
+      "id": "E18",
+      "tool": "read_file",
+      "request": "path=repo/config/catalog.yaml, start=1, end=60",
+      "sha256": "a4cbb74eb10aaf19dd9833d3bf13dc0ddffcbf2ee5c184a640e330faee5e2ec0",
+      "text": "repo/config/catalog.yaml (lines 1-24 of 24)\n1: # Who owns what, how important it is and how fresh it has to be.\n2: mart_hub_sla:\n3:   owner: operations\n4:   tier: 1\n5:   sla: fresh within 300 minutes\n6:   used_by: [operations dashboard, customer tracking portal]\n7: mart_revenue:\n8:   owner: finance\n9:   tier: 1\n10:   sla: fresh within 300 minutes\n11:   used_by: [daily finance report]\n12: fct_shipment_events:\n13:   owner: data-platform\n14:   tier: 2\n15:   used_by: [mart_hub_sla]\n16: fct_revenue:\n17:   owner: data-platform\n18:   tier: 2\n19:   used_by: [mart_revenue]\n20: raw_customs:\n21:   owner: customs desk\n22:   tier: 3\n23:   sla: complete by the end of the day\n24:   used_by: [customs desk worklist]"
+    },
+    {
+      "id": "E19",
+      "tool": "lineage",
+      "request": "component=shipments-db",
+      "sha256": "e749c948e7016c6433b0fe5d53436e46ebc642021b9135d72a093984d0f4accf",
+      "text": "upstream of shipments-db: (none known)\ndownstream of shipments-db: customer_tracking_portal, export_tracking_portal, fct_revenue, fct_shipment_events, finance_report, ingest_shipments, mart_hub_sla, mart_revenue, operations_dashboard, raw_shipments, raw_shipments_index, stg_shipments"
+    },
+    {
+      "id": "E20",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=1, end=120",
+      "sha256": "d4671d2e81868d338981d3a1683874064da4b23e8a64bbfd8f8dfbd4c62bfc49",
+      "text": "repo/config/jobs.yaml (lines 1-34 of 34)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300"
+    },
+    {
+      "id": "E21",
+      "tool": "sql",
+      "request": "query=SELECT event_time, method, resource, detail FROM audit_events WHERE resource LIKE '%allow-composer-sql%' OR method LIKE '%firewalls%' ORDER BY event_time",
+      "sha256": "8dd4ef50a3a65050e0c6907958aa9ba4b66069ae7d346bd84a29467ad2ef9ac9",
+      "text": "event_time | method | resource | detail\n2026-12-10 19:05:00 | compute.firewalls.patch | allow-composer-sql | {\"before\": {\"ports\": [\"5432\", \"3306\"]}, \"after\": {\"ports\": [\"3306\"]}, \"targets\": \"10.20.0.0/16\"}"
+    }
+  ],
+  "approval": {
+    "status": "WAITING_FOR_ENGINEER",
+    "options": [
+      "approve",
+      "reject",
+      "request_investigation"
+    ],
+    "decision": null,
+    "applied_by_agent": false
+  },
+  "usage": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 109.1,
+    "tool_calls": 22,
+    "calls": 11,
+    "input_tokens": 112873,
+    "output_tokens": 12753,
+    "cpu_seconds": 18.2,
+    "peak_memory_mb": 242,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

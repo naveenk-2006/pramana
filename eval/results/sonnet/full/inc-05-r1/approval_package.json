@@ -1,0 +1,528 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-23 15:13:50",
+  "incident": {
+    "id": "inc-05",
+    "verdict": "false_alarm",
+    "summary": "The alert is caused by the monitoring rule, not by the data. Commit a052324 changed the mart_hub_sla timezone in freshness.yaml from UTC to Asia/Kolkata at 15:30, which inflates the computed age. The real age was 29 minutes, and ingestion and the mart runs are healthy.",
+    "failure_class": "monitoring",
+    "severity": {
+      "level": "low",
+      "reason": "The data is fresh and complete. Only the freshness alert rule for mart_hub_sla is wrong, so no consumer is affected.",
+      "factors": {
+        "freshness": {
+          "text": "The last successful mart_hub_sla run ended 29 minutes before the alert, far inside the freshness limit.",
+          "evidence": [
+            "E11"
+          ]
+        }
+      },
+      "measured": {
+        "downstream_count": 0,
+        "end_consumers": [],
+        "minutes_before_alert": null
+      }
+    },
+    "symptom": "Freshness monitor reported mart_hub_sla as 358 minutes old against a limit of 300 minutes.",
+    "first_affected_component": "mart_hub_sla",
+    "affected_components": [],
+    "impact": "No data is wrong, missing or late. All 96 mart_hub_sla runs succeeded and cover 5 hubs. Only the alert is false, and it will keep firing until the rule is corrected."
+  },
+  "signal": {
+    "alerts": [
+      {
+        "signal_id": "SIG-9784",
+        "raised_at": "2026-12-10 16:38:00",
+        "source": "freshness-monitor",
+        "component": "mart_hub_sla",
+        "message": "Freshness check failed: mart_hub_sla is 358 minutes old, limit is 300 minutes.",
+        "alert": "A1"
+      }
+    ],
+    "groups": [],
+    "repeated_alerts": {}
+  },
+  "root_cause": null,
+  "unproven_lead": null,
+  "causal_chain": [
+    {
+      "ts": "2026-12-10 15:30:00",
+      "component": "mart_hub_sla",
+      "event": "Commit a052324 switched the freshness rule timezone for mart_hub_sla from UTC to Asia/Kolkata",
+      "evidence": [
+        "E08"
+      ],
+      "quote": "-  timezone: UTC"
+    },
+    {
+      "ts": "2026-12-10 16:09:58",
+      "component": "mart_hub_sla",
+      "event": "The latest mart_hub_sla run finished successfully, so the data was fresh",
+      "evidence": [
+        "E09"
+      ],
+      "quote": "2026-12-10 16:09:58"
+    },
+    {
+      "ts": "2026-12-10 16:38:00",
+      "component": "mart_hub_sla",
+      "event": "The freshness monitor reported the mart as far older than its real age, a false alarm caused by the timezone setting",
+      "evidence": [
+        "E01"
+      ],
+      "quote": "358 minutes old"
+    }
+  ],
+  "timeline": [
+    {
+      "ts": "2026-12-05 11:00:00",
+      "component": "config/jobs.yaml",
+      "event": "Commit 1665ef3 'export: send rows in batches' changed jobs.yaml. It is unrelated and export_tracking_portal runs succeed.",
+      "evidence": [
+        "E07"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-10 15:30:00",
+      "component": "mart_hub_sla",
+      "event": "Commit a052324 switched the freshness rule timezone for mart_hub_sla from UTC to Asia/Kolkata",
+      "evidence": [
+        "E08"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-10 16:09:58",
+      "component": "mart_hub_sla",
+      "event": "The latest mart_hub_sla run finished successfully, so the data was fresh",
+      "evidence": [
+        "E09"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-10 16:38:00",
+      "component": "mart_hub_sla",
+      "event": "The freshness monitor reported the mart as far older than its real age, a false alarm caused by the timezone setting",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-10 16:38:00",
+      "component": "mart_hub_sla",
+      "event": "Alert A1: Freshness check failed: mart_hub_sla is 358 minutes old, limit is 300 minutes.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "outcome": "open",
+      "reason": null,
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S1",
+      "title": "Freshness rule for mart_hub_sla uses timezone Asia/Kolkata, overstating age by 330 minutes",
+      "component": "mart_hub_sla",
+      "outcome": "accepted",
+      "reason": null,
+      "predictions_passed": 3,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S2",
+      "title": "Upstream ingestion stalled so mart_hub_sla holds stale data",
+      "component": "raw_scans",
+      "outcome": "rejected",
+      "reason": "Stalled ingestion predicts data older than the limit. The mart run ended 29 minutes before the alert and the newest raw scan was 39 minutes old, so the prediction failed.",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    }
+  ],
+  "claims": [
+    {
+      "text": "Commit a052324 by Fatima Sheikh, titled 'monitor: use local timezone', changed the mart_hub_sla timezone from UTC to Asia/Kolkata at 15:30 on the day of the alert.",
+      "evidence": [
+        "E07",
+        "E08"
+      ],
+      "quote": "monitor: use local timezone"
+    },
+    {
+      "text": "mart_revenue was left on UTC in the same file, so only mart_hub_sla has the changed timezone.",
+      "evidence": [
+        "E06"
+      ],
+      "quote": "timezone: UTC"
+    },
+    {
+      "text": "The last successful mart_hub_sla run ended 29 minutes before the alert, so the data was fresh.",
+      "evidence": [
+        "E11"
+      ],
+      "quote": "actual value = 29"
+    },
+    {
+      "text": "The newest raw scan was 39 minutes old at alert time, so ingestion has not stalled.",
+      "evidence": [
+        "E12"
+      ],
+      "quote": "actual value = 39"
+    },
+    {
+      "text": "No mart_hub_sla run is missing a hub: zero runs have fewer than 5 hubs, and the mart covers 5 hubs.",
+      "evidence": [
+        "E13",
+        "E09"
+      ],
+      "quote": "actual value = 0"
+    }
+  ],
+  "dependencies": {
+    "upstream": [
+      "cloud-storage",
+      "fct_shipment_events",
+      "ingest_scans_blr",
+      "ingest_scans_bom",
+      "ingest_scans_del",
+      "ingest_scans_hyd",
+      "ingest_scans_maa",
+      "ingest_shipments",
+      "raw_scans",
+      "raw_shipments",
+      "raw_shipments_index",
+      "shipments-db",
+      "stg_scans"
+    ],
+    "downstream": []
+  },
+  "confidence": {
+    "level": "HIGH",
+    "checks": [
+      {
+        "check": "Claims are backed by retrieved evidence",
+        "ok": true,
+        "detail": "5 claims and 3 chain steps verified"
+      },
+      {
+        "check": "At least two sealed predictions came true",
+        "ok": true,
+        "detail": "3 passed, 0 failed for S1"
+      },
+      {
+        "check": "No sealed prediction failed",
+        "ok": true,
+        "detail": "0 failed, 0 lost against a rival"
+      },
+      {
+        "check": "The main rival explanation was refuted",
+        "ok": true,
+        "detail": "refuted: S2; still open: none"
+      }
+    ],
+    "set_by": "code checklist, not the model"
+  },
+  "limits": {
+    "missing_evidence": [
+      "Monitor implementation showing exactly how the timezone value is applied to the age computation",
+      "Intent behind the change in a052324"
+    ],
+    "unavailable_sources": [],
+    "assumptions": [
+      "The monitor treats UTC timestamps as Asia/Kolkata local time, so the age is overstated by the timezone offset. This is inferred from the gap between the real age and the reported age, and is not seen in monitor code."
+    ],
+    "removed_claims": []
+  },
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "alert_rule_change",
+    "title": "Restore timezone UTC for mart_hub_sla in freshness.yaml",
+    "why": "Commit a052324 changed the mart_hub_sla timezone from UTC to Asia/Kolkata. The monitor now computes the age with the wrong offset and reports 358 minutes against a limit of 300. The real age was 29 minutes, and the latest run finished at 16:09:58. Restoring UTC, the value used before the commit and the value mart_revenue still uses, makes the monitor measure the real age again. The data and the pipeline are healthy, so nothing else changes. The threshold stays at 300.",
+    "target": {
+      "repository": "repo",
+      "path": "monitoring/freshness.yaml",
+      "component": "mart_hub_sla"
+    },
+    "steps": null,
+    "data_repair": "none",
+    "risks": [
+      {
+        "risk": "If the mart_hub_sla timestamps are stored in UTC, UTC is correct. If someone changed the commit on purpose because the timestamps are local, the age would be off again by the Kolkata offset (5.5 hours).",
+        "mitigation": "Before approving, compare the latest mart_hub_sla write time with the job_runs finish time (2026-12-10 16:09:58). They should be in the same timezone. The diagnosis shows that the runs and the mart are healthy and that the offset is what inflated the age."
+      },
+      {
+        "risk": "The alert may keep firing until the monitor reloads the rule. It may also fire once more on its next evaluation if the config is cached.",
+        "mitigation": "Wait for one monitor cycle after the config is deployed, then check the reported age."
+      },
+      {
+        "risk": "A real freshness problem on mart_hub_sla would be reported only after 300 minutes. The wrong timezone did not make the rule stricter in any useful way, so this limit is the same as before commit a052324.",
+        "mitigation": "Keep max_age_minutes at 300, unchanged. Do not touch the threshold in this change."
+      }
+    ],
+    "validation": [
+      "After deploy, the freshness monitor should report the mart_hub_sla age as about 29 minutes at the 16:38 evaluation, and certainly below 300. It should no longer report 358 minutes.",
+      "SELECT max(finished_at) for mart_hub_sla in job_runs should return 2026-12-10 16:09:58, which shows that the data was fresh.",
+      "The mart_hub_sla freshness alert should clear and not fire again on the next monitor cycle.",
+      "The mart_revenue rule should still show timezone: UTC and should behave as before."
+    ],
+    "rollback": [
+      "Revert this edit and put back 'timezone: Asia/Kolkata' only if the monitor still reports an age near 358 minutes after one cycle, or if the check shows mart_hub_sla timestamps are really stored in local time. In that case, escalate to the owner of the commit."
+    ],
+    "alternatives": [
+      {
+        "option": "Raise max_age_minutes for mart_hub_sla above 358",
+        "why_not": "It would hide the wrong timezone and weaken the check for a real stale mart. The cause is the timezone, not the threshold."
+      },
+      {
+        "option": "no_change and let the alert clear itself",
+        "why_not": "The rule is wrong, so the false alert will keep firing until it is corrected."
+      },
+      {
+        "option": "Revert the whole commit a052324",
+        "why_not": "Only the mart_hub_sla timezone line is harmful. A smaller edit is enough, and any other lines of the commit are kept."
+      }
+    ],
+    "diff": "--- a/repo/monitoring/freshness.yaml\n+++ b/repo/monitoring/freshness.yaml\n@@ -1,6 +1,6 @@\n mart_hub_sla:\n   max_age_minutes: 300\n-  timezone: Asia/Kolkata\n+  timezone: UTC\n mart_revenue:\n   max_age_minutes: 300\n   timezone: UTC",
+    "checks": [
+      "repo/monitoring/freshness.yaml: text found exactly once, file still parses"
+    ],
+    "open_problems": [],
+    "what_if": [],
+    "impacted_components": []
+  },
+  "investigation": {
+    "steps": 28,
+    "tool_calls": 15,
+    "loops": [
+      {
+        "t": 69.5,
+        "why": "{\"causal_chain[3]\": [\"number 330 is not in E01\"]}"
+      }
+    ],
+    "sources_used": [
+      "git_show",
+      "inventory",
+      "lineage",
+      "prediction",
+      "read_file",
+      "scan",
+      "signal",
+      "sql"
+    ],
+    "playbooks": [
+      "data_pipeline",
+      "monitoring"
+    ],
+    "suspicious_text": [],
+    "blocked_requests": [],
+    "predictions": [
+      {
+        "id": "P01",
+        "suspect": "S1",
+        "statement": "At the alert time the mart_hub_sla job finished less than 30 minutes earlier, far under the 300 minute limit, so the data is fresh and only the alert rule is wrong.",
+        "sql": "SELECT date_diff('minute', MAX(ended_at), TIMESTAMP '2026-12-10 16:38:00') FROM job_runs WHERE task = 'mart_hub_sla' AND state = 'success'",
+        "setup": [],
+        "expect": {
+          "op": "between",
+          "value": [
+            27,
+            30
+          ]
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": ">=",
+          "value": 300
+        },
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "peeked": false,
+        "seal": "534f3b92c9ec65ed7f0d0fc0f3f9bab3d2f44e284ef19d2a8e5747b0fbb77d99",
+        "value": "29",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E11"
+      },
+      {
+        "id": "P02",
+        "suspect": "S1",
+        "statement": "The newest raw scan is only about 40 minutes old at the alert time, so ingestion has not stalled.",
+        "sql": "SELECT date_diff('minute', MAX(scanned_at), TIMESTAMP '2026-12-10 16:38:00') FROM raw_scans",
+        "setup": [],
+        "expect": {
+          "op": "between",
+          "value": [
+            30,
+            50
+          ]
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": ">=",
+          "value": 300
+        },
+        "prev_hash": "534f3b92c9ec65ed7f0d0fc0f3f9bab3d2f44e284ef19d2a8e5747b0fbb77d99",
+        "peeked": false,
+        "seal": "3419ebd7e2a2a3659aac06e4090422ac079c4b75c63b3ef51f980a56722a07d0",
+        "value": "39",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E12"
+      },
+      {
+        "id": "P03",
+        "suspect": "S1",
+        "statement": "Every mart_hub_sla run covers all 5 hubs, so no run is incomplete.",
+        "sql": "SELECT COUNT(*) FROM (SELECT run_id FROM mart_hub_sla GROUP BY run_id HAVING COUNT(DISTINCT hub) < 5) t",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "3419ebd7e2a2a3659aac06e4090422ac079c4b75c63b3ef51f980a56722a07d0",
+        "peeked": false,
+        "seal": "2bc95dc4fa6ba6badadf23cf432f009b02494f2e85cf2f52b7711b93572d42e0",
+        "value": "0",
+        "result": "passed",
+        "evidence": "E13"
+      }
+    ],
+    "trace_file": "trace.jsonl"
+  },
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "sha256": "3319c2e4db929b39bcd6f8c651a4295867553b16fa6a9a3d647ae0cb7f55a159",
+      "text": "{\n \"signal_id\": \"SIG-9784\",\n \"raised_at\": \"2026-12-10 16:38:00\",\n \"source\": \"freshness-monitor\",\n \"component\": \"mart_hub_sla\",\n \"message\": \"Freshness check failed: mart_hub_sla is 358 minutes old, limit is 300 minutes.\",\n \"alert\": \"A1\"\n}"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "sha256": "bcb8488bc4962ca36be90f1bfe343f83867b439635f28b3d3eb23c372112ef4a",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9935 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (16029 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (4 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3081 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16366 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9935 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (16029 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9935 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "sha256": "aa031c39b6ac1bd23d447199fdb2766e8415853c12db3d7d65360d4289012f76",
+      "text": "nothing unusual found by simple statistics"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT task, state, COUNT(*) n, MIN(started_at) first_start, MAX(started_at) last_start, MAX(ended_at) last_end, SUM(rows_written) rows FROM job_runs GROUP BY task, state ORDER BY task, state",
+      "sha256": "5bbcca5b0830f4754093fb4648110c23ea1f52289664861ddc5def7cfcdadb0f",
+      "text": "task | state | n | first_start | last_start | last_end | rows\nexport_tracking_portal | success | 96 | 2026-11-24 20:10:15 | 2026-12-10 16:10:27 | 2026-12-10 16:11:07 | 480\nfct_revenue | success | 96 | 2026-11-24 20:08:41 | 2026-12-10 16:08:59 | 2026-12-10 16:09:31 | 9935\nfct_shipment_events | success | 96 | 2026-11-24 20:06:16 | 2026-12-10 16:06:33 | 2026-12-10 16:08:54 | 16029\ningest_customs | success | 96 | 2026-11-24 20:02:05 | 2026-12-10 16:02:05 | 2026-12-10 16:02:45 | 1152\ningest_rates | success | 96 | 2026-11-24 20:01:50 | 2026-12-10 16:01:50 | 2026-12-10 16:02:38 | 1440\ningest_scans_blr | success | 96 | 2026-11-24 20:00:35 | 2026-12-10 16:00:35 | 2026-12-10 16:01:20 | 3257\ningest_scans_bom | success | 96 | 2026-11-24 20:01:05 | 2026-12-10 16:01:05 | 2026-12-10 16:02:06 | 3310\ningest_scans_del | success | 96 | 2026-11-24 20:00:50 | 2026-12-10 16:00:50 | 2026-12-10 16:01:40 | 3284\ningest_scans_hyd | success | 96 | 2026-11-24 20:01:35 | 2026-12-10 16:01:35 | 2026-12-10 16:02:41 | 3207\ningest_scans_maa | success | 96 | 2026-11-24 20:01:20 | 2026-12-10 16:01:20 | 2026-12-10 16:01:56 | 3308\ningest_shipments | success | 96 | 2026-11-24 20:00:20 | 2026-12-10 16:00:20 | 2026-12-10 16:01:30 | 9935\nmart_hub_sla | success | 96 | 2026-11-24 20:09:12 | 2026-12-10 16:09:36 | 2026-12-10 16:09:58 | 480\nmart_revenue | success | 96 | 2026-11-24 20:09:56 | 2026-12-10 16:10:03 | 2026-12-10 16:10:22 | 480\nstg_scans | success | 96 | 2026-11-24 20:05:20 | 2026-12-10 16:05:20 | 2026-12-10 16:06:04 | 16029\nstg_shipments | success | 96 | 2026-11-24 20:05:44 | 2026-12-10 16:06:09 | 2026-12-10 16:06:28 | 9935"
+    },
+    {
+      "id": "E05",
+      "tool": "lineage",
+      "request": "component=mart_hub_sla",
+      "sha256": "6e0b0a8910c86b90eb3ade2ffd99abc049e254ea32f1f758a58f8ff5ab4d3d59",
+      "text": "upstream of mart_hub_sla: cloud-storage, fct_shipment_events, ingest_scans_blr, ingest_scans_bom, ingest_scans_del, ingest_scans_hyd, ingest_scans_maa, ingest_shipments, raw_scans, raw_shipments, raw_shipments_index, shipments-db, stg_scans\ndownstream of mart_hub_sla: customer_tracking_portal, export_tracking_portal, operations_dashboard"
+    },
+    {
+      "id": "E06",
+      "tool": "read_file",
+      "request": "path=repo/monitoring/freshness.yaml",
+      "sha256": "4f3310eef8ca4e735df14003602d02058e2f392ac5ebbeb5f46212377074a8da",
+      "text": "repo/monitoring/freshness.yaml (lines 1-6 of 6)\n1: mart_hub_sla:\n2:   max_age_minutes: 300\n3:   timezone: Asia/Kolkata\n4: mart_revenue:\n5:   max_age_minutes: 300\n6:   timezone: UTC"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT repo, hash, ts, author, subject, files FROM git_commits ORDER BY ts",
+      "sha256": "f3d82659e228af10b41c612576c14bda1f0c26a35f0478cc7ad64aa0d8a62c37",
+      "text": "repo | hash | ts | author | subject | files\nrepo | 375fe16 | 2026-11-04 16:00:00 | Asha Pillai | initial platform import | README.md, config/catalog.yaml, config/jobs.yaml, config/lineage.json, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, ingestion/requirements.txt, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, \nrepo | d80160c | 2026-12-01 14:00:00 | Asha Pillai | readme: add owner | README.md\nrepo | 1665ef3 | 2026-12-05 11:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml\nrepo | a052324 | 2026-12-10 15:30:00 | Fatima Sheikh | monitor: use local timezone | monitoring/freshness.yaml"
+    },
+    {
+      "id": "E08",
+      "tool": "git_show",
+      "request": "hash=a052324",
+      "sha256": "ab59b8335356810296f3db5301dd3e3476b0bf8913b3bef40a01e1150eaeefa7",
+      "text": "commit a052324  2026-12-10 15:30:00  Fatima Sheikh\nmonitor: use local timezone\n\ndiff --git a/monitoring/freshness.yaml b/monitoring/freshness.yaml\nindex c944af2..13ecb9c 100644\n--- a/monitoring/freshness.yaml\n+++ b/monitoring/freshness.yaml\n@@ -1,6 +1,6 @@\n mart_hub_sla:\n   max_age_minutes: 300\n-  timezone: UTC\n+  timezone: Asia/Kolkata\n mart_revenue:\n   max_age_minutes: 300\n   timezone: UTC\n"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT (SELECT MAX(scanned_at) FROM raw_scans) AS max_scan, (SELECT MAX(scanned_at) FROM stg_scans) AS max_stg_scan, (SELECT MAX(booked_at) FROM raw_shipments) AS max_booked, (SELECT MAX(ended_at) FROM job_runs WHERE task = 'mart_hub_sla') AS mart_last_end, (SELECT COUNT(DISTINCT run_id) FROM mart_hub_sla) AS mart_runs, (SELECT COUNT(DISTINCT hub) FROM mart_hub_sla) AS mart_hubs",
+      "sha256": "040c87f366756f864ec5b4254c40efb3bed7f5a326ca35466d696f87df801081",
+      "text": "max_scan | max_stg_scan | max_booked | mart_last_end | mart_runs | mart_hubs\n2026-12-10 15:59:00 | 2026-12-10 15:59:00 | 2026-12-10 15:56:00 | 2026-12-10 16:09:58 | 96 | 5"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT task, MIN(ended_at - started_at) AS min_dur, MAX(ended_at - started_at) AS max_dur FROM job_runs WHERE task IN ('mart_hub_sla','mart_revenue') GROUP BY task",
+      "sha256": "0ee6f54a214aec01b91a70ba2cc2741e7e01f7eeb431cebcb2dbfa35ce5878a8",
+      "text": "task | min_dur | max_dur\nmart_hub_sla | 0:00:12 | 0:00:45\nmart_revenue | 0:00:14 | 0:00:45"
+    },
+    {
+      "id": "E11",
+      "tool": "prediction",
+      "request": "P01 for S1: At the alert time the mart_hub_sla job finished less than 30 minutes earlier, far under the 300 minute limit, so the data is fresh and only the alert rule is wrong.\nsetup: -\nsql: SELECT date_diff('minute', MAX(ended_at), TIMESTAMP '2026-12-10 16:38:00') FROM job_runs WHERE task = 'mart_hub_sla' AND state = 'success'\nexpected {'op': 'between', 'value': [27, 30]}",
+      "sha256": "c8f4d7acd57cbd00e73c86254533eb17543f6edfd262e8fddd54c469a5f8620f",
+      "text": "actual value = 29 -> passed"
+    },
+    {
+      "id": "E12",
+      "tool": "prediction",
+      "request": "P02 for S1: The newest raw scan is only about 40 minutes old at the alert time, so ingestion has not stalled.\nsetup: -\nsql: SELECT date_diff('minute', MAX(scanned_at), TIMESTAMP '2026-12-10 16:38:00') FROM raw_scans\nexpected {'op': 'between', 'value': [30, 50]}",
+      "sha256": "e9c254a805cc57355e3018763a24bbda31819d6b4bfcecda698504e91277044e",
+      "text": "actual value = 39 -> passed"
+    },
+    {
+      "id": "E13",
+      "tool": "prediction",
+      "request": "P03 for S1: Every mart_hub_sla run covers all 5 hubs, so no run is incomplete.\nsetup: -\nsql: SELECT COUNT(*) FROM (SELECT run_id FROM mart_hub_sla GROUP BY run_id HAVING COUNT(DISTINCT hub) < 5) t\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E14",
+      "tool": "read_file",
+      "request": "path=repo/monitoring/freshness.yaml, start=1, end=120",
+      "sha256": "4f3310eef8ca4e735df14003602d02058e2f392ac5ebbeb5f46212377074a8da",
+      "text": "repo/monitoring/freshness.yaml (lines 1-6 of 6)\n1: mart_hub_sla:\n2:   max_age_minutes: 300\n3:   timezone: Asia/Kolkata\n4: mart_revenue:\n5:   max_age_minutes: 300\n6:   timezone: UTC"
+    }
+  ],
+  "approval": {
+    "status": "WAITING_FOR_ENGINEER",
+    "options": [
+      "approve",
+      "reject",
+      "request_investigation"
+    ],
+    "decision": null,
+    "applied_by_agent": false
+  },
+  "usage": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 98.5,
+    "tool_calls": 15,
+    "calls": 9,
+    "input_tokens": 76767,
+    "output_tokens": 10567,
+    "cpu_seconds": 29.0,
+    "peak_memory_mb": 228,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

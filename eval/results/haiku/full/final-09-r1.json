@@ -1,0 +1,21 @@
+{
+ "incident": "final-09",
+ "fault": "double_delivery",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The MAA scan feed delivers each scan twice inside one run from run_20261216_0000 onward. Our ingest loads both copies with attempt 1 and success, and no code or config change on our side explains it.",
+ "summary": "The MAA scan feed has delivered every scan twice since run_20261216_0000. Each duplicate has the same scan_id, shipment and timestamp, so the copies are exact. The duplicates pass through fct_shipment_events into mart_hub_sla and inflate MAA scan_events, while shipments_tracked stays close to normal.",
+ "model": "claude-haiku-5-5",
+ "calls": 23,
+ "input_tokens": 557606,
+ "output_tokens": 33102,
+ "seconds": 186.1,
+ "tool_calls": 64,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

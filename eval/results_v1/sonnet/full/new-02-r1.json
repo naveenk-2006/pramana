@@ -1,0 +1,21 @@
+{
+ "incident": "new-02",
+ "fault": "moved_landing_path",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "Commit 72abb83 'load_scans: short feed folder' changed the GCS path to scans/{feed[:2]}/{window}.json, cutting the feed name to 2 characters (blr -> bl, del -> de). The loader treats the missing file as an empty file instead of failing.",
+ "summary": "Commit 72abb83 changed load_scans.py to read gs://parcel-landing/scans/{feed[:2]}/..., so the loaders look in 2-character folders such as 'bl' instead of 'blr'. The files are not found and are silently treated as empty. Every ingest_scans task writes 0 rows and still succeeds, so stg_scans, fct_shipment_events and mart_hub_sla are empty from run_20261216_1200 onward.",
+ "model": "claude-sonnet-5-5",
+ "calls": 8,
+ "input_tokens": 95375,
+ "output_tokens": 12305,
+ "seconds": 105.7,
+ "tool_calls": 21,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

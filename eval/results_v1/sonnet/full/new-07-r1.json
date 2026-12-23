@@ -1,0 +1,21 @@
+{
+ "incident": "new-07",
+ "fault": "shifted_clock",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The hyd feed started sending scanned_at about 5.48h later (consistent with IST +5:30 labelled as UTC) in the ingest_scans_hyd load of run_20261208_0800. The run_20261208_0400 hyd load was not shifted. No code or config change on our side explains it.",
+ "summary": "From run_20261208_0800 onward, the hyd scan feed delivers scanned_at about 5.5 hours later than before, consistent with IST local time labelled as UTC. The shift is already present in raw_scans, so the staging SQL and the load_scans.py commit are not the cause. The run_20261208_0400 hyd load was normal and the run_20261208_0800 hyd load was shifted. The other four feeds are unaffected.",
+ "model": "claude-sonnet-5-5",
+ "calls": 8,
+ "input_tokens": 93316,
+ "output_tokens": 12427,
+ "seconds": 99.3,
+ "tool_calls": 22,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

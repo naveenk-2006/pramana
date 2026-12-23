@@ -1,0 +1,21 @@
+{
+ "incident": "final-04",
+ "fault": "slots_without_logs",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "undetermined",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "HIGH",
+ "root_cause": "fct_shipment_events fails on every attempt (attempts 1–3, each running ~3 minutes before failing) in run_20261215_2000, so mart_hub_sla is marked upstream_failed with 0 rows written. The job_runs log records the failure state but not the error message, so the specific exception cannot be confirmed from this evidence.",
+ "summary": "The mart_hub_sla gap is real: the job was skipped because its upstream fct_shipment_events failed three times in run_20261215_2000, and job_runs shows the same failure pattern across the 0800, 1200, 1600 and 2000 runs. The recent commits only add comment lines to SQL and Python files, and none of them changes the logic of fct_shipment_events, so they do not explain the failure. The logs do not include the actual error, so the underlying cause of the fct_shipment_events failure is not determined.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 32682,
+ "output_tokens": 445,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

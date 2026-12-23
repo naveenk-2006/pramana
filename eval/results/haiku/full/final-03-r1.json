@@ -1,0 +1,21 @@
+{
+ "incident": "final-03",
+ "fault": "stricter_partner_limit",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Partner-api began enforcing a 5/min limit on the rates feed at page 6 of 9. Our rates pull still makes the same 9 pages per run (pages=9), so the change is on the partner side.",
+ "summary": "Partner-api began returning HTTP 429 with X-RateLimit-Limit 5/min on page 6 of 9 for the rates feed at 2026-12-14 00:02:34. Every ingest_rates run since then has failed, so raw_rates and fct_revenue have no data after run_20261213_2000. Customs on the same partner-api is unaffected.",
+ "model": "claude-haiku-5-5",
+ "calls": 19,
+ "input_tokens": 436351,
+ "output_tokens": 19351,
+ "seconds": 124.8,
+ "tool_calls": 38,
+ "removed_claims": 1,
+ "files_unchanged": true
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "final-01",
+ "fault": "library_upgrade",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 3e48641 (Fatima Sheikh, bump client libraries) upgraded partner-client from 2.4.1 to 3.0.0. Every ingest_rates and ingest_customs attempt now fails with TypeError: PartnerClient.fetch() got an unexpected keyword argument 'page_size'. The 3.0.0 client no longer accepts the page_size argument that the ingestion code still passes. Because these upstream tasks fail, fct_revenue and mart_revenue are skipped as upstream_failed, so run_20261216_2000 writes no mart_revenue rows.",
+ "summary": "The finance alert is a real incident. The partner-client library bump from 2.4.1 to 3.0.0 in commit 3e48641 removed the page_size keyword argument that ingest_rates and ingest_customs still pass to PartnerClient.fetch(). Both tasks fail all three retries on every run since the bump, which causes fct_revenue and mart_revenue to be skipped as upstream_failed. Reverting the requirements.txt pin to 2.4.1 or updating the call sites to match the 3.0.0 signature should restore the revenue mart; the fix has not been verified in this evidence.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36813,
+ "output_tokens": 583,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

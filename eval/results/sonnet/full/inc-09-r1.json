@@ -1,0 +1,21 @@
+{
+ "incident": "inc-09",
+ "fault": "firewall_rule",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The firewall rule allow-composer-sql was patched so its ports went from 5432 and 3306 to 3306 only, for target 10.20.0.0/16. The shipments database host 10.20.4.11 is inside that range, so ingest_shipments could no longer open port 5432.",
+ "summary": "At 19:05 the firewall rule allow-composer-sql was patched and port 5432 was removed for target 10.20.0.0/16. At 20:00 ingest_shipments timed out on all 3 attempts connecting to 10.20.4.11:5432, the host and port configured for shipments-db. The six downstream tasks were skipped as upstream_failed. Restoring port 5432 on allow-composer-sql and rerunning run_20261210_2000 should recover it. The link between the rule and the host is inferred from the address range, because no single record names both.",
+ "model": "claude-sonnet-5-5",
+ "calls": 11,
+ "input_tokens": 112873,
+ "output_tokens": 12753,
+ "seconds": 109.1,
+ "tool_calls": 22,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "final-05",
+ "fault": "dev_project_error",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "Notebook run by karthik in parcel-dev logged 'division by zero in margin_test.sql'; no prod-side change or failure found",
+ "summary": "The error line belongs to project parcel-dev and is followed by 'Notebook run finished by karthik', so it did not come from the scheduled parcel-prod job. The prod run run_20261209_2000 finished at 20:09:31 with 116 rows, zero zero-weight or zero-revenue rows, and revenue reconciling across fct_revenue and mart_revenue. All 96 prod fct_revenue runs since 2026-11-24 succeeded.",
+ "model": "claude-haiku-5-5",
+ "calls": 19,
+ "input_tokens": 441617,
+ "output_tokens": 21101,
+ "seconds": 114.3,
+ "tool_calls": 45,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

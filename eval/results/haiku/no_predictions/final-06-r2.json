@@ -1,0 +1,21 @@
+{
+ "incident": "final-06",
+ "fault": "paused_pipeline",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "composer.dags.patch set dags/parcel_pipeline is_paused from false to true, with no resume recorded",
+ "summary": "The parcel_pipeline DAG was paused at 2026-12-07 22:47:00 by a principal, and the audit log shows no resume. No scheduled cycle started after the 20:xx cycle, so mart_hub_sla and the export kept their last values, and no task failed, which is why Airflow looked clean.",
+ "model": "claude-haiku-5-5",
+ "calls": 13,
+ "input_tokens": 245911,
+ "output_tokens": 20902,
+ "seconds": 113.9,
+ "tool_calls": 43,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

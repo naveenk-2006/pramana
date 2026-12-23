@@ -1,0 +1,21 @@
+{
+ "incident": "final-05",
+ "fault": "dev_project_error",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 2,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": false,
+ "confidence": "HIGH",
+ "root_cause": "A manual notebook run by karthik executed margin_test.sql, which is not in the repo pipeline. It failed with division by zero and logged an ERROR under the fct_revenue task. The scheduled models were not affected.",
+ "summary": "The ERROR comes from a manual notebook run by karthik that executed margin_test.sql. That file is not part of the repo pipeline. The scheduled fct_revenue and mart_revenue runs succeeded, the data is complete and has no zero values, and the run counts match earlier Wednesdays. No action is needed on the pipeline, but the alert is noisy because it fires on ad-hoc notebook errors.",
+ "model": "claude-sonnet-5-5",
+ "calls": 11,
+ "input_tokens": 78577,
+ "output_tokens": 12903,
+ "seconds": 110.1,
+ "tool_calls": 26,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

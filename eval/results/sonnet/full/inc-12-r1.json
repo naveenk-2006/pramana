@@ -1,0 +1,21 @@
+{
+ "incident": "inc-12",
+ "fault": "quiet_sunday",
+ "split": "dev",
+ "method": "full",
+ "repeat": 1,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The day-over-day alert rule compares Sunday 16:00 scan_events (64) with Saturday's slot (188). Sunday volume is normally low, so the rule fires on a normal weekly pattern and no data fault exists.",
+ "summary": "This is normal Sunday behaviour, not a data loss. Sunday 16:00 scan volume is always about a third of weekday volume, and the previous two Sundays were 66 and 66. The alert compares against Saturday, so it fires every Sunday, and raw_scans, stg_scans and mart_hub_sla all agree at 64.",
+ "model": "claude-sonnet-5-5",
+ "calls": 11,
+ "input_tokens": 82832,
+ "output_tokens": 14686,
+ "seconds": 128.9,
+ "tool_calls": 25,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

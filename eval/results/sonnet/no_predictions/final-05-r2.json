@@ -1,0 +1,21 @@
+{
+ "incident": "final-05",
+ "fault": "dev_project_error",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": false,
+ "confidence": "MEDIUM",
+ "root_cause": "An ad-hoc notebook run (by karthik) executed margin_test.sql, which is not in the repo pipeline, and it hit division by zero. The scheduled run and its data were not affected.",
+ "summary": "The scheduled fct_revenue and mart_revenue runs finished successfully at 20:09-20:10 with no zero or null values. The error was logged at 20:17, after the pipeline finished, and a notebook run by karthik finished two minutes later. margin_test.sql is not part of the repo pipeline, so this looks like a manual ad-hoc test and not a data incident.",
+ "model": "claude-sonnet-5-5",
+ "calls": 5,
+ "input_tokens": 47281,
+ "output_tokens": 5929,
+ "seconds": 50.1,
+ "tool_calls": 16,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

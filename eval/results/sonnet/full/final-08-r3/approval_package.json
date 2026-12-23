@@ -1,0 +1,703 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-23 14:17:18",
+  "incident": {
+    "id": "final-08",
+    "verdict": "incident",
+    "summary": "At 2026-12-10 03:08 the BigQuery reservation reservations/etl was updated and its slots dropped from 400 to 40. From the 04:00 run onward fct_shipment_events waited 900s for free slots in reservation etl and was cancelled on every attempt. mart_hub_sla and export_tracking_portal were skipped as upstream_failed, so the dashboard went stale. Restore the slot count and rerun the failed runs. The repo has no formal config or lineage link between the job and the reservation, so that link rests on the error text and the timing.",
+    "failure_class": "cloud service",
+    "severity": {
+      "level": "high",
+      "reason": "Every fct_shipment_events run since run_20261210_0400 has failed, so mart_hub_sla and export_tracking_portal have had no new data for about 32 hours and the operations dashboard is stale.",
+      "factors": {
+        "freshness": {
+          "text": "mart_hub_sla newest run is run_20261210_0000, while other tables already have data for 2026-12-11 12:00",
+          "evidence": [
+            "E03"
+          ]
+        },
+        "business": {
+          "text": "export_tracking_portal and mart_hub_sla are upstream_failed in all 9 runs since the failures began",
+          "evidence": [
+            "E08"
+          ]
+        }
+      },
+      "measured": {
+        "downstream_count": 4,
+        "end_consumers": [
+          "customer_tracking_portal",
+          "operations_dashboard"
+        ],
+        "minutes_before_alert": 2020
+      }
+    },
+    "symptom": "Operations dashboard is stale: mart_hub_sla has no rows for run_20261211_1200.",
+    "first_affected_component": "fct_shipment_events",
+    "affected_components": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_shipment_events",
+      "mart_hub_sla",
+      "operations_dashboard"
+    ],
+    "impact": "fct_shipment_events failed 27 times (9 runs x 3 attempts) from run_20261210_0400 to run_20261211_1200. mart_hub_sla and export_tracking_portal are upstream_failed in all 9 of those runs, so the dashboard has had no new rows since run_20261210_0000."
+  },
+  "signal": {
+    "alerts": [
+      {
+        "signal_id": "SIG-2774",
+        "raised_at": "2026-12-11 12:48:00",
+        "source": "data-monitor",
+        "component": "mart_hub_sla",
+        "message": "Operations dashboard is stale, mart_hub_sla has no rows for run_20261211_1200.",
+        "alert": "A1"
+      }
+    ],
+    "groups": [
+      {
+        "alerts": [
+          "A1"
+        ],
+        "kind": "main",
+        "why": "The stale mart_hub_sla is a downstream effect of fct_shipment_events failing because of the reservation cut.",
+        "evidence": [
+          "E08"
+        ]
+      }
+    ],
+    "repeated_alerts": {}
+  },
+  "root_cause": {
+    "component": "reservations/etl",
+    "what": "bigquery.reservations.update on reservations/etl lowered slots from 400 to 40, so fct_shipment_events could not get free slots",
+    "when": "2026-12-10 03:08:00",
+    "origin": "change",
+    "evidence": [
+      "E06"
+    ],
+    "quote": "bigquery.reservations.update"
+  },
+  "unproven_lead": null,
+  "causal_chain": [
+    {
+      "ts": "2026-12-10 03:08:00",
+      "component": "reservations/etl",
+      "event": "Reservation slots lowered from 400 to 40",
+      "evidence": [
+        "E06"
+      ],
+      "quote": "bigquery.reservations.update"
+    },
+    {
+      "ts": "2026-12-10 04:09:14",
+      "component": "fct_shipment_events",
+      "event": "First attempt cancelled after waiting 900s for free slots in reservation etl",
+      "evidence": [
+        "E15"
+      ],
+      "quote": "waited 900s for free slots in reservation etl"
+    },
+    {
+      "ts": "2026-12-10 04:19:14",
+      "component": "fct_shipment_events",
+      "event": "All three attempts of run_20261210_0400 failed, and every later run failed the same way",
+      "evidence": [
+        "E05"
+      ],
+      "quote": "run_20261210_0400 | fct_shipment_events | failed | 3"
+    },
+    {
+      "ts": "2026-12-11 12:19:17",
+      "component": "mart_hub_sla",
+      "event": "mart_hub_sla and export_tracking_portal are upstream_failed, so run_20261211_1200 has no rows",
+      "evidence": [
+        "E08"
+      ],
+      "quote": "mart_hub_sla | upstream_failed | 9"
+    }
+  ],
+  "timeline": [
+    {
+      "ts": "2026-12-05 12:00:00",
+      "component": "parcel-archive",
+      "event": "Bucket lifecycle set to 90 days, unrelated to the failing job",
+      "evidence": [
+        "E06"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-10 03:08:00",
+      "component": "reservations/etl",
+      "event": "Reservation slots lowered from 400 to 40",
+      "evidence": [
+        "E06"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-10 04:09:14",
+      "component": "fct_shipment_events",
+      "event": "First attempt cancelled after waiting 900s for free slots in reservation etl",
+      "evidence": [
+        "E15"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-10 04:19:14",
+      "component": "fct_shipment_events",
+      "event": "All three attempts of run_20261210_0400 failed, and every later run failed the same way",
+      "evidence": [
+        "E05"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-11 12:19:17",
+      "component": "mart_hub_sla",
+      "event": "mart_hub_sla and export_tracking_portal are upstream_failed, so run_20261211_1200 has no rows",
+      "evidence": [
+        "E08"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-11 12:48:00",
+      "component": "mart_hub_sla",
+      "event": "Alert A1: Operations dashboard is stale, mart_hub_sla has no rows for run_20261211_1200.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "outcome": "open",
+      "reason": null,
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S1",
+      "title": "ETL reservation slots cut from 400 to 40",
+      "component": "reservations/etl",
+      "outcome": "accepted",
+      "reason": null,
+      "predictions_passed": 4,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S2",
+      "title": "Code or SQL change broke fct_shipment_events",
+      "component": "fct_shipment_events",
+      "outcome": "rejected",
+      "reason": "No commit touches fct_shipment_events before the first failure (P02 returned 0), and every error is a slot-wait cancellation rather than a query error (P01 returned 0 other errors).",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    }
+  ],
+  "claims": [
+    {
+      "text": "The reservations/etl slot count was changed from 400 to 40 at 2026-12-10 03:08, about an hour before the first failed run.",
+      "evidence": [
+        "E06"
+      ],
+      "quote": "bigquery.reservations.update"
+    },
+    {
+      "text": "The fct_shipment_events errors name reservation etl: the first failure at 2026-12-10 04:09:14 was a 900s wait for free slots, and a check found 0 errors of any other type.",
+      "evidence": [
+        "E15",
+        "E09"
+      ],
+      "quote": "waited 900s for free slots in reservation etl"
+    },
+    {
+      "text": "fct_shipment_events failed on all 27 attempts since 2026-12-10 04:00 while every other task that ran succeeded, apart from the two downstream tasks, which were upstream_failed.",
+      "evidence": [
+        "E08"
+      ],
+      "quote": "fct_shipment_events | failed | 27"
+    },
+    {
+      "text": "BigQuery error rate stayed below 0.01 (maximum 0.0016) until the cut, then jumped to 0.4448 in the 04:00 bucket, so the degradation follows the slot change.",
+      "evidence": [
+        "E19",
+        "E18"
+      ],
+      "quote": "actual value = 0.0016"
+    },
+    {
+      "text": "No commit before the first failure touched fct_shipment_events, so a code change does not explain it.",
+      "evidence": [
+        "E10"
+      ],
+      "quote": "actual value = 0"
+    }
+  ],
+  "dependencies": {
+    "upstream": [
+      "cloud-storage",
+      "ingest_scans_blr",
+      "ingest_scans_bom",
+      "ingest_scans_del",
+      "ingest_scans_hyd",
+      "ingest_scans_maa",
+      "ingest_shipments",
+      "raw_scans",
+      "raw_shipments",
+      "raw_shipments_index",
+      "shipments-db",
+      "stg_scans"
+    ],
+    "downstream": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "mart_hub_sla",
+      "operations_dashboard"
+    ]
+  },
+  "confidence": {
+    "level": "MEDIUM",
+    "checks": [
+      {
+        "check": "Claims are backed by retrieved evidence",
+        "ok": true,
+        "detail": "5 claims and 4 chain steps verified"
+      },
+      {
+        "check": "At least two sealed predictions came true",
+        "ok": true,
+        "detail": "4 passed, 0 failed for S1"
+      },
+      {
+        "check": "No sealed prediction failed",
+        "ok": true,
+        "detail": "0 failed, 0 lost against a rival"
+      },
+      {
+        "check": "The main rival explanation was refuted",
+        "ok": true,
+        "detail": "refuted: S2; still open: S0"
+      },
+      {
+        "check": "The event that started it is known",
+        "ok": true,
+        "detail": "origin: change"
+      },
+      {
+        "check": "The cause comes before its effects",
+        "ok": true,
+        "detail": "time of the first step is in its evidence and the steps are in order"
+      },
+      {
+        "check": "A dependency path joins cause and symptom",
+        "ok": false,
+        "detail": "gaps: reservations/etl -> fct_shipment_events"
+      }
+    ],
+    "set_by": "code checklist, not the model"
+  },
+  "limits": {
+    "missing_evidence": [
+      "A config or lineage link showing that fct_shipment_events runs in reservations/etl",
+      "Why fct_revenue, which also runs as sa-transform, kept succeeding",
+      "Who made the reservation change and why",
+      "The current slot count of reservations/etl",
+      "Whether the failed runs can be backfilled once slots are restored"
+    ],
+    "unavailable_sources": [],
+    "assumptions": [
+      "The job uses reservation etl, as the error text says, even though no repo file records it",
+      "The reservation change at 03:08 is the only change to reservations/etl",
+      "The elevated BigQuery error rate and latency come from slot starvation, not a separate provider outage",
+      "service_metrics has only a few points a day, so the exact start of degradation between 00:00 and 04:00 is not resolved"
+    ],
+    "removed_claims": []
+  },
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "infrastructure_change",
+    "title": "Restore reservations/etl to 400 slots, then rerun the 9 failed runs in order",
+    "why": "The audit event bigquery.reservations.update on reservations/etl (2026-12-10 03:08:00) lowered slots from 400 to 40. From the 04:00 run onward, every attempt of fct_shipment_events was cancelled after waiting 900s for free slots in reservation etl. Restoring the previous slot count removes the cause. mart_hub_sla and export_tracking_portal were only skipped as upstream_failed, so they recover once fct_shipment_events succeeds. The link between the job and the reservation rests on the error text and the timing, not on repo config, so confidence is medium.",
+    "target": {
+      "repository": "parcel-prod (BigQuery, asia-south1)",
+      "path": "reservations/etl",
+      "component": "reservations/etl"
+    },
+    "steps": [
+      "Ask the author of the 2026-12-10 03:08 reservations.update (see the audit log) whether the cut to 40 slots was intentional, for example a cost reduction. If it was, get the owner to agree on the right size before changing it.",
+      "The reservation owner restores reservations/etl to slots = 400 (the 'before' value in the audit event) in location asia-south1. Do not set it higher than 400.",
+      "Check that the reservation shows 400 slots and that the assignment of the project running fct_shipment_events to reservation etl is unchanged.",
+      "Rerun the failed runs oldest first: run_20261210_0400 through run_20261211_1200 (9 runs). Within each run, run fct_shipment_events first, then mart_hub_sla, then export_tracking_portal. Start with one run and confirm it succeeds before starting the rest.",
+      "Also check for any run after run_20261211_1200 that failed the same way, and rerun it last."
+    ],
+    "data_repair": "Rebuild the windows of the 9 failed runs, from run_20261210_0400 to run_20261211_1200, oldest first. For each run, rebuild fct_shipment_events, then mart_hub_sla, then export_tracking_portal. Rerunning each run in order keeps the dashboard and tracking portal consistent. The dashboard has had no new rows since run_20261210_0000.",
+    "risks": [
+      {
+        "risk": "The slot cut may have been deliberate, for example to save cost, and restoring it silently reverses that decision.",
+        "mitigation": "Confirm with the change author or reservation owner before restoring, and agree the target size."
+      },
+      {
+        "risk": "Running 9 catch-up runs at once will compete for slots with the normal scheduled runs and may wait again.",
+        "mitigation": "Rerun one run at a time, oldest first, and avoid the top-of-hour scheduled runs."
+      },
+      {
+        "risk": "The link between the reservation and the job is inferred from the error text and timing, not from repo config. A second cause could remain.",
+        "mitigation": "Check the first rerun end to end before starting the rest. If it still waits on slots, escalate to the reservation owner and look at the assignments."
+      },
+      {
+        "risk": "export_tracking_portal pushes catch-up batches to the tracking portal, which end customers see.",
+        "mitigation": "Run the exports in chronological order so the portal ends on the latest state."
+      }
+    ],
+    "validation": [
+      "After the restore, the reservation etl in asia-south1 shows 400 slots.",
+      "The rerun of run_20261210_0400 shows fct_shipment_events as success on attempt 1, with no log line 'waited 900s for free slots in reservation etl'.",
+      "In job_runs, the 9 reruns from run_20261210_0400 to run_20261211_1200 show 0 rows with status failed or upstream_failed for fct_shipment_events, mart_hub_sla and export_tracking_portal.",
+      "mart_hub_sla has rows for the windows after run_20261210_0000, and the dashboard shows fresh data.",
+      "The next scheduled run succeeds without a slot wait."
+    ],
+    "rollback": [
+      "If the new slot count causes cost or capacity problems for other workloads, set the reservation back to the agreed value, but only after the owner approves, because 40 slots is known to break fct_shipment_events.",
+      "If a rerun produces wrong or duplicate rows in mart_hub_sla or the tracking portal export, stop the remaining reruns and rebuild that window again."
+    ],
+    "alternatives": [
+      {
+        "option": "Raise timeout_seconds for fct_shipment_events in jobs.yaml",
+        "why_not": "The job waited 900s and was cancelled because only 40 slots were available. A longer timeout hides the capacity problem and the job would stay very slow."
+      },
+      {
+        "option": "Only rerun the failed runs without changing the reservation",
+        "why_not": "The reservation still has 40 slots, so the reruns would be cancelled again."
+      },
+      {
+        "option": "Wait for the provider to recover",
+        "why_not": "This is our own change in the audit log, not a provider outage."
+      }
+    ],
+    "diff": "",
+    "checks": [],
+    "open_problems": [],
+    "what_if": [],
+    "impacted_components": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "mart_hub_sla",
+      "operations_dashboard"
+    ]
+  },
+  "investigation": {
+    "steps": 39,
+    "tool_calls": 25,
+    "loops": [
+      {
+        "t": 46.8,
+        "why": "Not proven yet: A dependency path joins cause and symptom (gaps: reservations/etl -> fct_shipment_events)"
+      }
+    ],
+    "sources_used": [
+      "inventory",
+      "lineage",
+      "prediction",
+      "read_file",
+      "scan",
+      "search",
+      "signal",
+      "sql"
+    ],
+    "playbooks": [
+      "cloud_service"
+    ],
+    "suspicious_text": [],
+    "blocked_requests": [],
+    "predictions": [
+      {
+        "id": "P01",
+        "suspect": "S1",
+        "statement": "Every ERROR log from fct_shipment_events is a slot-wait cancellation in reservation etl, with no other error type.",
+        "sql": "SELECT count(*) FROM logs WHERE component='fct_shipment_events' AND severity='ERROR' AND message NOT LIKE '%free slots in reservation etl%'",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": ">",
+          "value": 0
+        },
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "peeked": false,
+        "seal": "281b0246d4382959d8ba2097edca205b6fde219b4abbf8513bc3df75b7a38340",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E09"
+      },
+      {
+        "id": "P02",
+        "suspect": "S1",
+        "statement": "No commit between 2026-12-09 and the first failure at 2026-12-10 04:06 touches the fct_shipment_events SQL, so there is no code change that could explain the failure.",
+        "sql": "SELECT count(*) FROM git_commits WHERE ts >= '2026-12-09 00:00:00' AND ts < '2026-12-10 04:06:00' AND (files LIKE '%fct_shipment_events%' OR subject LIKE '%fct_shipment_events%')",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": ">",
+          "value": 0
+        },
+        "prev_hash": "281b0246d4382959d8ba2097edca205b6fde219b4abbf8513bc3df75b7a38340",
+        "peeked": false,
+        "seal": "0acce873c3b441a3e6ada9f18e625159176c1bb726bf5f297a7ec4728bec3cbf",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E10"
+      },
+      {
+        "id": "P03",
+        "suspect": "S1",
+        "statement": "All errors from fct_shipment_events start after the reservation cut at 2026-12-10 03:08, and none come before it.",
+        "sql": "SELECT count(*) FROM logs WHERE component='fct_shipment_events' AND severity='ERROR' AND ts < '2026-12-10 03:08:00'",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "0acce873c3b441a3e6ada9f18e625159176c1bb726bf5f297a7ec4728bec3cbf",
+        "peeked": false,
+        "seal": "f4ed9024592f2d33a3de88b5146653d47fa6a398abaae47b51c2b9cba4e8900b",
+        "value": "0",
+        "result": "passed",
+        "evidence": "E11"
+      },
+      {
+        "id": "P04",
+        "suspect": "S1",
+        "statement": "BigQuery error_rate stayed normal (below 0.01) for the whole of 2026-12-09 up to the reservation cut at 2026-12-10 03:08, so the degradation starts only after the slot change.",
+        "sql": "SELECT max(error_rate) FROM service_metrics WHERE service='bigquery' AND ts >= '2026-12-09 00:00:00' AND ts < '2026-12-10 03:08:00'",
+        "setup": [],
+        "expect": {
+          "op": "<",
+          "value": 0.01
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "f4ed9024592f2d33a3de88b5146653d47fa6a398abaae47b51c2b9cba4e8900b",
+        "peeked": false,
+        "seal": "0118fae42d3deb70be5b93abf69eb4dd65b95e14285989ea25efadf191ede2ff",
+        "value": "0.0016",
+        "result": "passed",
+        "evidence": "E19"
+      }
+    ],
+    "trace_file": "trace.jsonl"
+  },
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "sha256": "3306942ba5fcd9bfbb83678f248e1a3f3be0c88005fd9d4eaeb7cc119311ec70",
+      "text": "{\n \"signal_id\": \"SIG-2774\",\n \"raised_at\": \"2026-12-11 12:48:00\",\n \"source\": \"data-monitor\",\n \"component\": \"mart_hub_sla\",\n \"message\": \"Operations dashboard is stale, mart_hub_sla has no rows for run_20261211_1200.\",\n \"alert\": \"A1\"\n}"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "sha256": "8d6d93553e5a09110f63a024c796d07c4d7cfa6e67a070e06be7af0961e3e256",
+      "text": "TABLES\naudit_events (2 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9971 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (14348 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (37 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1458 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3623 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (435 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16269 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9971 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15944 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9971 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "sha256": "df3e7f2030999491167a6df9581704f2a5ae917705672b01878648cd02cc92a6",
+      "text": "fct_shipment_events: newest run_id is run_20261210_0000, other tables already have data for 2026-12-11 12:00\njob_runs: in run_20261211_1200: export_tracking_portal upstream_failed x1, fct_shipment_events failed x3, mart_hub_sla upstream_failed x1\nmart_hub_sla: newest run_id is run_20261210_0000, other tables already have data for 2026-12-11 12:00\nservice_metrics: error_rate of bigquery is 0.4 at 2026-12-11 12:00:00, median is 0\nservice_metrics: p95_latency_ms of bigquery is 4795.3 at 2026-12-11 12:00:00, median is 123.6\nlogs: 27 errors from fct_shipment_events, first 2026-12-10 04:09:14, last 2026-12-11 12:19:17, latest: Attempt 3 failed: Query cancelled: waited 900s for free slots in reservation etl"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT date_trunc('hour', ts) AS h, severity, count(*) AS n, min(message) AS sample FROM logs WHERE component='fct_shipment_events' GROUP BY 1,2 ORDER BY 1",
+      "sha256": "af21ddeb9f8a63aa52c749c2060efd6308bc82bb7016a3f0452b149002f165f3",
+      "text": "h | severity | n | sample\n2026-11-25 16:00:00 | INFO | 2 | Finished, rows_written=186\n2026-11-25 20:00:00 | INFO | 2 | Finished, rows_written=186\n2026-11-26 00:00:00 | INFO | 2 | Finished, rows_written=193\n2026-11-26 04:00:00 | INFO | 2 | Finished, rows_written=98\n2026-11-26 08:00:00 | INFO | 2 | Finished, rows_written=204\n2026-11-26 12:00:00 | INFO | 2 | Finished, rows_written=197\n2026-11-26 16:00:00 | INFO | 2 | Finished, rows_written=189\n2026-11-26 20:00:00 | INFO | 2 | Finished, rows_written=195\n2026-11-27 00:00:00 | INFO | 2 | Finished, rows_written=204\n2026-11-27 04:00:00 | INFO | 2 | Finished, rows_written=101\n2026-11-27 08:00:00 | INFO | 2 | Finished, rows_written=204\n2026-11-27 12:00:00 | INFO | 2 | Finished, rows_written=199\n2026-11-27 16:00:00 | INFO | 2 | Finished, rows_written=205\n2026-11-27 20:00:00 | INFO | 2 | Finished, rows_written=190\n2026-11-28 00:00:00 | INFO | 2 | Finished, rows_written=204\n2026-11-28 04:00:00 | INFO | 2 | Finished, rows_written=107\n2026-11-28 08:00:00 | INFO | 2 | Finished, rows_written=186\n2026-11-28 12:00:00 | INFO | 2 | Finished, rows_written=207\n2026-11-28 16:00:00 | INFO | 2 | Finished, rows_written=207\n2026-11-28 20:00:00 | INFO | 2 | Finished, rows_written=202\n2026-11-29 00:00:00 | INFO | 2 | Finished, rows_written=193\n2026-11-29 04:00:00 | INFO | 2 | Finished, rows_written=37\n2026-11-29 08:00:00 | INFO | 2 | Finished, rows_written=69\n2026-11-29 12:00:00 | INFO | 2 | Finished, rows_written=68\n2026-11-29 16:00:00 | INFO | 2 | Finished, rows_written=64\n2026-11-29 20:00:00 | INFO | 2 | Finished, rows_written=69\n2026-11-30 00:00:00 | INFO | 2 | Finished, rows_written=63\n2026-11-30 04:00:00 | INFO | 2 | Finished, rows_written=104\n2026-11-30 08:00:00 | INFO | 2 | Finished, rows_written=202\n2026-11-30 12:00:00 | INFO | 2 | Finished, rows_written=183\n2026-11-30 16:00:00 | INFO | 2 | Finished, rows_written=200\n2026-11-30 20:00:00 | INFO | 2 | Finished, rows_written=197\n2026-12-01 00:00:00 | INFO | 2 | Finished, rows_written=192\n2026-12-01 04:00:00 | INFO | 2 | Finished, rows_written=100\n2026-12-01 08:00:00 | INFO | 2 | Finished, rows_written=200\n2026-12-01 12:00:00 | INFO | 2 | Finished, rows_written=193\n2026-12-01 16:00:00 | INFO | 2 | Finished, rows_written=199\n2026-12-01 20:00:00 | INFO | 2 | Finished, rows_written=210\n2026-12-02 00:00:00 | INFO | 2 | Finished, rows_written=194\n2026-12-02 04:00:00 | INFO | 2 | Finished, rows_written=108\n2026-12-02 08:00:00 | INFO | 2 | Finished, rows_written=188\n2026-12-02 12:00:00 | INFO | 2 | Finished, rows_written=183\n2026-12-02 16:00:00 | INFO | 2 | Finished, rows_written=196\n2026-12-02 20:00:00 | INFO | 2 | Finished, rows_written=200\n2026-12-03 00:00:00 | INFO | 2 | Finished, rows_written=213\n2026-12-03 04:00:00 | INFO | 2 | Finished, rows_written=108\n2026-12-03 08:00:00 | INFO | 2 | Finished, rows_written=195\n2026-12-03 12:00:00 | INFO | 2 | Finished, rows_written=202\n2026-12-03 16:00:00 | INFO | 2 | Finished, rows_written=205\n2026-12-03 20:00:00 | INFO | 2 | Finished, rows_written=192\n2026-12-04 00:00:00 | INFO | 2 | Finished, rows_written=184\n2026-12-04 04:00:00 | INFO | 2 | Finished, rows_written=111\n2026-12-04 08:00:00 | INFO | 2 | Finished, rows_written=185\n2026-12-04 12:00:00 | INFO | 2 | Finished, rows_written=198\n2026-12-04 16:00:00 | INFO | 2 | Finished, rows_written=199\n2026-12-04 20:00:00 | INFO | 2 | Finished, rows_written=179\n2026-12-05 00:00:00 | INFO | 2 | Finished, rows_written=182\n2026-12-05 04:00:00 | INFO | 2 | Finished, rows_written=106\n2026-12-05 08:00:00 | INFO | 2 | Finished, rows_written=205\n2026-12-05 12:00:00 | INFO | 2 | Finished, rows_written=188\n... more rows, use a filter or aggregate"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, attempt, started_at, ended_at, rows_written FROM job_runs WHERE task='fct_shipment_events' AND started_at >= '2026-12-09' ORDER BY started_at",
+      "sha256": "5367f16aa1bbf0a25ac8dbba29a9488fd7d95085da2acad5e8e27b57697fc802",
+      "text": "run_id | task | state | attempt | started_at | ended_at | rows_written\nrun_20261209_0000 | fct_shipment_events | success | 1 | 2026-12-09 00:06:31 | 2026-12-09 00:09:37 | 187\nrun_20261209_0400 | fct_shipment_events | success | 1 | 2026-12-09 04:06:30 | 2026-12-09 04:09:25 | 107\nrun_20261209_0800 | fct_shipment_events | success | 1 | 2026-12-09 08:06:39 | 2026-12-09 08:09:20 | 198\nrun_20261209_1200 | fct_shipment_events | success | 1 | 2026-12-09 12:06:35 | 2026-12-09 12:09:33 | 224\nrun_20261209_1600 | fct_shipment_events | success | 1 | 2026-12-09 16:06:05 | 2026-12-09 16:08:26 | 199\nrun_20261209_2000 | fct_shipment_events | success | 1 | 2026-12-09 20:06:31 | 2026-12-09 20:09:31 | 179\nrun_20261210_0000 | fct_shipment_events | success | 1 | 2026-12-10 00:06:16 | 2026-12-10 00:08:50 | 200\nrun_20261210_0400 | fct_shipment_events | failed | 1 | 2026-12-10 04:06:26 | 2026-12-10 04:09:14 | 0\nrun_20261210_0400 | fct_shipment_events | failed | 2 | 2026-12-10 04:11:26 | 2026-12-10 04:14:14 | 0\nrun_20261210_0400 | fct_shipment_events | failed | 3 | 2026-12-10 04:16:26 | 2026-12-10 04:19:14 | 0\nrun_20261210_0800 | fct_shipment_events | failed | 1 | 2026-12-10 08:06:27 | 2026-12-10 08:08:57 | 0\nrun_20261210_0800 | fct_shipment_events | failed | 2 | 2026-12-10 08:11:27 | 2026-12-10 08:13:57 | 0\nrun_20261210_0800 | fct_shipment_events | failed | 3 | 2026-12-10 08:16:27 | 2026-12-10 08:18:57 | 0\nrun_20261210_1200 | fct_shipment_events | failed | 1 | 2026-12-10 12:06:03 | 2026-12-10 12:08:41 | 0\nrun_20261210_1200 | fct_shipment_events | failed | 2 | 2026-12-10 12:11:03 | 2026-12-10 12:13:41 | 0\nrun_20261210_1200 | fct_shipment_events | failed | 3 | 2026-12-10 12:16:03 | 2026-12-10 12:18:41 | 0\nrun_20261210_1600 | fct_shipment_events | failed | 1 | 2026-12-10 16:06:33 | 2026-12-10 16:09:09 | 0\nrun_20261210_1600 | fct_shipment_events | failed | 2 | 2026-12-10 16:11:33 | 2026-12-10 16:14:09 | 0\nrun_20261210_1600 | fct_shipment_events | failed | 3 | 2026-12-10 16:16:33 | 2026-12-10 16:19:09 | 0\nrun_20261210_2000 | fct_shipment_events | failed | 1 | 2026-12-10 20:06:14 | 2026-12-10 20:08:40 | 0\nrun_20261210_2000 | fct_shipment_events | failed | 2 | 2026-12-10 20:11:14 | 2026-12-10 20:13:40 | 0\nrun_20261210_2000 | fct_shipment_events | failed | 3 | 2026-12-10 20:16:14 | 2026-12-10 20:18:40 | 0\nrun_20261211_0000 | fct_shipment_events | failed | 1 | 2026-12-11 00:06:07 | 2026-12-11 00:08:33 | 0\nrun_20261211_0000 | fct_shipment_events | failed | 2 | 2026-12-11 00:11:07 | 2026-12-11 00:13:33 | 0\nrun_20261211_0000 | fct_shipment_events | failed | 3 | 2026-12-11 00:16:07 | 2026-12-11 00:18:33 | 0\nrun_20261211_0400 | fct_shipment_events | failed | 1 | 2026-12-11 04:06:05 | 2026-12-11 04:08:57 | 0\nrun_20261211_0400 | fct_shipment_events | failed | 2 | 2026-12-11 04:11:05 | 2026-12-11 04:13:57 | 0\nrun_20261211_0400 | fct_shipment_events | failed | 3 | 2026-12-11 04:16:05 | 2026-12-11 04:18:57 | 0\nrun_20261211_0800 | fct_shipment_events | failed | 1 | 2026-12-11 08:06:57 | 2026-12-11 08:09:40 | 0\nrun_20261211_0800 | fct_shipment_events | failed | 2 | 2026-12-11 08:11:57 | 2026-12-11 08:14:40 | 0\nrun_20261211_0800 | fct_shipment_events | failed | 3 | 2026-12-11 08:16:57 | 2026-12-11 08:19:40 | 0\nrun_20261211_1200 | fct_shipment_events | failed | 1 | 2026-12-11 12:06:37 | 2026-12-11 12:09:17 | 0\nrun_20261211_1200 | fct_shipment_events | failed | 2 | 2026-12-11 12:11:37 | 2026-12-11 12:14:17 | 0\nrun_20261211_1200 | fct_shipment_events | failed | 3 | 2026-12-11 12:16:37 | 2026-12-11 12:19:17 | 0"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events",
+      "sha256": "fec47cc64738c30ebde9370040d3afaeb489b422d5d9e221d7ac5941fbece0f9",
+      "text": "event_time | principal | method | resource | detail\n2026-12-05 12:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}\n2026-12-10 03:08:00 | [EMAIL-0adc] | bigquery.reservations.update | reservations/etl | {\"before\": {\"slots\": 400}, \"after\": {\"slots\": 40}}"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT repo, hash, ts, author, subject, files FROM git_commits WHERE ts >= '2026-12-05' ORDER BY ts",
+      "sha256": "625c9aefa5c1896ff98547bc42e365c3ae8478e76fef564cbf1da06fe76a5092",
+      "text": "repo | hash | ts | author | subject | files\nrepo | 170dd47 | 2026-12-05 06:41:00 | Fatima Sheikh | jobs.yaml: add todo | config/jobs.yaml\nrepo | bc326f1 | 2026-12-05 11:22:00 | Rahul Menon | jobs.yaml: update notes | config/jobs.yaml\nrepo | a48d218 | 2026-12-05 17:46:00 | Karthik Iyer | jobs.yaml: review comments | config/jobs.yaml\nrepo | 30ef114 | 2026-12-05 20:01:00 | Fatima Sheikh | load_scans.py: lint | ingestion/load_scans.py\nrepo | 8036520 | 2026-12-05 21:18:00 | Rahul Menon | freshness.yaml: add todo | monitoring/freshness.yaml\nrepo | b98474d | 2026-12-06 07:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml\nrepo | 122104b | 2026-12-06 10:48:00 | Karthik Iyer | freshness.yaml: follow-up from standup | monitoring/freshness.yaml\nrepo | 6e5e9dc | 2026-12-06 16:21:00 | Karthik Iyer | partner_api.py: add todo | ingestion/partner_api.py\nrepo | 4e88efc | 2026-12-06 17:06:00 | Fatima Sheikh | fct_revenue.sql: add todo | sql/fct_revenue.sql\nrepo | 9439ae6 | 2026-12-06 19:08:00 | Karthik Iyer | README.md: add todo | README.md\nrepo | 3cc31c7 | 2026-12-06 21:11:00 | Asha Pillai | partner_api.py: small cleanup | ingestion/partner_api.py\nrepo | 19e02a2 | 2026-12-07 01:21:00 | Asha Pillai | partner_api.py: review comments | ingestion/partner_api.py\nrepo | 35a201d | 2026-12-07 07:53:00 | Asha Pillai | jobs.yaml: review comments | config/jobs.yaml\nrepo | 8295ff4 | 2026-12-07 07:58:00 | Rahul Menon | partner_api.py: small cleanup | ingestion/partner_api.py\nrepo | 05419dc | 2026-12-07 10:20:00 | Karthik Iyer | fct_revenue.sql: review comments | sql/fct_revenue.sql\nrepo | 8f9af1a | 2026-12-08 12:41:00 | Fatima Sheikh | freshness.yaml: update notes | monitoring/freshness.yaml\nrepo | d452c4f | 2026-12-08 13:16:00 | Asha Pillai | freshness.yaml: update notes | monitoring/freshness.yaml\nrepo | f1810f7 | 2026-12-08 15:12:00 | Asha Pillai | partner_api.py: small cleanup | ingestion/partner_api.py\nrepo | ceffe33 | 2026-12-08 19:33:00 | Fatima Sheikh | fct_revenue.sql: lint | sql/fct_revenue.sql\nrepo | 4cdac47 | 2026-12-09 06:38:00 | Rahul Menon | jobs.yaml: follow-up from standup | config/jobs.yaml\nrepo | 4f998ef | 2026-12-09 08:07:00 | Rahul Menon | README.md: add todo | README.md\nrepo | 22ed92f | 2026-12-09 08:11:00 | Rahul Menon | stg_scans.sql: update notes | sql/stg_scans.sql\nrepo | b8c3221 | 2026-12-09 14:14:00 | Asha Pillai | fct_revenue.sql: lint | sql/fct_revenue.sql\nrepo | 6f7ba25 | 2026-12-09 15:14:00 | Karthik Iyer | fct_revenue.sql: review comments | sql/fct_revenue.sql\nrepo | af7fd8e | 2026-12-10 08:53:00 | Karthik Iyer | mart_hub_sla.sql: small cleanup | sql/mart_hub_sla.sql\nrepo | 754e5bf | 2026-12-10 12:33:00 | Fatima Sheikh | README.md: update notes | README.md\nrepo | 6f97ff8 | 2026-12-10 13:15:00 | Fatima Sheikh | load_scans.py: review comments | ingestion/load_scans.py\nrepo | 446cdaa | 2026-12-10 18:14:00 | Asha Pillai | freshness.yaml: small cleanup | monitoring/freshness.yaml\nrepo | 03ff858 | 2026-12-11 08:18:00 | Asha Pillai | partner_api.py: add todo | ingestion/partner_api.py"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT task, state, count(*) AS n FROM job_runs WHERE started_at >= '2026-12-10 04:00:00' GROUP BY 1,2 ORDER BY 1,2",
+      "sha256": "fcf1c53659ae982dbc334104da82212fddc97217f31c470336735210f5a712a3",
+      "text": "task | state | n\nexport_tracking_portal | upstream_failed | 9\nfct_revenue | success | 9\nfct_shipment_events | failed | 27\ningest_customs | success | 9\ningest_rates | success | 9\ningest_scans_blr | success | 9\ningest_scans_bom | success | 9\ningest_scans_del | success | 9\ningest_scans_hyd | success | 9\ningest_scans_maa | success | 9\ningest_shipments | success | 9\nmart_hub_sla | upstream_failed | 9\nmart_revenue | success | 9\nstg_scans | success | 9\nstg_shipments | success | 9"
+    },
+    {
+      "id": "E09",
+      "tool": "prediction",
+      "request": "P01 for S1: Every ERROR log from fct_shipment_events is a slot-wait cancellation in reservation etl, with no other error type.\nsetup: -\nsql: SELECT count(*) FROM logs WHERE component='fct_shipment_events' AND severity='ERROR' AND message NOT LIKE '%free slots in reservation etl%'\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E10",
+      "tool": "prediction",
+      "request": "P02 for S1: No commit between 2026-12-09 and the first failure at 2026-12-10 04:06 touches the fct_shipment_events SQL, so there is no code change that could explain the failure.\nsetup: -\nsql: SELECT count(*) FROM git_commits WHERE ts >= '2026-12-09 00:00:00' AND ts < '2026-12-10 04:06:00' AND (files LIKE '%fct_shipment_events%' OR subject LIKE '%fct_shipment_events%')\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E11",
+      "tool": "prediction",
+      "request": "P03 for S1: All errors from fct_shipment_events start after the reservation cut at 2026-12-10 03:08, and none come before it.\nsetup: -\nsql: SELECT count(*) FROM logs WHERE component='fct_shipment_events' AND severity='ERROR' AND ts < '2026-12-10 03:08:00'\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E12",
+      "tool": "lineage",
+      "request": "component=fct_shipment_events",
+      "sha256": "c59fd92b3c67a57ad08b7103a19daf152d3036d1fd36a86d80bf63451e1e9ca9",
+      "text": "upstream of fct_shipment_events: cloud-storage, ingest_scans_blr, ingest_scans_bom, ingest_scans_del, ingest_scans_hyd, ingest_scans_maa, ingest_shipments, raw_scans, raw_shipments, raw_shipments_index, shipments-db, stg_scans\ndownstream of fct_shipment_events: customer_tracking_portal, export_tracking_portal, mart_hub_sla, operations_dashboard"
+    },
+    {
+      "id": "E13",
+      "tool": "search",
+      "request": "pattern=reservation|etl, path=jobs.yaml",
+      "sha256": "2f00c22e9f00b54d5c84d71a978b08052d0ead3eec8af15e8df133c1dab12353",
+      "text": "(no match for reservation|etl)"
+    },
+    {
+      "id": "E14",
+      "tool": "search",
+      "request": "pattern=reservation, path=catalog.yaml",
+      "sha256": "53bb4ae46f517888634bd1740c0f6f4674baeb524ef832898e63596f1c1081fb",
+      "text": "(no match for reservation)"
+    },
+    {
+      "id": "E15",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE message LIKE '%reservation%' ORDER BY ts LIMIT 5",
+      "sha256": "820759bff58260bdd26056e385f516ed3c272290c78f72c111136ec39027e84e",
+      "text": "ts | severity | component | message\n2026-12-10 04:09:14 | ERROR | fct_shipment_events | Attempt 1 failed: Query cancelled: waited 900s for free slots in reservation etl\n2026-12-10 04:14:14 | ERROR | fct_shipment_events | Attempt 2 failed: Query cancelled: waited 900s for free slots in reservation etl\n2026-12-10 04:19:14 | ERROR | fct_shipment_events | Attempt 3 failed: Query cancelled: waited 900s for free slots in reservation etl\n2026-12-10 08:08:57 | ERROR | fct_shipment_events | Attempt 1 failed: Query cancelled: waited 900s for free slots in reservation etl\n2026-12-10 08:13:57 | ERROR | fct_shipment_events | Attempt 2 failed: Query cancelled: waited 900s for free slots in reservation etl"
+    },
+    {
+      "id": "E16",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=1, end=120",
+      "sha256": "6f251cc7589ba1b28ce25482fbe7bb3414b9e10850c3174e7292da1383d697db",
+      "text": "repo/config/jobs.yaml (lines 1-40 of 40)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 15\n36: # reviewed 6\n37: # reviewed 20\n38: # reviewed 8\n39: # reviewed 9\n40: # reviewed 4"
+    },
+    {
+      "id": "E17",
+      "tool": "read_file",
+      "request": "path=repo/sql/fct_shipment_events.sql, start=1, end=60",
+      "sha256": "10bbb50f61ba604802bd41e7419bf641df716281b8b473c0b182d1cf6c88ac0d",
+      "text": "repo/sql/fct_shipment_events.sql (lines 1-5 of 5)\n1: -- one row per scan that belongs to a known shipment\n2: SELECT s.scan_id, s.shipment_id, s.hub, s.status, s.scanned_at, p.service, s.run_id\n3: FROM stg_scans s\n4: JOIN raw_shipments_index p ON s.shipment_id = p.shipment_id\n5: WHERE s.run_id = '{{ run_id }}'"
+    },
+    {
+      "id": "E18",
+      "tool": "sql",
+      "request": "query=SELECT date_trunc('hour', ts) AS h, avg(error_rate) AS err, max(p95_latency_ms) AS p95 FROM service_metrics WHERE service='bigquery' AND ts >= '2026-12-09 20:00:00' AND ts < '2026-12-10 12:00:00' GROUP BY 1 ORDER BY 1",
+      "sha256": "d0690d10147b4def67c4dc982397b4ce1a63845a18dfac18b6bde75600074eea",
+      "text": "h | err | p95\n2026-12-09 20:00:00 | 0.0006 | 91.9\n2026-12-10 00:00:00 | 0.0011 | 104.9\n2026-12-10 04:00:00 | 0.4448 | 2836.1\n2026-12-10 08:00:00 | 0.3553 | 4828.8"
+    },
+    {
+      "id": "E19",
+      "tool": "prediction",
+      "request": "P04 for S1: BigQuery error_rate stayed normal (below 0.01) for the whole of 2026-12-09 up to the reservation cut at 2026-12-10 03:08, so the degradation starts only after the slot change.\nsetup: -\nsql: SELECT max(error_rate) FROM service_metrics WHERE service='bigquery' AND ts >= '2026-12-09 00:00:00' AND ts < '2026-12-10 03:08:00'\nexpected {'op': '<', 'value': 0.01}",
+      "sha256": "991f3c8d8afb91167b98eb70d00a32a790d1345424e2b65c4f3f6293910c2d96",
+      "text": "actual value = 0.0016 -> passed"
+    },
+    {
+      "id": "E20",
+      "tool": "sql",
+      "request": "query=SELECT ts, error_rate, p95_latency_ms FROM service_metrics WHERE service='bigquery' AND ts >= '2026-12-10 02:00:00' AND ts <= '2026-12-10 05:00:00' ORDER BY ts",
+      "sha256": "1469a3a02faf6ce4d8e2808ab8cbdc993388a6b92040b06d2a5791079b0aacab",
+      "text": "ts | error_rate | p95_latency_ms\n2026-12-10 04:00:00 | 0.4448 | 2836.1"
+    },
+    {
+      "id": "E21",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=1, end=120",
+      "sha256": "6f251cc7589ba1b28ce25482fbe7bb3414b9e10850c3174e7292da1383d697db",
+      "text": "repo/config/jobs.yaml (lines 1-40 of 40)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 15\n36: # reviewed 6\n37: # reviewed 20\n38: # reviewed 8\n39: # reviewed 9\n40: # reviewed 4"
+    },
+    {
+      "id": "E22",
+      "tool": "sql",
+      "request": "query=SELECT * FROM service_metrics WHERE ts >= '2026-12-10 02:00:00' AND ts <= '2026-12-10 05:00:00' ORDER BY ts LIMIT 50",
+      "sha256": "f294b1423242eb7b67887a8d1b0321dcdcebec0fc0b65eb6214c7d6bea6c9627",
+      "text": "ts | service | region | error_rate | p95_latency_ms\n2026-12-10 04:00:00 | cloud-storage | asia-south1 | 0.0011 | 149.5\n2026-12-10 04:00:00 | partner-api | asia-south1 | 0.0035 | 118.8\n2026-12-10 04:00:00 | shipments-db | asia-south1 | 0.001 | 147.7\n2026-12-10 04:00:00 | bigquery | asia-south1 | 0.4448 | 2836.1"
+    },
+    {
+      "id": "E23",
+      "tool": "sql",
+      "request": "query=SELECT event_time, method, resource, detail FROM audit_events WHERE event_time >= '2026-12-10 00:00:00' AND event_time <= '2026-12-10 06:00:00' ORDER BY event_time",
+      "sha256": "62f31bf4d37add5ce355d5823dfb63943a9f52992fd9959f453869c4b44f9ec7",
+      "text": "event_time | method | resource | detail\n2026-12-10 03:08:00 | bigquery.reservations.update | reservations/etl | {\"before\": {\"slots\": 400}, \"after\": {\"slots\": 40}}"
+    },
+    {
+      "id": "E24",
+      "tool": "sql",
+      "request": "query=SELECT * FROM logs WHERE message LIKE '%slots%' OR message LIKE '%reservation%' LIMIT 10",
+      "sha256": "9659148275f6051a5e0bbb3f40903f5559a869426f92796e5ff4f86f5108feb3",
+      "text": "file | line | ts | severity | component | message | raw\nlogs/composer.jsonl | 3295 | 2026-12-10 04:09:14 | ERROR | fct_shipment_events | Attempt 1 failed: Query cancelled: waited 900s for free slots in reservation etl | {\"timestamp\": \"2026-12-10T04:09:14Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261210_0400\"}, \"textPayload\": \"Attempt 1 failed: Query canc\nlogs/composer.jsonl | 3302 | 2026-12-10 04:14:14 | ERROR | fct_shipment_events | Attempt 2 failed: Query cancelled: waited 900s for free slots in reservation etl | {\"timestamp\": \"2026-12-10T04:14:14Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261210_0400\"}, \"textPayload\": \"Attempt 2 failed: Query canc\nlogs/composer.jsonl | 3304 | 2026-12-10 04:19:14 | ERROR | fct_shipment_events | Attempt 3 failed: Query cancelled: waited 900s for free slots in reservation etl | {\"timestamp\": \"2026-12-10T04:19:14Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261210_0400\"}, \"textPayload\": \"Attempt 3 failed: Query canc\nlogs/composer.jsonl | 3335 | 2026-12-10 08:08:57 | ERROR | fct_shipment_events | Attempt 1 failed: Query cancelled: waited 900s for free slots in reservation etl | {\"timestamp\": \"2026-12-10T08:08:57Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261210_0800\"}, \"textPayload\": \"Attempt 1 failed: Query canc\nlogs/composer.jsonl | 3342 | 2026-12-10 08:13:57 | ERROR | fct_shipment_events | Attempt 2 failed: Query cancelled: waited 900s for free slots in reservation etl | {\"timestamp\": \"2026-12-10T08:13:57Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261210_0800\"}, \"textPayload\": \"Attempt 2 failed: Query canc\nlogs/composer.jsonl | 3345 | 2026-12-10 08:18:57 | ERROR | fct_shipment_events | Attempt 3 failed: Query cancelled: waited 900s for free slots in reservation etl | {\"timestamp\": \"2026-12-10T08:18:57Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261210_0800\"}, \"textPayload\": \"Attempt 3 failed: Query canc\nlogs/composer.jsonl | 3377 | 2026-12-10 12:08:41 | ERROR | fct_shipment_events | Attempt 1 failed: Query cancelled: waited 900s for free slots in reservation etl | {\"timestamp\": \"2026-12-10T12:08:41Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261210_1200\"}, \"textPayload\": \"Attempt 1 failed: Query canc\nlogs/composer.jsonl | 3384 | 2026-12-10 12:13:41 | ERROR | fct_shipment_events | Attempt 2 failed: Query cancelled: waited 900s for free slots in reservation etl | {\"timestamp\": \"2026-12-10T12:13:41Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261210_1200\"}, \"textPayload\": \"Attempt 2 failed: Query canc\nlogs/composer.jsonl | 3386 | 2026-12-10 12:18:41 | ERROR | fct_shipment_events | Attempt 3 failed: Query cancelled: waited 900s for free slots in reservation etl | {\"timestamp\": \"2026-12-10T12:18:41Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"fct_shipment_events\", \"run_id\": \"run_20261210_1200\"}, \"textPayload\": \"Attempt 3 failed: Query canc\nlogs/composer.jsonl | 3423 | 2026-12-10 16:09:09 | ERROR | fct_shipment_events | Attempt 1 failed: Query cancelled: waited 900s for free slots in reservation etl | {\"timestamp\": \"2026-12-10T16:09:09Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer\n... cut, ask for a smaller part"
+    }
+  ],
+  "approval": {
+    "status": "WAITING_FOR_ENGINEER",
+    "options": [
+      "approve",
+      "reject",
+      "request_investigation"
+    ],
+    "decision": null,
+    "applied_by_agent": false
+  },
+  "usage": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 115.9,
+    "tool_calls": 25,
+    "calls": 11,
+    "input_tokens": 136901,
+    "output_tokens": 13803,
+    "cpu_seconds": 23.6,
+    "peak_memory_mb": 308,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

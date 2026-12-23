@@ -1,0 +1,21 @@
+{
+ "incident": "inc-05",
+ "fault": "monitor_timezone",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit a052324 'monitor: use local timezone' changed monitoring/freshness.yaml for mart_hub_sla from timezone UTC to Asia/Kolkata. The monitor now overstates the age of mart_hub_sla, while mart_revenue stays on UTC and is unaffected.",
+ "summary": "The alert is caused by the monitoring rule, not by the data. Commit a052324 changed the mart_hub_sla timezone in freshness.yaml from UTC to Asia/Kolkata at 15:30, which inflates the computed age. The real age was 29 minutes, and ingestion and the mart runs are healthy.",
+ "model": "claude-sonnet-5-5",
+ "calls": 9,
+ "input_tokens": 76767,
+ "output_tokens": 10567,
+ "seconds": 98.5,
+ "tool_calls": 15,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

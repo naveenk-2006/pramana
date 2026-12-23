@@ -1,0 +1,21 @@
+{
+ "incident": "final-03",
+ "fault": "stricter_partner_limit",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "ingest_rates is rate-limited by partner-api: every attempt fails with HTTP 429 Too Many Requests on page 6 of 9 (X-RateLimit-Limit: 5/min). The task fetches pages faster than the 5 requests/min quota allows and has no throttling or backoff. Retries 5 minutes apart do not help, since they hit the same page-6 limit each time. No raw_rates rows for run_20261215_* are loaded, so fct_revenue and mart_revenue are skipped as upstream_failed on every run.",
+ "summary": "ingest_rates has failed all 3 attempts in every run since at least 2026-12-14 08:12, always with HTTP 429 on page 6 of 9 against a 5/min partner-api limit. As a result fct_revenue and mart_revenue have not been refreshed (upstream_failed in every run), so revenue data is stale, while other tasks (scans, shipments, customs, mart_hub_sla, export) succeed. The recent commits are comment-only changes and unrelated, and partner-api error rate and latency look normal, so this is a client-side rate-limit problem (the request pacing or the quota) rather than a partner outage. Not enough evidence to say what changed or when it began, since the quota may have been lowered or the page count grown before the visible window.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 36847,
+ "output_tokens": 607,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

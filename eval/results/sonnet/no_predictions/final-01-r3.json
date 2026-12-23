@@ -1,0 +1,21 @@
+{
+ "incident": "final-01",
+ "fault": "library_upgrade",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "Commit 3e48641 'bump client libraries' changed partner-client==2.4.1 to partner-client==3.0.0. The new version's PartnerClient.fetch() most likely no longer accepts the page_size keyword that the ingest jobs still pass. The library changelog is not available, so this is inferred from the timing and the error text.",
+ "summary": "partner-client was bumped from 2.4.1 to 3.0.0 at 2026-12-15 23:19. From the next run (run_20261216_0000), ingest_rates and ingest_customs fail on every attempt with TypeError: PartnerClient.fetch() got an unexpected keyword argument 'page_size'. Raw rates and customs stopped loading, so fct_revenue and mart_revenue were upstream_failed in every run on 12-16. Pinning partner-client back to 2.4.1, or adapting the fetch call to the 3.0.0 signature, should be reviewed.",
+ "model": "claude-sonnet-5-5",
+ "calls": 7,
+ "input_tokens": 105868,
+ "output_tokens": 11869,
+ "seconds": 89.4,
+ "tool_calls": 20,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

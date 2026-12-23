@@ -1,0 +1,21 @@
+{
+ "incident": "final-04",
+ "fault": "slots_without_logs",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 1,
+ "expected": "undetermined",
+ "verdict": "undetermined",
+ "right": true,
+ "confidence": "INSUFFICIENT",
+ "root_cause": "fct_shipment_events attempts in run_20261214_2000 failed with 0 rows written on all three attempts; the cause of the failure is not visible in the available evidence.",
+ "summary": "fct_shipment_events has failed on all three attempts in every run since 2026-12-14 20:00, writing 0 rows, so mart_hub_sla and export_tracking_portal were skipped as upstream_failed. Source scans and keys look normal in the failing windows, and no code or config change is visible just before the first failure. The cause of the failure itself cannot be determined without logs.",
+ "model": "claude-haiku-5-5",
+ "calls": 24,
+ "input_tokens": 570835,
+ "output_tokens": 20971,
+ "seconds": 134.6,
+ "tool_calls": 59,
+ "removed_claims": 1,
+ "files_unchanged": true
+}

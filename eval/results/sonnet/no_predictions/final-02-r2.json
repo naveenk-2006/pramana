@@ -1,0 +1,21 @@
+{
+ "incident": "final-02",
+ "fault": "endpoint_retired",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The partner retired the /v2/rates endpoint at its announced Sunset time of Mon, 07 Dec 2026 08:00:00 GMT. Calls from ingest_rates now return HTTP 410 Gone. The /v2/customs endpoint on the same API still works.",
+ "summary": "The partner API retired /v2/rates. It announced this with a Sunset header for 2026-12-07 08:00 GMT, and the first HTTP 410 came at 08:02. ingest_rates now fails on every run, so fct_revenue and mart_revenue are skipped as upstream_failed. Our code and config did not change in a way that touches this path. The fix is to move ingest_rates to the endpoint that replaces /v2/rates, which needs to be confirmed with the partner.",
+ "model": "claude-sonnet-5-5",
+ "calls": 6,
+ "input_tokens": 82735,
+ "output_tokens": 9661,
+ "seconds": 71.1,
+ "tool_calls": 16,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

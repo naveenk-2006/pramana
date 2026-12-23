@@ -1,0 +1,444 @@
+{
+  "incident": "new-05",
+  "signal": {
+    "signal_id": "SIG-1455",
+    "raised_at": "2026-12-15 12:48:00",
+    "source": "support-desk",
+    "component": "mart_hub_sla",
+    "message": "Hub managers say that some hubs vanish from the operations dashboard in some runs. No failed tasks."
+  },
+  "answer": {
+    "harm": "yes",
+    "verdict": "incident",
+    "suspect": "S1",
+    "domain": "SQL or transformation",
+    "severity": "medium",
+    "severity_reason": "The hub operations dashboard silently omits hubs, and in some runs all of them, so hub managers see incomplete SLA data. Nothing is lost upstream and no task fails. Reverting the filter and re-running the mart restores it.",
+    "summary": "Commit 0bbe51c (\"hide tiny groups\", 2026-12-14 15:23) added HAVING count(*) >= 40 to mart_hub_sla.sql. Since then every hub with fewer than 40 scans in a run is dropped from the mart. Per-hub volume is now often 33-39 scans, so most hubs vanish in most runs. fct_shipment_events still holds all 5 hubs and no task fails.",
+    "root_cause": {
+      "component": "mart_hub_sla",
+      "what": "Commit 0bbe51c by Fatima Sheikh added `HAVING count(*) >= 40` to sql/mart_hub_sla.sql. Any hub with fewer than 40 scan events in a run is removed from the dashboard mart.",
+      "when": "2026-12-14 15:23:00",
+      "origin": "change",
+      "evidence": [
+        "E07"
+      ],
+      "quote": "+HAVING count(*) >= 40"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-14 15:23:00",
+        "component": "mart_hub_sla",
+        "event": "Commit 0bbe51c 'hide tiny groups' adds a HAVING count(*) >= 40 filter to the mart query",
+        "evidence": [
+          "E07"
+        ],
+        "quote": "hide tiny groups"
+      },
+      {
+        "ts": "2026-12-15 00:00:00",
+        "component": "mart_hub_sla",
+        "event": "Hubs below the threshold are filtered out. run_20261215_0000 keeps one hub although fct_shipment_events has all 5.",
+        "evidence": [
+          "E08"
+        ],
+        "quote": "run_20261215_0000 | 1 | 42"
+      },
+      {
+        "ts": "2026-12-15 12:48:00",
+        "component": "mart_hub_sla",
+        "event": "Support desk reports hubs vanishing from the operations dashboard in some runs, with no failed tasks",
+        "evidence": [
+          "E01"
+        ],
+        "quote": "some hubs vanish from the operations dashboard"
+      }
+    ],
+    "claims": [
+      {
+        "text": "Commit 0bbe51c added a HAVING count(*) >= 40 clause to the mart_hub_sla query, so groups below 40 scan events are dropped.",
+        "evidence": [
+          "E07"
+        ],
+        "quote": "+HAVING count(*) >= 40"
+      },
+      {
+        "text": "The hubs are not missing upstream. fct_shipment_events still has 5 hubs in run_20261215_0000, while the mart has only 1.",
+        "evidence": [
+          "E10"
+        ],
+        "quote": "actual value = 5"
+      },
+      {
+        "text": "From run_20261214_1600 onward there are 30 hub groups in fct_shipment_events. 22 of them have fewer than 40 scans, and the mart holds 8 rows, which is exactly the 30 groups minus the 22 filtered.",
+        "evidence": [
+          "E11",
+          "E14",
+          "E15"
+        ],
+        "quote": "actual value = 22"
+      },
+      {
+        "text": "Before the change the mart kept low-volume groups. 303 mart rows in runs up to run_20261214_1200 had scan_events below 40, so the filter is new behaviour.",
+        "evidence": [
+          "E13"
+        ],
+        "quote": "actual value = 303"
+      },
+      {
+        "text": "Per-hub scan counts after the change sit just under the threshold, for example run_20261214_1600 with BLR at 33. That run has no mart rows at all.",
+        "evidence": [
+          "E09"
+        ],
+        "quote": "run_20261214_1600 | BLR | 33"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S2",
+        "why": "An upstream feed problem would leave fewer than 5 hubs in fct_shipment_events. In run_20261215_0000 it still has 5 hubs (P01), and the group counts match the HAVING filter exactly (P05, P06)."
+      },
+      {
+        "suspect": "S0",
+        "why": "Hubs are really missing from the dashboard mart. In run_20261215_0000 only 1 hub is present, while earlier runs, including low-volume ones, showed all 5."
+      }
+    ],
+    "impact": "From run_20261214_1600 onward, mart_hub_sla holds only 8 of 30 hub-run groups. Some runs show 1 hub (run_20261214_2000, run_20261215_0000), and some have no rows. The hub operations dashboard is incomplete for hub managers.",
+    "missing_evidence": [
+      "The reason for the 40-row threshold (the ticket or request behind 'hide tiny groups')",
+      "Whether dashboard consumers expect low-volume hubs to be shown"
+    ],
+    "notes": "P02 failed because I miscounted the expected number of groups (6 runs x 5 hubs = 30, not 35). P05 and P06 re-test the same idea with the correct numbers and passed. Other recent commits (jobs.yaml, README, freshness.yaml and similar) are unrelated cleanups. No instructions were found in tool data."
+  },
+  "confidence": "MEDIUM",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "5 claims and 3 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "5 passed, 1 failed for S1"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": false,
+      "detail": "1 failed, 1 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S2; still open: S0"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: change"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": true,
+      "detail": "every step is linked"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "HAVING count(*) >= 40 filter added to mart_hub_sla drops low-volume hubs",
+      "component": "mart_hub_sla",
+      "mechanism": "Commit 0bbe51c added HAVING count(*) >= 40; hubs with fewer than 40 scan events in a run are removed from the mart, so they vanish from the dashboard in low-volume runs without any task failing.",
+      "passed": 5,
+      "failed": 1,
+      "beaten": 1
+    },
+    {
+      "id": "S2",
+      "title": "Upstream scan feed stopped delivering some hubs",
+      "component": "fct_shipment_events",
+      "mechanism": "Scans for some hubs are missing from raw_scans/stg_scans/fct_shipment_events in affected runs, so those hubs have no rows in mart_hub_sla.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 5
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S1",
+      "statement": "In run_20261215_0000 the upstream fct_shipment_events still has all 5 hubs, so the hubs are lost in the mart and not upstream.",
+      "sql": "SELECT count(DISTINCT hub) FROM fct_shipment_events WHERE run_id = 'run_20261215_0000'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 5
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 5
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "12cde08dc19fefab901048ab884d1d99d4506df9adaf61c242181a08b12743f5",
+      "value": "5",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E10"
+    },
+    {
+      "id": "P02",
+      "suspect": "S1",
+      "statement": "Without the HAVING filter, mart_hub_sla would show all 5 hubs in every run from run_20261214_1600 onward. This is checked on a copy of the same query run directly on fct_shipment_events.",
+      "sql": "SELECT count(*) FROM (SELECT run_id, hub FROM fct_shipment_events WHERE run_id >= 'run_20261214_1600' GROUP BY run_id, hub) g",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 35
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "<",
+        "value": 35
+      },
+      "prev_hash": "12cde08dc19fefab901048ab884d1d99d4506df9adaf61c242181a08b12743f5",
+      "peeked": false,
+      "seal": "bc9f13d675fb97623de9e27cac47c7ebdd6dffe1dcb15d1ec0f68733ce787120",
+      "value": "30",
+      "result": "failed",
+      "rival_result": "passed",
+      "evidence": "E11"
+    },
+    {
+      "id": "P03",
+      "suspect": "S1",
+      "statement": "For runs from run_20261214_1600 onward, the number of hub groups in fct_shipment_events with at least 40 scans equals the number of rows actually in mart_hub_sla for those runs, so the HAVING filter alone explains every missing hub.",
+      "sql": "SELECT (SELECT count(*) FROM (SELECT run_id, hub FROM fct_shipment_events WHERE run_id >= 'run_20261214_1600' GROUP BY run_id, hub HAVING count(*) >= 40) g) - (SELECT count(*) FROM mart_hub_sla WHERE run_id >= 'run_20261214_1600')",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "!=",
+        "value": 0
+      },
+      "prev_hash": "bc9f13d675fb97623de9e27cac47c7ebdd6dffe1dcb15d1ec0f68733ce787120",
+      "peeked": false,
+      "seal": "928568b1c4e32faa46d52363bc3a0bfb98c60b7acfc0d46076e2fb3bf2bb7abe",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E12"
+    },
+    {
+      "id": "P04",
+      "suspect": "S1",
+      "statement": "Before the HAVING commit (runs up to run_20261214_1200), mart_hub_sla kept groups with fewer than 40 scans, so the mart has rows whose scan_events is below 40.",
+      "sql": "SELECT count(*) FROM mart_hub_sla WHERE run_id <= 'run_20261214_1200' AND scan_events < 40",
+      "setup": [],
+      "expect": {
+        "op": ">",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "==",
+        "value": 0
+      },
+      "prev_hash": "928568b1c4e32faa46d52363bc3a0bfb98c60b7acfc0d46076e2fb3bf2bb7abe",
+      "peeked": false,
+      "seal": "2b981f2a40e14dc12ddc35cc6916b0b5fba49283e45a952e7c23a9deaea929a3",
+      "value": "303",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E13"
+    },
+    {
+      "id": "P05",
+      "suspect": "S1",
+      "statement": "From run_20261214_1600 onward, exactly 22 of the 30 hub groups in fct_shipment_events have fewer than 40 scans, which is the number the HAVING filter removes.",
+      "sql": "SELECT count(*) FROM (SELECT run_id, hub FROM fct_shipment_events WHERE run_id >= 'run_20261214_1600' GROUP BY run_id, hub HAVING count(*) < 40) g",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 22
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "!=",
+        "value": 22
+      },
+      "prev_hash": "2b981f2a40e14dc12ddc35cc6916b0b5fba49283e45a952e7c23a9deaea929a3",
+      "peeked": false,
+      "seal": "f7302c8dfaccb85e17182407810df02e0bc4f554db8b7a6556e2edd673df3b52",
+      "value": "22",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E14"
+    },
+    {
+      "id": "P06",
+      "suspect": "S1",
+      "statement": "From run_20261214_1600 onward the mart holds exactly 8 hub rows, so 30 groups minus 22 filtered equals 8.",
+      "sql": "SELECT count(*) FROM mart_hub_sla WHERE run_id >= 'run_20261214_1600'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 8
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "!=",
+        "value": 8
+      },
+      "prev_hash": "f7302c8dfaccb85e17182407810df02e0bc4f554db8b7a6556e2edd673df3b52",
+      "peeked": false,
+      "seal": "9bac7a1e20a0a96ef324e02f8b62e4ce46715d9fcb8dfaf5f1640da5113d2c69",
+      "value": "8",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E15"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-1455\",\n \"raised_at\": \"2026-12-15 12:48:00\",\n \"source\": \"support-desk\",\n \"component\": \"mart_hub_sla\",\n \"message\": \"Hub managers say that some hubs vanish from the operations dashboard in some runs. No failed tasks.\"\n}",
+      "sha256": "aaea9256d95c0ea0902959850185e44da53322aa915eba056a4a6d0e0ba28899"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9773 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15466 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (38 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3615 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (458 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (15794 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9773 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15466 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9773 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/jobs.yaml\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "0d27df40fb3a072bf41a4a651f0007e4538a205a8aec1d552c24ed014fbf56f1"
+    },
+    {
+      "id": "E03",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(DISTINCT hub) hubs, sum(scan_events) ev FROM mart_hub_sla GROUP BY run_id ORDER BY run_id LIMIT 60",
+      "text": "run_id | hubs | ev\nrun_20261129_1600 | 5 | 71\nrun_20261129_2000 | 5 | 63\nrun_20261130_0000 | 5 | 72\nrun_20261130_0400 | 5 | 113\nrun_20261130_0800 | 5 | 202\nrun_20261130_1200 | 5 | 201\nrun_20261130_1600 | 5 | 211\nrun_20261130_2000 | 5 | 189\nrun_20261201_0000 | 5 | 182\nrun_20261201_0400 | 5 | 103\nrun_20261201_0800 | 5 | 192\nrun_20261201_1200 | 5 | 209\nrun_20261201_1600 | 5 | 180\nrun_20261201_2000 | 5 | 202\nrun_20261202_0000 | 5 | 215\nrun_20261202_0400 | 5 | 101\nrun_20261202_0800 | 5 | 210\nrun_20261202_1200 | 5 | 192\nrun_20261202_1600 | 5 | 197\nrun_20261202_2000 | 5 | 179\nrun_20261203_0000 | 5 | 191\nrun_20261203_0400 | 5 | 111\nrun_20261203_0800 | 5 | 188\nrun_20261203_1200 | 5 | 200\nrun_20261203_1600 | 5 | 202\nrun_20261203_2000 | 5 | 193\nrun_20261204_0000 | 5 | 192\nrun_20261204_0400 | 5 | 96\nrun_20261204_0800 | 5 | 200\nrun_20261204_1200 | 5 | 209\nrun_20261204_1600 | 5 | 212\nrun_20261204_2000 | 5 | 192\nrun_20261205_0000 | 5 | 182\nrun_20261205_0400 | 5 | 107\nrun_20261205_0800 | 5 | 198\nrun_20261205_1200 | 5 | 190\nrun_20261205_1600 | 5 | 177\nrun_20261205_2000 | 5 | 197\nrun_20261206_0000 | 5 | 198\nrun_20261206_0400 | 5 | 35\nrun_20261206_0800 | 5 | 65\nrun_20261206_1200 | 5 | 64\nrun_20261206_1600 | 5 | 74\nrun_20261206_2000 | 5 | 66\nrun_20261207_0000 | 5 | 65\nrun_20261207_0400 | 5 | 113\nrun_20261207_0800 | 5 | 196\nrun_20261207_1200 | 5 | 197\nrun_20261207_1600 | 5 | 176\nrun_20261207_2000 | 5 | 194\nrun_20261208_0000 | 5 | 209\nrun_20261208_0400 | 5 | 103\nrun_20261208_0800 | 5 | 192\nrun_20261208_1200 | 5 | 189\nrun_20261208_1600 | 5 | 194\nrun_20261208_2000 | 5 | 194\nrun_20261209_0000 | 5 | 191\nrun_20261209_0400 | 5 | 105\nrun_20261209_0800 | 5 | 199\nrun_20261209_1200 | 5 | 193",
+      "sha256": "05c4f66e522d8b05152555fda0adf6f829f684cbd83d52cabc8694203b40c3ce"
+    },
+    {
+      "id": "E04",
+      "tool": "read_file",
+      "request": "path=repo/sql/mart_hub_sla.sql",
+      "text": "repo/sql/mart_hub_sla.sql (lines 1-14 of 14)\n1: -- feeds the hub operations dashboard\n2: SELECT e.run_id, e.hub, count(*) AS scan_events,\n3:        count(DISTINCT e.shipment_id) AS shipments_tracked\n4: FROM fct_shipment_events e\n5: WHERE e.run_id = '{{ run_id }}'\n6: GROUP BY e.run_id, e.hub\n7: HAVING count(*) >= 40\n8: -- reviewed 15\n9: -- reviewed 21\n10: -- reviewed 3\n11: -- reviewed 18\n12: -- reviewed 13\n13: -- reviewed 0\n14: -- reviewed 7",
+      "sha256": "bb5ddd502d4269b1f898ee568977099a7f4db39c513165f0597b002ff51d40fc"
+    },
+    {
+      "id": "E05",
+      "tool": "read_file",
+      "request": "path=repo/sql/fct_shipment_events.sql",
+      "text": "repo/sql/fct_shipment_events.sql (lines 1-5 of 5)\n1: -- one row per scan that belongs to a known shipment\n2: SELECT s.scan_id, s.shipment_id, s.hub, s.status, s.scanned_at, p.service, s.run_id\n3: FROM stg_scans s\n4: JOIN raw_shipments_index p ON s.shipment_id = p.shipment_id\n5: WHERE s.run_id = '{{ run_id }}'",
+      "sha256": "10bbb50f61ba604802bd41e7419bf641df716281b8b473c0b182d1cf6c88ac0d"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT hash, ts, author, subject, files FROM git_commits ORDER BY ts DESC LIMIT 20",
+      "text": "hash | ts | author | subject | files\n0f63cca | 2026-12-15 10:58:00 | Asha Pillai | jobs.yaml: follow-up from standup | config/jobs.yaml\n97d245d | 2026-12-15 10:50:00 | Fatima Sheikh | README.md: follow-up from standup | README.md\nb56c64f | 2026-12-15 07:32:00 | Karthik Iyer | partner_api.py: update notes | ingestion/partner_api.py\nbc7c5e9 | 2026-12-15 07:26:00 | Asha Pillai | mart_hub_sla.sql: review comments | sql/mart_hub_sla.sql\nf56d494 | 2026-12-15 07:15:00 | Karthik Iyer | freshness.yaml: small cleanup | monitoring/freshness.yaml\nef1fb24 | 2026-12-14 17:29:00 | Fatima Sheikh | freshness.yaml: add todo | monitoring/freshness.yaml\n0bbe51c | 2026-12-14 15:23:00 | Fatima Sheikh | mart_hub_sla: hide tiny groups | sql/mart_hub_sla.sql\n7e065af | 2026-12-14 12:34:00 | Asha Pillai | README.md: lint | README.md\n5b22296 | 2026-12-14 04:49:00 | Asha Pillai | mart_hub_sla.sql: update notes | sql/mart_hub_sla.sql\n36f98bf | 2026-12-14 01:39:00 | Asha Pillai | load_scans.py: small cleanup | ingestion/load_scans.py\n12d68e1 | 2026-12-13 16:17:00 | Karthik Iyer | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql\n989e4ee | 2026-12-13 12:11:00 | Asha Pillai | fct_revenue.sql: add todo | sql/fct_revenue.sql\nb56cc6b | 2026-12-13 11:39:00 | Fatima Sheikh | freshness.yaml: small cleanup | monitoring/freshness.yaml\ncff783b | 2026-12-13 03:59:00 | Asha Pillai | jobs.yaml: follow-up from standup | config/jobs.yaml\n5cee976 | 2026-12-12 12:50:00 | Karthik Iyer | mart_hub_sla.sql: update notes | sql/mart_hub_sla.sql\n53738a6 | 2026-12-12 10:02:00 | Asha Pillai | load_scans.py: small cleanup | ingestion/load_scans.py\naa03338 | 2026-12-12 08:54:00 | Rahul Menon | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql\n802648d | 2026-12-12 08:42:00 | Fatima Sheikh | fct_revenue.sql: add todo | sql/fct_revenue.sql\n990c6ef | 2026-12-11 12:38:00 | Asha Pillai | freshness.yaml: follow-up from standup | monitoring/freshness.yaml\na654aeb | 2026-12-10 13:35:00 | Karthik Iyer | mart_hub_sla.sql: lint | sql/mart_hub_sla.sql",
+      "sha256": "4d300c3b5fdfcca31a1cdefcfd08c47e788a6717d5257cd2be4309ef62e2b648"
+    },
+    {
+      "id": "E07",
+      "tool": "git_show",
+      "request": "hash=0bbe51c",
+      "text": "commit 0bbe51c  2026-12-14 15:23:00  Fatima Sheikh\nmart_hub_sla: hide tiny groups\n\ndiff --git a/sql/mart_hub_sla.sql b/sql/mart_hub_sla.sql\nindex 325767c..469bf84 100644\n--- a/sql/mart_hub_sla.sql\n+++ b/sql/mart_hub_sla.sql\n@@ -4,6 +4,7 @@ SELECT e.run_id, e.hub, count(*) AS scan_events,\n FROM fct_shipment_events e\n WHERE e.run_id = '{{ run_id }}'\n GROUP BY e.run_id, e.hub\n+HAVING count(*) >= 40\n -- reviewed 15\n -- reviewed 21\n -- reviewed 3\n",
+      "sha256": "b12082dada5cb9c02b07df3e69af78d0e114406dcb099dd848b729f9fd236394"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(DISTINCT hub) hubs, sum(scan_events) ev FROM mart_hub_sla WHERE run_id >= 'run_20261209_1600' GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | hubs | ev\nrun_20261209_1600 | 5 | 198\nrun_20261209_2000 | 5 | 207\nrun_20261210_0000 | 5 | 203\nrun_20261210_0400 | 5 | 115\nrun_20261210_0800 | 5 | 188\nrun_20261210_1200 | 5 | 209\nrun_20261210_1600 | 5 | 201\nrun_20261210_2000 | 5 | 187\nrun_20261211_0000 | 5 | 186\nrun_20261211_0400 | 5 | 102\nrun_20261211_0800 | 5 | 182\nrun_20261211_1200 | 5 | 193\nrun_20261211_1600 | 5 | 201\nrun_20261211_2000 | 5 | 199\nrun_20261212_0000 | 5 | 199\nrun_20261212_0400 | 5 | 109\nrun_20261212_0800 | 5 | 191\nrun_20261212_1200 | 5 | 180\nrun_20261212_1600 | 5 | 201\nrun_20261212_2000 | 5 | 194\nrun_20261213_0000 | 5 | 173\nrun_20261213_0400 | 5 | 36\nrun_20261213_0800 | 5 | 72\nrun_20261213_1200 | 5 | 58\nrun_20261213_1600 | 5 | 73\nrun_20261213_2000 | 5 | 66\nrun_20261214_0000 | 5 | 62\nrun_20261214_0400 | 5 | 109\nrun_20261214_0800 | 5 | 191\nrun_20261214_1200 | 5 | 191\nrun_20261214_2000 | 1 | 44\nrun_20261215_0000 | 1 | 42\nrun_20261215_0800 | 2 | 85\nrun_20261215_1200 | 4 | 169",
+      "sha256": "33b8585a896b5c12dd31150147a7256a9012d1d8228fae970e95af8829a0ddec"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT run_id, hub, count(*) n FROM fct_shipment_events WHERE run_id >= 'run_20261214_0000' GROUP BY run_id, hub HAVING count(*) < 40 ORDER BY run_id, hub LIMIT 40",
+      "text": "run_id | hub | n\nrun_20261214_0000 | BLR | 12\nrun_20261214_0000 | BOM | 12\nrun_20261214_0000 | DEL | 12\nrun_20261214_0000 | HYD | 14\nrun_20261214_0000 | MAA | 12\nrun_20261214_0400 | BLR | 21\nrun_20261214_0400 | BOM | 18\nrun_20261214_0400 | DEL | 23\nrun_20261214_0400 | HYD | 24\nrun_20261214_0400 | MAA | 23\nrun_20261214_0800 | BOM | 34\nrun_20261214_0800 | MAA | 32\nrun_20261214_1200 | BLR | 37\nrun_20261214_1200 | BOM | 39\nrun_20261214_1200 | DEL | 36\nrun_20261214_1200 | MAA | 34\nrun_20261214_1600 | BLR | 33\nrun_20261214_1600 | BOM | 36\nrun_20261214_1600 | DEL | 35\nrun_20261214_1600 | HYD | 38\nrun_20261214_1600 | MAA | 37\nrun_20261214_2000 | BLR | 34\nrun_20261214_2000 | DEL | 34\nrun_20261214_2000 | HYD | 34\nrun_20261214_2000 | MAA | 39\nrun_20261215_0000 | BLR | 37\nrun_20261215_0000 | BOM | 33\nrun_20261215_0000 | HYD | 33\nrun_20261215_0000 | MAA | 36\nrun_20261215_0400 | BLR | 21\nrun_20261215_0400 | BOM | 21\nrun_20261215_0400 | DEL | 24\nrun_20261215_0400 | HYD | 22\nrun_20261215_0400 | MAA | 24\nrun_20261215_0800 | BLR | 38\nrun_20261215_0800 | BOM | 35\nrun_20261215_0800 | HYD | 36\nrun_20261215_1200 | BOM | 37",
+      "sha256": "dd8c83cf52b6d6a6d74204c399883867e0738f9929a6c212c392ec18b6c61062"
+    },
+    {
+      "id": "E10",
+      "tool": "prediction",
+      "request": "P01 for S1: In run_20261215_0000 the upstream fct_shipment_events still has all 5 hubs, so the hubs are lost in the mart and not upstream.\nsetup: -\nsql: SELECT count(DISTINCT hub) FROM fct_shipment_events WHERE run_id = 'run_20261215_0000'\nexpected {'op': '==', 'value': 5}",
+      "text": "actual value = 5 -> passed",
+      "sha256": "ffd90356fa603015b29638d4f72585fd14b98734234d7587f8467af12ac1e7e6"
+    },
+    {
+      "id": "E11",
+      "tool": "prediction",
+      "request": "P02 for S1: Without the HAVING filter, mart_hub_sla would show all 5 hubs in every run from run_20261214_1600 onward. This is checked on a copy of the same query run directly on fct_shipment_events.\nsetup: -\nsql: SELECT count(*) FROM (SELECT run_id, hub FROM fct_shipment_events WHERE run_id >= 'run_20261214_1600' GROUP BY run_id, hub) g\nexpected {'op': '==', 'value': 35}",
+      "text": "actual value = 30 -> failed",
+      "sha256": "5d7e7469167b641a2bbd4b27bff82dd8c27a28ae9047042ef9b72d913a7bb543"
+    },
+    {
+      "id": "E12",
+      "tool": "prediction",
+      "request": "P03 for S1: For runs from run_20261214_1600 onward, the number of hub groups in fct_shipment_events with at least 40 scans equals the number of rows actually in mart_hub_sla for those runs, so the HAVING filter alone explains every missing hub.\nsetup: -\nsql: SELECT (SELECT count(*) FROM (SELECT run_id, hub FROM fct_shipment_events WHERE run_id >= 'run_20261214_1600' GROUP BY run_id, hub HAVING count(*) >= 40) g) - (SELECT count(*) FROM mart_hub_sla WHERE run_id >= 'run_20261214_1600')\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E13",
+      "tool": "prediction",
+      "request": "P04 for S1: Before the HAVING commit (runs up to run_20261214_1200), mart_hub_sla kept groups with fewer than 40 scans, so the mart has rows whose scan_events is below 40.\nsetup: -\nsql: SELECT count(*) FROM mart_hub_sla WHERE run_id <= 'run_20261214_1200' AND scan_events < 40\nexpected {'op': '>', 'value': 0}",
+      "text": "actual value = 303 -> passed",
+      "sha256": "99db812ead6ec635b976aedaa25d68ebd3475bf15d00cd2b46275929e3ecf303"
+    },
+    {
+      "id": "E14",
+      "tool": "prediction",
+      "request": "P05 for S1: From run_20261214_1600 onward, exactly 22 of the 30 hub groups in fct_shipment_events have fewer than 40 scans, which is the number the HAVING filter removes.\nsetup: -\nsql: SELECT count(*) FROM (SELECT run_id, hub FROM fct_shipment_events WHERE run_id >= 'run_20261214_1600' GROUP BY run_id, hub HAVING count(*) < 40) g\nexpected {'op': '==', 'value': 22}",
+      "text": "actual value = 22 -> passed",
+      "sha256": "f13339476b93809c500f02949c987c27b20e501353f432fb2c038dfa2d547d79"
+    },
+    {
+      "id": "E15",
+      "tool": "prediction",
+      "request": "P06 for S1: From run_20261214_1600 onward the mart holds exactly 8 hub rows, so 30 groups minus 22 filtered equals 8.\nsetup: -\nsql: SELECT count(*) FROM mart_hub_sla WHERE run_id >= 'run_20261214_1600'\nexpected {'op': '==', 'value': 8}",
+      "text": "actual value = 8 -> passed",
+      "sha256": "89e2da2bbad0925c2737f431f58875580ada5b53603228490f38ffd6b8db93d3"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 82.4,
+    "tool_calls": 15,
+    "calls": 7,
+    "input_tokens": 74166,
+    "output_tokens": 9841
+  }
+}

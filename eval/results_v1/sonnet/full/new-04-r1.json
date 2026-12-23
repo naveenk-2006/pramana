@@ -1,0 +1,21 @@
+{
+ "incident": "new-04",
+ "fault": "usd_rates",
+ "split": "set_b",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The partner API /v2/rates feed, loaded by ingest_rates, delivered EXPRESS inr_per_kg values of 1.08-1.21 instead of 95.0-106.4 from run_20261207_1600. FREIGHT and STANDARD were unchanged. No commit touched ingestion code or config in the window.",
+ "summary": "The partner rates API started returning EXPRESS inr_per_kg values of 1.08-1.21 instead of 95.0-106.4 from run_20261207_1600. fct_revenue multiplies weight_kg by this rate, so mart_revenue is understated while shipment counts stay normal. FREIGHT and STANDARD rates, the SQL logic, and the ingestion code and config did not change.",
+ "model": "claude-sonnet-5-5",
+ "calls": 9,
+ "input_tokens": 118872,
+ "output_tokens": 13150,
+ "seconds": 110.9,
+ "tool_calls": 26,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

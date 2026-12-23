@@ -1,0 +1,21 @@
+{
+ "incident": "final-07",
+ "fault": "alert_storm",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "MEDIUM",
+ "root_cause": "max_connections patched from 200 to 20",
+ "summary": "The shipments-db instance was patched at 11:26 by [EMAIL-0adc], cutting max_connections from 200 to 20. ingest_shipments has failed on all three attempts since 12:00, after succeeding at 08:00 with 127 rows, so raw_shipments and everything downstream stopped updating.",
+ "model": "claude-haiku-5-5",
+ "calls": 21,
+ "input_tokens": 459717,
+ "output_tokens": 25597,
+ "seconds": 136.0,
+ "tool_calls": 62,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

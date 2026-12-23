@@ -1,0 +1,21 @@
+{
+ "incident": "final-04",
+ "fault": "slots_without_logs",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "undetermined",
+ "verdict": "undetermined",
+ "right": true,
+ "confidence": "LOW",
+ "root_cause": "unknown: fct_shipment_events attempts fail from run_20261214_2000 with 0 rows written; the error text is not available",
+ "summary": "fct_shipment_events has failed on every attempt in each run since run_20261214_2000, writing 0 rows, which makes mart_hub_sla and export_tracking_portal upstream_failed. The last good run was run_20261214_1600 with 206 rows. The cause of the failure is not visible: logs are unavailable and no commit or config change explains it, so this is undetermined.",
+ "model": "claude-haiku-5-5",
+ "calls": 22,
+ "input_tokens": 612511,
+ "output_tokens": 28061,
+ "seconds": 155.5,
+ "tool_calls": 84,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

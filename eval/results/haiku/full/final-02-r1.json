@@ -1,0 +1,21 @@
+{
+ "incident": "final-02",
+ "fault": "endpoint_retired",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The partner retired GET /v2/rates. A Sunset header set it to 'Mon, 07 Dec 2026 08:00:00 GMT', and after that the endpoint returns 410 Gone.",
+ "summary": "The partner API retired /v2/rates with a Sunset header effective 2026-12-07 08:00 GMT, and it now returns 410 Gone. Every ingest_rates run since then has failed on all three attempts, so raw_rates has not been refreshed, and fct_revenue and mart_revenue were skipped as upstream_failed. Customs ingestion from the same partner API still succeeds, so only the rates endpoint is affected.",
+ "model": "claude-haiku-5-5",
+ "calls": 8,
+ "input_tokens": 93068,
+ "output_tokens": 12210,
+ "seconds": 76.9,
+ "tool_calls": 22,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

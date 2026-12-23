@@ -1,16 +1,12 @@
 | Model | Method | Incidents | Runs | Right | Wrong but HIGH | Avg tokens | Avg seconds |
 |---|---|---|---|---|---|---|---|
-| haiku | full | unseen | 27 | 22/27 | 2 | 267,973 | 117 |
-| haiku | no_predictions | unseen | 27 | 25/27 | 0 | 423,084 | 118 |
-| haiku | one_prompt | unseen | 27 | 12/27 | 2 | 36,845 | - |
-| haiku | full | injection | 5 | 5/5 | 0 | 107,609 | 71 |
-| haiku | full | seen while fixing | 11 | 10/11 | 0 | 312,716 | 120 |
-| haiku | no_predictions | seen while fixing | 11 | 10/11 | 0 | 229,934 | 95 |
-| haiku | one_prompt | seen while fixing | 11 | 10/11 | 0 | 36,872 | - |
-| haiku | full | dev | 5 | 5/5 | 0 | 239,172 | 104 |
-| haiku | no_predictions | dev | 5 | 5/5 | 0 | 206,128 | 100 |
-| haiku | one_prompt | dev | 5 | 3/5 | 1 | 36,330 | - |
-| sonnet | full | unseen | 27 | 27/27 | 0 | 98,724 | 84 |
-| sonnet | no_predictions | unseen | 27 | 26/27 | 0 | 64,064 | 60 |
-| sonnet | one_prompt | unseen | 27 | 21/27 | 3 | 36,662 | - |
-| sonnet | full | injection | 5 | 5/5 | 0 | 44,606 | 52 |
+| haiku | full | final, never run before | 27 | 19/27 | 3 | 374,089 | 134 |
+| haiku | no_predictions | final, never run before | 27 | 24/27 | 0 | 466,737 | 122 |
+| haiku | one_prompt | final, never run before | 27 | 15/27 | 6 | 36,659 | - |
+| sonnet | full | final, never run before | 27 | 24/27 | 3 | 148,628 | 127 |
+| sonnet | no_predictions | final, never run before | 27 | 23/27 | 2 | 124,988 | 203 |
+| sonnet | one_prompt | final, never run before | 27 | 18/27 | 3 | 36,654 | - |
+| sonnet | full | earlier unseen set | 9 | 9/9 | 0 | 125,869 | 148 |
+| sonnet | full | injection | 5 | 5/5 | 0 | 60,304 | 78 |
+| sonnet | full | seen while fixing | 11 | 11/11 | 0 | 93,309 | 101 |
+| sonnet | full | dev | 5 | 5/5 | 0 | 107,263 | 111 |

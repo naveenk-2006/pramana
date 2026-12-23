@@ -1,0 +1,21 @@
+{
+ "incident": "final-06",
+ "fault": "paused_pipeline",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The DAG was paused (is_paused false -> true) via composer.dags.patch, so no new scheduled runs happened after run_20261207_2000. Nothing failed, which explains why Airflow shows no failed tasks, but mart_hub_sla and the other marts have not been refreshed since. Commits in the window only touch comments, so they are not the cause.",
+ "summary": "The latest run in job_runs, mart_hub_sla and mart_revenue is run_20261207_2000, which finished at about 20:11 on 2026-12-07. The signal came on 2026-12-09 16:48, and the pipeline has run every 4 hours, so about 10 runs are missing. The audit log shows the parcel_pipeline DAG was paused at 2026-12-07 22:47, which matches the stale dashboard with no failed tasks. Unpausing the DAG and backfilling the missed runs should fix it. The identity that paused it should be checked to see if the pause was intentional.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 35831,
+ "output_tokens": 398,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

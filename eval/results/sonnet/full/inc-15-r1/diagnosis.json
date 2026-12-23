@@ -1,0 +1,699 @@
+{
+  "incident": "inc-15",
+  "signal": {
+    "signal_id": "SIG-3951",
+    "raised_at": "2026-12-17 12:48:00",
+    "source": "support-desk",
+    "component": "export_tracking_portal",
+    "message": "Customer tracking portal shows data older than 4 hours.",
+    "alert": "A1"
+  },
+  "alerts": [
+    {
+      "signal_id": "SIG-3951",
+      "raised_at": "2026-12-17 12:48:00",
+      "source": "support-desk",
+      "component": "export_tracking_portal",
+      "message": "Customer tracking portal shows data older than 4 hours.",
+      "alert": "A1"
+    }
+  ],
+  "repeated_alerts": {},
+  "answer": {
+    "harm": "yes",
+    "verdict": "incident",
+    "suspect": "S1",
+    "domain": "auth, permissions or connectivity",
+    "severity": "high",
+    "severity_reason": "The customer-facing tracking portal has had no refresh since 08:10 and all 3 export attempts at 12:10 failed, so the data was over 4 hours old when the ticket came in. Nothing fixes it until the role is restored.",
+    "severity_factors": {
+      "criticality": {
+        "text": "Customer tracking portal is fed by the export of mart_hub_sla",
+        "evidence": [
+          "E01",
+          "E12"
+        ]
+      },
+      "freshness": {
+        "text": "Last successful export started 2026-12-17 08:10:43; the support ticket at 12:48 reports data older than 4 hours",
+        "evidence": [
+          "E08",
+          "E01"
+        ]
+      }
+    },
+    "symptom": "Customer tracking portal shows data older than 4 hours.",
+    "first_affected": "export_tracking_portal",
+    "summary": "At 10:40 the roles/bigquery.dataViewer role was removed from sa-export on the parcel-prod marts dataset. The next export_tracking_portal run at 12:10 got 403 on mart_hub_sla in all 3 attempts and wrote 0 rows, so the portal went stale. The batch-size commit at 11:05 is not the cause, because the errors are permission errors and other service accounts are unaffected.",
+    "root_cause": {
+      "component": "parcel-prod/datasets/marts",
+      "what": "SetIamPolicy REMOVE of roles/bigquery.dataViewer for serviceAccount:sa-export@parcel-prod on parcel-prod/datasets/marts, so sa-export lost bigquery.tables.getData on mart_hub_sla",
+      "when": "2026-12-17 10:40:00",
+      "origin": "change",
+      "evidence": [
+        "E04"
+      ],
+      "quote": "roles/bigquery.dataViewer"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-17 10:40:00",
+        "component": "parcel-prod/datasets/marts",
+        "event": "dataViewer role removed for sa-export via SetIamPolicy",
+        "evidence": [
+          "E04"
+        ],
+        "quote": "REMOVE"
+      },
+      {
+        "ts": "2026-12-17 12:11:28",
+        "component": "export_tracking_portal",
+        "event": "Attempt 1 failed with 403 Access Denied on marts.mart_hub_sla (missing bigquery.tables.getData)",
+        "evidence": [
+          "E12"
+        ],
+        "quote": "403 Access Denied"
+      },
+      {
+        "ts": "2026-12-17 12:21:28",
+        "component": "export_tracking_portal",
+        "event": "Attempt 3 of 3 failed, job ended failed with 0 rows written, portal not refreshed",
+        "evidence": [
+          "E12"
+        ],
+        "quote": "Attempt 3 failed"
+      }
+    ],
+    "claims": [
+      {
+        "text": "The audit log shows roles/bigquery.dataViewer was removed from sa-export on the marts dataset at 10:40 on 2026-12-17.",
+        "evidence": [
+          "E04"
+        ],
+        "quote": "REMOVE"
+      },
+      {
+        "text": "All three export attempts failed with a 403 permission error on mart_hub_sla, and no error mentioned batch size or timeout.",
+        "evidence": [
+          "E12",
+          "E09"
+        ],
+        "quote": "403 Access Denied"
+      },
+      {
+        "text": "After 10:40 only sa-export runs failed (3 failures); sa-ingest, sa-partner and sa-transform runs succeeded.",
+        "evidence": [
+          "E10"
+        ],
+        "quote": "sa-ingest | success | 6"
+      },
+      {
+        "text": "No export_tracking_portal run failed before the role removal, so the first failure is the first run after it.",
+        "evidence": [
+          "E11"
+        ],
+        "quote": "actual value = 0"
+      },
+      {
+        "text": "The batch_rows change from 2000 to 1000 at 11:05 cannot produce a permission error; the S2 test failed.",
+        "evidence": [
+          "E07",
+          "E09"
+        ],
+        "quote": "batch_rows: 1000"
+      },
+      {
+        "text": "The last successful export started at 08:10:43 and the failed runs wrote 0 rows, which explains the stale portal.",
+        "evidence": [
+          "E08"
+        ],
+        "quote": "2026-12-17 08:10:43"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S2",
+        "why": "The batch_rows 2000 to 1000 change in commit af0f059 does not explain a 403 bigquery.tables.getData error. All export errors were 403 and none mentioned batch size or timeout (P01), so S2 failed."
+      }
+    ],
+    "impact": "export_tracking_portal failed in 3 of 3 attempts at run_20261217_1200 (12:10:48 to 12:21:28) with 0 rows written. The portal has had no update since the 08:10 run. Other service accounts are unaffected.",
+    "missing_evidence": [
+      "Who removed the role and why (the principal is redacted in the audit event)",
+      "Confirmation that restoring the role makes the next export succeed"
+    ],
+    "assumptions": [
+      "The export runs every 4 hours (00:10, 04:10, 08:10, 12:10), so no run happened between the 10:40 removal and 12:10",
+      "The audit event is accurate and was not reverted before 12:10"
+    ],
+    "other_events": [
+      {
+        "ts": "2026-12-17 11:05:00",
+        "component": "config/jobs.yaml",
+        "event": "Commit af0f059 reduced export batch_rows from 2000 to 1000; not the cause of the 403",
+        "evidence": [
+          "E07"
+        ]
+      },
+      {
+        "ts": "2026-12-11 12:00:00",
+        "component": "parcel-archive",
+        "event": "Bucket lifecycle set to 90 days; unrelated to the export",
+        "evidence": [
+          "E04"
+        ]
+      }
+    ],
+    "alert_groups": [
+      {
+        "alerts": [
+          "A1"
+        ],
+        "kind": "main",
+        "why": "The stale portal comes directly from the failed export_tracking_portal runs caused by the removed role",
+        "evidence": [
+          "E01",
+          "E12"
+        ]
+      }
+    ]
+  },
+  "impact": {
+    "first_affected": "export_tracking_portal",
+    "broken": [
+      "export_tracking_portal"
+    ],
+    "downstream": [
+      "customer_tracking_portal"
+    ],
+    "upstream": [
+      "cloud-storage",
+      "fct_shipment_events",
+      "ingest_scans_blr",
+      "ingest_scans_bom",
+      "ingest_scans_del",
+      "ingest_scans_hyd",
+      "ingest_scans_maa",
+      "ingest_shipments",
+      "mart_hub_sla",
+      "raw_scans",
+      "raw_shipments",
+      "raw_shipments_index",
+      "shipments-db",
+      "stg_scans"
+    ],
+    "end_consumers": [
+      "customer_tracking_portal"
+    ],
+    "downstream_count": 1,
+    "minutes_before_alert": 128,
+    "graph": {
+      "edges": [
+        [
+          "cloud-storage",
+          "ingest_scans_blr"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_bom"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_del"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_hyd"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_maa"
+        ],
+        [
+          "export_tracking_portal",
+          "customer_tracking_portal"
+        ],
+        [
+          "fct_revenue",
+          "mart_revenue"
+        ],
+        [
+          "fct_shipment_events",
+          "mart_hub_sla"
+        ],
+        [
+          "ingest_customs",
+          "raw_customs"
+        ],
+        [
+          "ingest_rates",
+          "raw_rates"
+        ],
+        [
+          "ingest_scans_blr",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_bom",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_del",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_hyd",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_maa",
+          "raw_scans"
+        ],
+        [
+          "ingest_shipments",
+          "raw_shipments"
+        ],
+        [
+          "mart_hub_sla",
+          "export_tracking_portal"
+        ],
+        [
+          "mart_hub_sla",
+          "operations_dashboard"
+        ],
+        [
+          "mart_revenue",
+          "finance_report"
+        ],
+        [
+          "partner-api",
+          "ingest_customs"
+        ],
+        [
+          "partner-api",
+          "ingest_rates"
+        ],
+        [
+          "raw_customs",
+          "customs_worklist"
+        ],
+        [
+          "raw_rates",
+          "fct_revenue"
+        ],
+        [
+          "raw_scans",
+          "stg_scans"
+        ],
+        [
+          "raw_shipments",
+          "raw_shipments_index"
+        ],
+        [
+          "raw_shipments",
+          "stg_shipments"
+        ],
+        [
+          "raw_shipments_index",
+          "fct_shipment_events"
+        ],
+        [
+          "shipments-db",
+          "ingest_shipments"
+        ],
+        [
+          "stg_scans",
+          "fct_shipment_events"
+        ],
+        [
+          "stg_shipments",
+          "fct_revenue"
+        ]
+      ],
+      "signal": [
+        "export_tracking_portal"
+      ]
+    }
+  },
+  "timeline": [
+    {
+      "ts": "2026-12-11 12:00:00",
+      "component": "parcel-archive",
+      "event": "Bucket lifecycle set to 90 days; unrelated to the export",
+      "evidence": [
+        "E04"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-17 10:40:00",
+      "component": "parcel-prod/datasets/marts",
+      "event": "dataViewer role removed for sa-export via SetIamPolicy",
+      "evidence": [
+        "E04"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-17 11:05:00",
+      "component": "config/jobs.yaml",
+      "event": "Commit af0f059 reduced export batch_rows from 2000 to 1000; not the cause of the 403",
+      "evidence": [
+        "E07"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-17 12:11:28",
+      "component": "export_tracking_portal",
+      "event": "Attempt 1 failed with 403 Access Denied on marts.mart_hub_sla (missing bigquery.tables.getData)",
+      "evidence": [
+        "E12"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-17 12:21:28",
+      "component": "export_tracking_portal",
+      "event": "Attempt 3 of 3 failed, job ended failed with 0 rows written, portal not refreshed",
+      "evidence": [
+        "E12"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-17 12:48:00",
+      "component": "export_tracking_portal",
+      "event": "Alert A1: Customer tracking portal shows data older than 4 hours.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "permission_change",
+    "title": "Restore roles/bigquery.dataViewer for sa-export on parcel-prod marts dataset",
+    "why": "At 10:40 the SetIamPolicy REMOVE took roles/bigquery.dataViewer from sa-export on the marts dataset (E04). sa-export therefore lost bigquery.tables.getData on mart_hub_sla, and export_tracking_portal got 403 in 3 of 3 attempts at 12:10 and wrote 0 rows. Restoring only that role removes the cause. The 11:05 batch-size commit is not involved, so no code change is proposed.",
+    "target": {
+      "repository": "parcel-prod",
+      "path": "parcel-prod/datasets/marts",
+      "component": "sa-export IAM binding"
+    },
+    "steps": [
+      "Owner of the parcel-prod IAM policy: check in the audit log (E04) who made the 10:40 change and whether it was intentional, for example a least-privilege clean-up or a mistake. If it was a deliberate clean-up, confirm with that person before restoring.",
+      "Owner: grant roles/bigquery.dataViewer to serviceAccount:sa-export@parcel-prod on the dataset parcel-prod:marts only, at dataset level. Do not grant it at project level and do not add any other role.",
+      "If sa-export has no bigquery.jobUser role in the project, do not add one. It was not removed, and the failure was getData on the table, not job creation.",
+      "Find out why the policy was changed. If an automation or Terraform removed the binding, fix that source so it does not remove the role again at the next apply.",
+      "After the role is back, have the engineer trigger export_tracking_portal again (see data_repair) and run the validation checks."
+    ],
+    "data_repair": "No wrong rows are stored, since the failed run wrote 0 rows. The portal is missing every update since the 08:10 run. After the role is restored, rerun export_tracking_portal for run_20261217_1200 first. Then rerun any scheduled runs after 12:10 that were skipped or failed, in time order, oldest first. If the export reads the current state of mart_hub_sla, one successful run is enough to bring the portal up to date. Check that mart_hub_sla itself is fresh before the rerun.",
+    "risks": [
+      {
+        "risk": "The role removal was intentional (security review) and restoring it reverses that decision.",
+        "mitigation": "Confirm with the author of the 10:40 change before granting it. Grant only dataViewer on the marts dataset, which is the least right the export needs."
+      },
+      {
+        "risk": "The binding is managed by Terraform or another automation and a manual grant gets reverted at the next apply.",
+        "mitigation": "Make the change in the source of truth, or update it there as well, and check the policy again after the next apply."
+      },
+      {
+        "risk": "The rerun may still fail if other rights are also missing, for example on the portal destination.",
+        "mitigation": "Read the error of the rerun. A new 403 on a different resource means a second missing right, which should be reported to the owner and not widened broadly."
+      }
+    ],
+    "validation": [
+      "Dataset marts IAM policy lists roles/bigquery.dataViewer for serviceAccount:sa-export@parcel-prod (expect 1 binding).",
+      "The rerun of export_tracking_portal finishes with status success on attempt 1, with no 403 in its logs (expect 0 errors).",
+      "Rows written by the rerun are greater than 0 and match the row count of mart_hub_sla for the exported window.",
+      "customer_tracking_portal shows a last-updated time after the rerun, no longer the 08:10 run.",
+      "The next scheduled export_tracking_portal run succeeds on its own."
+    ],
+    "rollback": [
+      "If the role should not have been restored (confirmed intentional removal), remove the roles/bigquery.dataViewer binding for sa-export on marts again and find another approved way to give the export read access.",
+      "Roll back also if the rerun shows sa-export reading tables other than the ones the export needs. In that case, narrow the grant to the specific table instead."
+    ],
+    "alternatives": [
+      {
+        "option": "Revert the batch-size commit from 11:05",
+        "why_not": "The errors are 403 permission errors, other service accounts are unaffected, and the commit is not the cause. A revert would remove harmless changes and fix nothing."
+      },
+      {
+        "option": "Grant sa-export a wider role such as bigquery.admin or dataViewer at project level",
+        "why_not": "It gives more than was removed. Only the single removed role on the marts dataset should be given back."
+      },
+      {
+        "option": "Switch export_tracking_portal to another service account that already has access",
+        "why_not": "It hides the permission problem, changes the identity used in audits, and may give the export more rights than it needs."
+      },
+      {
+        "option": "Wait for the next scheduled run",
+        "why_not": "The run will keep failing with 403 until the role is restored, and the portal is already stale."
+      }
+    ],
+    "diff": "",
+    "checks": [],
+    "open_problems": [],
+    "what_if": []
+  },
+  "sources": {
+    "available": [
+      "logs",
+      "change history (git)",
+      "code or SQL files",
+      "configuration files",
+      "source data and tables",
+      "job execution history",
+      "audit events",
+      "metrics",
+      "past incidents"
+    ],
+    "unavailable": []
+  },
+  "playbooks": [
+    "auth_connectivity"
+  ],
+  "suspicious_text": [],
+  "loops": [],
+  "question": null,
+  "confidence": "HIGH",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "6 claims and 3 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "2 passed, 0 failed for S1"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": true,
+      "detail": "0 failed, 0 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S2; still open: S0"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: change"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": true,
+      "detail": "every step is linked"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "dataViewer role removed from sa-export on marts dataset",
+      "component": "export_tracking_portal",
+      "mechanism": "SetIamPolicy at 2026-12-17 10:40 removed roles/bigquery.dataViewer from sa-export on parcel-prod marts, so the export job gets 403 on bigquery.tables.getData for mart_hub_sla and the portal stops updating.",
+      "passed": 2,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S2",
+      "title": "Config change to export batch size broke the export job",
+      "component": "export_tracking_portal",
+      "mechanism": "Commit af0f059 (smaller batches) in config/jobs.yaml changed the export job settings so the job fails, leaving the portal stale.",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 1
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S1",
+      "statement": "Every error logged by export_tracking_portal is a 403 permission error; none mention batch size or timeout.",
+      "sql": "SELECT count(*) FROM logs WHERE component = 'export_tracking_portal' AND severity ILIKE 'error' AND message NOT LIKE '%403%'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "9906c60a3f0e5474ab43d1a6837ffd8ce46de4e36d56e9dc7f1504c7e2b52d9b",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E09"
+    },
+    {
+      "id": "P02",
+      "suspect": "S1",
+      "statement": "No export_tracking_portal run failed before the IAM role removal at 10:40, including the runs after the 2026-12-12 batch commit, so the first failure is the first run after the removal.",
+      "sql": "SELECT count(*) FROM job_runs WHERE task = 'export_tracking_portal' AND state = 'failed' AND started_at < '2026-12-17 10:40:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "9906c60a3f0e5474ab43d1a6837ffd8ce46de4e36d56e9dc7f1504c7e2b52d9b",
+      "peeked": false,
+      "seal": "d63b9d25a3a0b7b49c42e458c8788e2b932e9fa6f177b62e64d79ed585ae3e3a",
+      "value": "0",
+      "result": "passed",
+      "evidence": "E11"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "{\n \"signal_id\": \"SIG-3951\",\n \"raised_at\": \"2026-12-17 12:48:00\",\n \"source\": \"support-desk\",\n \"component\": \"export_tracking_portal\",\n \"message\": \"Customer tracking portal shows data older than 4 hours.\",\n \"alert\": \"A1\"\n}",
+      "sha256": "aba80f39e2ccb27f44a4a48102cba52afc019375fad19a292c95ed8bc54301ff"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (2 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (10123 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15975 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (4 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1442 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3085 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16275 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (10123 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15975 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (10123 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "b1e7a426ad5722c39a6ae7af4b73985e7583a0be35a9b444e394e6bf2fd09865"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "text": "job_runs: in run_20261217_1200: export_tracking_portal failed x3\nlogs: 3 errors from export_tracking_portal, first 2026-12-17 12:11:28, last 2026-12-17 12:21:28, latest: Attempt 3 failed: 403 Access Denied: Table parcel-prod:marts.mart_hub_sla: User does not have bigquery.tables.getData permission",
+      "sha256": "32db881f08f2a64d018268d0d0ac05b2b9117f071c42e86bfdabea50f3e7e49d"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT * FROM audit_events ORDER BY event_time",
+      "text": "event_time | principal | method | resource | detail\n2026-12-11 12:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}\n2026-12-17 10:40:00 | [EMAIL-7129] | SetIamPolicy | parcel-prod/datasets/marts | {\"action\": \"REMOVE\", \"role\": \"roles/bigquery.dataViewer\", \"member\": \"serviceAccount:sa-export@parcel-prod\"}",
+      "sha256": "911fc810aa4fa7681aa626187b392f405bb574ddf944b5dd91b3a5f517953fbf"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT repo, hash, ts, author, subject, files FROM git_commits ORDER BY ts",
+      "text": "repo | hash | ts | author | subject | files\nrepo | a28cecf | 2026-11-11 12:00:00 | Asha Pillai | initial platform import | README.md, config/catalog.yaml, config/jobs.yaml, config/lineage.json, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, ingestion/requirements.txt, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, \nrepo | 45dec88 | 2026-12-08 10:00:00 | Asha Pillai | readme: add owner | README.md\nrepo | 2be0021 | 2026-12-12 07:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml\nrepo | af0f059 | 2026-12-17 11:05:00 | Rahul Menon | export: smaller batches | config/jobs.yaml",
+      "sha256": "2483e98366e718bee0c847f0b516f31ead159ef4460e077b0a27304b85867e10"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT task, service_account, state, count(*) AS n, min(started_at) AS first_start, max(started_at) AS last_start FROM job_runs WHERE task = 'export_tracking_portal' GROUP BY task, service_account, state ORDER BY first_start",
+      "text": "task | service_account | state | n | first_start | last_start\nexport_tracking_portal | sa-export | success | 95 | 2026-12-01 16:11:50 | 2026-12-17 08:10:43\nexport_tracking_portal | sa-export | failed | 3 | 2026-12-17 12:10:48 | 2026-12-17 12:20:48",
+      "sha256": "9a88f50b0d03d1a1ef8bc4194547a2a4fae26b32c8bdad314c6aae791b148292"
+    },
+    {
+      "id": "E07",
+      "tool": "git_show",
+      "request": "hash=af0f059",
+      "text": "commit af0f059  2026-12-17 11:05:00  Rahul Menon\nexport: smaller batches\n\ndiff --git a/config/jobs.yaml b/config/jobs.yaml\nindex 38daf1a..e6c3348 100644\n--- a/config/jobs.yaml\n+++ b/config/jobs.yaml\n@@ -30,5 +30,5 @@ fct_revenue:\n export_tracking_portal:\n   service_account: sa-export\n   target: tracking-portal\n-  batch_rows: 2000\n+  batch_rows: 1000\n   timeout_seconds: 300\n",
+      "sha256": "aabe3b5e98340416353d3cbbda93d99e55d0506ba61a6a21cccad91aa9e7bee0"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT task, state, started_at, ended_at, rows_written, attempt FROM job_runs WHERE task = 'export_tracking_portal' AND started_at >= '2026-12-17 00:00:00' ORDER BY started_at",
+      "text": "task | state | started_at | ended_at | rows_written | attempt\nexport_tracking_portal | success | 2026-12-17 00:11:13 | 2026-12-17 00:11:53 | 5 | 1\nexport_tracking_portal | success | 2026-12-17 04:11:15 | 2026-12-17 04:11:55 | 5 | 1\nexport_tracking_portal | success | 2026-12-17 08:10:43 | 2026-12-17 08:11:23 | 5 | 1\nexport_tracking_portal | failed | 2026-12-17 12:10:48 | 2026-12-17 12:11:28 | 0 | 1\nexport_tracking_portal | failed | 2026-12-17 12:15:48 | 2026-12-17 12:16:28 | 0 | 2\nexport_tracking_portal | failed | 2026-12-17 12:20:48 | 2026-12-17 12:21:28 | 0 | 3",
+      "sha256": "a562ae47815bf92c44cf494a4a9d62d31913499cffb6940b53416bf73592c611"
+    },
+    {
+      "id": "E09",
+      "tool": "prediction",
+      "request": "P01 for S1: Every error logged by export_tracking_portal is a 403 permission error; none mention batch size or timeout.\nsetup: -\nsql: SELECT count(*) FROM logs WHERE component = 'export_tracking_portal' AND severity ILIKE 'error' AND message NOT LIKE '%403%'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT service_account, state, count(*) AS n, min(started_at) AS first_start, max(started_at) AS last_start FROM job_runs WHERE started_at >= '2026-12-17 10:40:00' GROUP BY service_account, state ORDER BY service_account, state",
+      "text": "service_account | state | n | first_start | last_start\nsa-export | failed | 3 | 2026-12-17 12:10:48 | 2026-12-17 12:20:48\nsa-ingest | success | 6 | 2026-12-17 12:00:20 | 2026-12-17 12:01:35\nsa-partner | success | 2 | 2026-12-17 12:01:50 | 2026-12-17 12:02:05\nsa-transform | success | 6 | 2026-12-17 12:05:20 | 2026-12-17 12:10:29",
+      "sha256": "103ed4b65ed54c7d2379530d5a9ec0e8821e715e0c100903454764cb8e87f462"
+    },
+    {
+      "id": "E11",
+      "tool": "prediction",
+      "request": "P02 for S1: No export_tracking_portal run failed before the IAM role removal at 10:40, including the runs after the 2026-12-12 batch commit, so the first failure is the first run after the removal.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE task = 'export_tracking_portal' AND state = 'failed' AND started_at < '2026-12-17 10:40:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E12",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts >= '2026-12-17 10:00:00' AND (severity ILIKE 'error' OR severity ILIKE 'warn%' OR component = 'export_tracking_portal') ORDER BY ts LIMIT 40",
+      "text": "ts | severity | component | message\n2026-12-17 12:10:48 | INFO | export_tracking_portal | Starting attempt 1 of 3\n2026-12-17 12:11:28 | ERROR | export_tracking_portal | Attempt 1 failed: 403 Access Denied: Table parcel-prod:marts.mart_hub_sla: User does not have bigquery.tables.getData permission\n2026-12-17 12:15:48 | INFO | export_tracking_portal | Starting attempt 2 of 3\n2026-12-17 12:16:28 | ERROR | export_tracking_portal | Attempt 2 failed: 403 Access Denied: Table parcel-prod:marts.mart_hub_sla: User does not have bigquery.tables.getData permission\n2026-12-17 12:20:48 | INFO | export_tracking_portal | Starting attempt 3 of 3\n2026-12-17 12:21:28 | ERROR | export_tracking_portal | Attempt 3 failed: 403 Access Denied: Table parcel-prod:marts.mart_hub_sla: User does not have bigquery.tables.getData permission",
+      "sha256": "06d0a93010b4e8de35213669dda6408ef0f45e4b968e3968a11e1b6895726c40"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0,
+    "blocked_requests": []
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 79.7,
+    "tool_calls": 12,
+    "calls": 6,
+    "input_tokens": 46706,
+    "output_tokens": 8616,
+    "cpu_seconds": 12.0,
+    "peak_memory_mb": 242,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

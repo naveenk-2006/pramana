@@ -1,0 +1,21 @@
+{
+ "incident": "inc-11",
+ "fault": "expired_key",
+ "split": "dev",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Service account key k-51f0 for sa-partner reached its validBeforeTime of 2026-12-15 07:25:00 and no replacement key was issued, so partner-api no longer accepts the account.",
+ "summary": "The service account key k-51f0 for sa-partner was valid only until 2026-12-15 07:25:00 and was not replaced. After that time partner-api rejected sa-partner with invalid_grant, so ingest_rates and ingest_customs, which both use sa-partner, failed. fct_revenue and mart_revenue were then upstream_failed. Jobs on sa-ingest kept succeeding.",
+ "model": "claude-sonnet-5-5",
+ "calls": 8,
+ "input_tokens": 61490,
+ "output_tokens": 11235,
+ "seconds": 90.6,
+ "tool_calls": 15,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

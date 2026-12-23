@@ -1,0 +1,21 @@
+{
+ "incident": "final-05",
+ "fault": "dev_project_error",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "A manual notebook execution by karthik in project parcel-dev ran margin_test.sql, and attempt 1 failed with division by zero. This execution is outside the scheduled DAG and has no job_runs record.",
+ "summary": "The alert was raised by one ERROR line at 20:17 that came from a manual notebook run by karthik in the parcel-dev project. The scheduled parcel-prod fct_revenue run had already completed at 20:09 with 116 rows, and no fct_revenue data was affected. The alert rule definition was not found, so the rule's project scope is inferred.",
+ "model": "claude-haiku-5-5",
+ "calls": 16,
+ "input_tokens": 234042,
+ "output_tokens": 23297,
+ "seconds": 134.9,
+ "tool_calls": 52,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

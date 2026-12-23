@@ -1,0 +1,21 @@
+{
+ "incident": "final-08",
+ "fault": "lowered_slots",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The reservations/etl slot allocation was reduced from 400 to 40 slots (bigquery.reservations.update in audit_events). Since then fct_shipment_events queries wait 900s for free slots and are cancelled on all 3 attempts. mart_hub_sla is skipped as upstream_failed, so it has no rows for run_20261211_1200, and export_tracking_portal is skipped too. The failure repeats every run (00:00, 04:00, 08:00, 12:00 on 12-11, and also on 12-10).",
+ "summary": "mart_hub_sla is empty for run_20261211_1200 because fct_shipment_events fails all 3 attempts with 'waited 900s for free slots in reservation etl', which makes mart_hub_sla upstream_failed. The audit log shows the etl reservation was cut from 400 to 40 slots on 2026-12-10 03:08, and BigQuery error rates jumped to about 0.4-0.59 in service_metrics from the 04:00 interval on. No code commits are involved; the recent ones are comment-only changes. Restoring the etl reservation capacity and re-running the affected runs (run_20261210_0400 onward) should clear it. Note that mart_revenue still builds because fct_revenue does not depend on fct_shipment_events.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 36423,
+ "output_tokens": 560,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

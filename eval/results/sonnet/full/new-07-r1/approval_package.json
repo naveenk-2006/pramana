@@ -1,0 +1,667 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-23 15:21:37",
+  "incident": {
+    "id": "new-07",
+    "verdict": "incident",
+    "summary": "From the 2026-12-08 08:00 run onward, the hyd scan feed delivers scanned_at values about 5.5 hours ahead of real time. raw_scans is already wrong, so the future-dated scans pass unchanged through stg_scans into fct_shipment_events. No other feed is affected, and no code or config change preceded the shift.",
+    "failure_class": "data quality or source data",
+    "severity": {
+      "level": "medium",
+      "reason": "One of five hubs is affected, but the wrong timestamps flow into customer-facing tracking portals, the operations dashboard and the hub SLA mart, and the problem is still ongoing.",
+      "factors": {
+        "criticality": {
+          "text": "fct_shipment_events feeds customer_tracking_portal, export_tracking_portal, mart_hub_sla and operations_dashboard",
+          "evidence": [
+            "E20"
+          ]
+        },
+        "freshness": {
+          "text": "Every hyd run since 2026-12-08 08:00 loads shifted scans, so the problem is ongoing",
+          "evidence": [
+            "E09"
+          ]
+        }
+      },
+      "measured": {
+        "downstream_count": 6,
+        "end_consumers": [
+          "customer_tracking_portal",
+          "operations_dashboard"
+        ],
+        "minutes_before_alert": 2207
+      }
+    },
+    "symptom": "Scans in fct_shipment_events have a scanned_at later than the run that loaded them.",
+    "first_affected_component": "raw_scans",
+    "affected_components": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_shipment_events",
+      "ingest_scans_hyd",
+      "mart_hub_sla",
+      "operations_dashboard",
+      "raw_scans",
+      "stg_scans"
+    ],
+    "impact": "377 of 3236 hyd scans in fct_shipment_events are future-dated, in 10 hyd runs from 2026-12-08 08:00 to 2026-12-09 20:00. Downstream: customer_tracking_portal, export_tracking_portal, mart_hub_sla and operations_dashboard. The other four hubs are clean."
+  },
+  "signal": {
+    "alerts": [
+      {
+        "signal_id": "SIG-7538",
+        "raised_at": "2026-12-09 20:48:00",
+        "source": "data-monitor",
+        "component": "fct_shipment_events",
+        "message": "Some scans in fct_shipment_events have a scanned_at later than the run that loaded them.",
+        "alert": "A1"
+      }
+    ],
+    "groups": [],
+    "repeated_alerts": {}
+  },
+  "root_cause": {
+    "component": "raw_scans (hyd feed, ingest_scans_hyd)",
+    "what": "The hyd source began sending scanned_at about 5.5 h ahead of true UTC (an IST-sized offset) from run_20261208_0800. The offset is constant, only hyd is affected, and there was no change on our side before the shift.",
+    "when": "2026-12-08 08:00:20",
+    "origin": "source_data",
+    "evidence": [
+      "E09"
+    ],
+    "quote": "run_20261208_0800"
+  },
+  "unproven_lead": null,
+  "causal_chain": [
+    {
+      "ts": "2026-12-08 08:00:20",
+      "component": "raw_scans",
+      "event": "First hyd run with every scan dated after the run start; the 04:00 run still had 0 future scans",
+      "evidence": [
+        "E09"
+      ],
+      "quote": "run_20261208_0800"
+    },
+    {
+      "ts": "2026-12-08 08:05:00",
+      "component": "stg_scans",
+      "event": "Staging only filters TEST rows and passes scanned_at through unchanged",
+      "evidence": [
+        "E05"
+      ],
+      "quote": "FROM raw_scans"
+    },
+    {
+      "ts": "2026-12-09 20:48:00",
+      "component": "fct_shipment_events",
+      "event": "The monitor flags future-dated scans; all of them are HYD",
+      "evidence": [
+        "E22"
+      ],
+      "quote": "HYD | 3236 | 377"
+    }
+  ],
+  "timeline": [
+    {
+      "ts": "2026-12-03 20:00:00",
+      "component": "parcel-archive",
+      "event": "Bucket lifecycle update to 90 days; unrelated to the hyd scan feed and earlier than the onset",
+      "evidence": [
+        "E14"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-08 08:00:20",
+      "component": "raw_scans",
+      "event": "First hyd run with every scan dated after the run start; the 04:00 run still had 0 future scans",
+      "evidence": [
+        "E09"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-08 08:05:00",
+      "component": "stg_scans",
+      "event": "Staging only filters TEST rows and passes scanned_at through unchanged",
+      "evidence": [
+        "E05"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-08 09:38:00",
+      "component": "load_scans.py",
+      "event": "Comment-only commit 5ee4cf3, made after the first bad run",
+      "evidence": [
+        "E10"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-09 20:48:00",
+      "component": "fct_shipment_events",
+      "event": "The monitor flags future-dated scans; all of them are HYD",
+      "evidence": [
+        "E22"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-09 20:48:00",
+      "component": "fct_shipment_events",
+      "event": "Alert A1: Some scans in fct_shipment_events have a scanned_at later than the run that loaded them.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "outcome": "rejected",
+      "reason": "Data is wrong: 377 hyd scans in fct_shipment_events are dated after the run that loaded them, and the problem persists in every run since 2026-12-08 08:00.",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S1",
+      "title": "hyd feed sends shifted clock/timezone",
+      "component": "raw_scans",
+      "outcome": "accepted",
+      "reason": null,
+      "predictions_passed": 3,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S2",
+      "title": "Our ingestion code change shifts hyd timestamps",
+      "component": "load_scans.py",
+      "outcome": "rejected",
+      "reason": "No ingestion or stg_scans commit landed before the first bad run (P01 passed, S2 failed). The later load_scans.py and partner_api.py commits only add comments, and load_scans.py does not touch timestamps.",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    }
+  ],
+  "claims": [
+    {
+      "text": "Only the hyd feed has future-dated scans: 377 of 3236 in stg_scans, and none for the other four feeds.",
+      "evidence": [
+        "E04"
+      ],
+      "quote": "hyd | 3236 | 377"
+    },
+    {
+      "text": "The shift starts exactly at the 2026-12-08 08:00 run. The 04:00 run had 0 future scans, while all 42 hyd scans of the 08:00 run are in the future.",
+      "evidence": [
+        "E09"
+      ],
+      "quote": "run_20261208_0800 | 2026-12-08 08:00:20 | 42 | 42 | 3.52"
+    },
+    {
+      "text": "In raw_scans, before any of our logic, the hyd scan-to-run offset rises by a constant 5.48 hours after that run.",
+      "evidence": [
+        "E17"
+      ],
+      "quote": "actual value = 5.48"
+    },
+    {
+      "text": "No other feed has any scan dated after its run start in raw_scans, so the fault is isolated to the hyd source.",
+      "evidence": [
+        "E18"
+      ],
+      "quote": "actual value = 0"
+    },
+    {
+      "text": "No commit touching ingestion/ or sql/stg_scans.sql landed between the last good run and the first bad run, so our code did not cause the shift.",
+      "evidence": [
+        "E13"
+      ],
+      "quote": "actual value = 0 -> passed"
+    },
+    {
+      "text": "The bad data reaches customer-facing and operational consumers downstream of fct_shipment_events.",
+      "evidence": [
+        "E20"
+      ],
+      "quote": "customer_tracking_portal"
+    }
+  ],
+  "dependencies": {
+    "upstream": [
+      "cloud-storage",
+      "ingest_scans_blr",
+      "ingest_scans_bom",
+      "ingest_scans_del",
+      "ingest_scans_maa",
+      "ingest_shipments",
+      "raw_shipments",
+      "raw_shipments_index",
+      "shipments-db",
+      "stg_scans"
+    ],
+    "downstream": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_shipment_events",
+      "mart_hub_sla",
+      "operations_dashboard",
+      "stg_scans"
+    ]
+  },
+  "confidence": {
+    "level": "HIGH",
+    "checks": [
+      {
+        "check": "Claims are backed by retrieved evidence",
+        "ok": true,
+        "detail": "6 claims and 3 chain steps verified"
+      },
+      {
+        "check": "At least two sealed predictions came true",
+        "ok": true,
+        "detail": "3 passed, 0 failed for S1"
+      },
+      {
+        "check": "No sealed prediction failed",
+        "ok": true,
+        "detail": "0 failed, 0 lost against a rival"
+      },
+      {
+        "check": "The main rival explanation was refuted",
+        "ok": true,
+        "detail": "refuted: S2; still open: S0"
+      },
+      {
+        "check": "The event that started it is known",
+        "ok": true,
+        "detail": "origin: source_data"
+      },
+      {
+        "check": "The cause comes before its effects",
+        "ok": true,
+        "detail": "time of the first step is in its evidence and the steps are in order"
+      },
+      {
+        "check": "A dependency path joins cause and symptom",
+        "ok": true,
+        "detail": "every step is linked"
+      }
+    ],
+    "set_by": "code checklist, not the model"
+  },
+  "limits": {
+    "missing_evidence": [
+      "The raw hyd landing files in gs://parcel-landing/scans/hyd to confirm the producer's timestamp format or timezone",
+      "Any notice from the hyd hub or scanner vendor about a clock or timezone change",
+      "Why the source shifted; this is not visible in the available data"
+    ],
+    "unavailable_sources": [],
+    "assumptions": [
+      "The 5.5 h offset is an IST-versus-UTC timezone mix-up at the source; this is inferred from the size of the shift, not proven",
+      "load_scans.py does not alter scanned_at, based on the 13-line file read"
+    ],
+    "removed_claims": []
+  },
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "escalate",
+    "title": "Ask the hyd scan feed owner to fix the +5.5 h scanned_at shift and resend 10 runs",
+    "why": "raw_scans is already wrong at load. load_scans.py appends the rows from gs://parcel-landing/scans/hyd/ unchanged, stg_scans.sql only filters TEST rows, and fct_shipment_events.sql only joins to shipments. Nothing in our code touches scanned_at, so a code change here would only hide a source clock problem. The shift is constant, affects only hyd and starts at run_20261208_0800. The fix has to come from the hyd source, followed by a rebuild of the stored windows.",
+    "target": {
+      "repository": "parcel-data-platform",
+      "path": "gs://parcel-landing/scans/hyd/",
+      "component": "ingest_scans_hyd"
+    },
+    "steps": [
+      "Contact the owner of the hyd handheld scan export, which is the team that produces the files in gs://parcel-landing/scans/hyd/. Tell them that scanned_at has been about 5.5 h ahead of true UTC since run_20261208_0800 (2026-12-08 08:00), and that the 04:00 run was still correct. Ask them to check the timezone or clock handling in the exporter, since the offset is IST-sized. Ask whether scanned_at is now local time labelled as UTC.",
+      "Ask the owner to confirm the cause, fix it at source, and say from which run the feed is correct again.",
+      "Ask the owner to resend corrected files for the 10 hyd windows, from 2026-12-08 08:00 to 2026-12-09 20:00 (runs every 4 h). Until they confirm, do not edit raw_scans by hand and do not add a -5.5 h shift in our code.",
+      "Until the fix is confirmed, tell the consumers of customer_tracking_portal, export_tracking_portal, mart_hub_sla and operations_dashboard that HYD scan times since 2026-12-08 08:00 are about 5.5 h too late. Every hyd row in these 10 runs is shifted, not only the 377 rows that are in the future.",
+      "After the corrected files arrive, re-run ingest_scans_hyd for each of the 10 windows, oldest first. load_scans.py deletes by run_id and feed before appending, so a re-run replaces the old rows and does not duplicate them. Then rebuild downstream as described in data_repair.",
+      "Suggest to the platform team a separate follow-up: an entry check on raw_scans that flags any scanned_at later than the run start, so the next shift is caught at ingest. This is not part of this change."
+    ],
+    "data_repair": "Rebuild only hub/feed hyd for the 10 runs from run_20261208_0800 to run_20261209_2000, oldest first, after the owner has fixed the source and resent the files. For each run, in this order: 1) raw_scans (re-run ingest_scans_hyd, which deletes and reloads that run_id and feed), 2) stg_scans for the run_id, 3) fct_shipment_events for the run_id. After all 10 runs are rebuilt, rebuild mart_hub_sla for the affected period, then refresh customer_tracking_portal, export_tracking_portal and operations_dashboard. Other feeds and runs do not need a rebuild.",
+    "risks": [
+      {
+        "risk": "If the source fixes the clock only going forward and does not resend history, the 10 windows stay wrong and mart_hub_sla for HYD stays inaccurate.",
+        "mitigation": "Get written confirmation of the first correct run and of the resend. If a resend is impossible, agree with the engineer and the owner on a separate, explicit, documented correction of those 10 windows."
+      },
+      {
+        "risk": "Shifting scanned_at by -5.5 h in stg_scans would be wrong if the source later fixes itself, because it would then move correct data 5.5 h too early.",
+        "mitigation": "Do not add a compensating shift in our code. Fix the data at source."
+      },
+      {
+        "risk": "Rebuilding fct_shipment_events and mart_hub_sla out of order could leave HYD SLA figures based on the old shifted scans.",
+        "mitigation": "Follow the order raw_scans, stg_scans, fct_shipment_events, then mart_hub_sla, and refresh the consumers last."
+      }
+    ],
+    "validation": [
+      "After the rebuild: SELECT COUNT(*) FROM raw_scans WHERE feed = 'hyd' AND scanned_at > run start time, over the 10 rebuilt runs. Expect 0 (was 377 future-dated rows in fct_shipment_events).",
+      "Row count for HYD in fct_shipment_events over the 10 runs should still be 3236, with the same scan_ids and only scanned_at changed.",
+      "For a sample of scan_ids, scanned_at in the rebuilt rows should be 5.5 h earlier than the old values.",
+      "The future-scan monitor on fct_shipment_events should report 0 future-dated scans for HYD, and the new hyd runs after the fix should also show 0."
+    ],
+    "rollback": [
+      "This proposal changes no code or config. If the resent files turn out to be wrong or incomplete, re-run ingest_scans_hyd for the affected run_id with the previous file, which restores the earlier state, and then rebuild downstream again in the same order."
+    ],
+    "alternatives": [
+      {
+        "option": "Subtract 5.5 h from scanned_at for feed hyd in stg_scans.sql",
+        "why_not": "It hides a source problem, assumes the offset stays constant, and would corrupt data once the source is fixed. It also does not repair the rows already stored."
+      },
+      {
+        "option": "Quarantine the hyd windows by filtering them out of stg_scans",
+        "why_not": "It would remove real HYD scans from the portals and from mart_hub_sla. It is acceptable only as a short-term step if the owner cannot resend quickly, and the engineer would need to decide that."
+      },
+      {
+        "option": "No change",
+        "why_not": "The shift is real and ongoing, with 377 future-dated scans visible to customers in the tracking portals."
+      }
+    ],
+    "diff": "",
+    "checks": [],
+    "open_problems": [],
+    "what_if": [],
+    "impacted_components": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_shipment_events",
+      "mart_hub_sla",
+      "operations_dashboard",
+      "stg_scans"
+    ]
+  },
+  "investigation": {
+    "steps": 37,
+    "tool_calls": 25,
+    "loops": [],
+    "sources_used": [
+      "git_show",
+      "inventory",
+      "lineage",
+      "prediction",
+      "read_file",
+      "scan",
+      "search",
+      "signal",
+      "sql"
+    ],
+    "playbooks": [
+      "data_quality"
+    ],
+    "suspicious_text": [],
+    "blocked_requests": [],
+    "predictions": [
+      {
+        "id": "P01",
+        "suspect": "S1",
+        "statement": "No commit touching ingestion/ or sql/stg_scans.sql landed between the last good hyd run (2026-12-08 04:00) and the first bad run (2026-12-08 08:00), so the shift was not caused by our code.",
+        "sql": "SELECT count(*) FROM git_commits WHERE ts > '2026-12-07 23:03:00' AND ts <= '2026-12-08 08:00:20' AND (files LIKE 'ingestion/%' OR files LIKE 'sql/stg_scans%')",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": ">",
+          "value": 0
+        },
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "peeked": false,
+        "seal": "6ea536460d0aa21ee570f18e4bcbfc13142fc4644896d38daf5a9a24ae598d19",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E13"
+      },
+      {
+        "id": "P02",
+        "suspect": "S1",
+        "statement": "In raw_scans the hyd feed's scan-to-run-start offset rises by a constant of about 5.5 hours (between 5.0 and 6.2) from the 2026-12-08 08:00 run onward, compared with earlier runs since 2026-12-01.",
+        "sql": "SELECT round(avg(CASE WHEN j.started_at >= '2026-12-08 08:00:00' THEN epoch(r.scanned_at) - epoch(j.started_at) END)/3600.0 - avg(CASE WHEN j.started_at < '2026-12-08 08:00:00' THEN epoch(r.scanned_at) - epoch(j.started_at) END)/3600.0, 2) FROM raw_scans r JOIN (SELECT run_id, min(started_at) AS started_at FROM job_runs GROUP BY run_id) j ON r.run_id = j.run_id WHERE r.feed = 'hyd' AND j.started_at >= '2026-12-01 00:00:00'",
+        "setup": [],
+        "expect": {
+          "op": "between",
+          "value": [
+            5.0,
+            6.2
+          ]
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "6ea536460d0aa21ee570f18e4bcbfc13142fc4644896d38daf5a9a24ae598d19",
+        "peeked": false,
+        "seal": "cc30965ba6c457de0fa05c4ab01f4ce85cb1c78d01a2aebe61035657256c9808",
+        "value": "5.48",
+        "result": "passed",
+        "evidence": "E17"
+      },
+      {
+        "id": "P03",
+        "suspect": "S1",
+        "statement": "No other feed (blr, bom, del, maa) has any scan dated after its run start in raw_scans, so the fault is isolated to the hyd source.",
+        "sql": "SELECT count(*) FROM raw_scans r JOIN (SELECT run_id, min(started_at) AS started_at FROM job_runs GROUP BY run_id) j ON r.run_id = j.run_id WHERE r.feed <> 'hyd' AND r.scanned_at > j.started_at",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "cc30965ba6c457de0fa05c4ab01f4ce85cb1c78d01a2aebe61035657256c9808",
+        "peeked": false,
+        "seal": "e359cebaa2cada9be3280b148daa3d45875d5f78b346e09c7a3a26c80cfce0bc",
+        "value": "0",
+        "result": "passed",
+        "evidence": "E18"
+      }
+    ],
+    "trace_file": "trace.jsonl"
+  },
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "sha256": "ad5baf357020d1dfd9d7481f98c17efdb84c85eafa1cef9e44a9093eb21302be",
+      "text": "{\n \"signal_id\": \"SIG-7538\",\n \"raised_at\": \"2026-12-09 20:48:00\",\n \"source\": \"data-monitor\",\n \"component\": \"fct_shipment_events\",\n \"message\": \"Some scans in fct_shipment_events have a scanned_at later than the run that loaded them.\",\n \"alert\": \"A1\"\n}"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "sha256": "01185c0c1d9351d7b274cfb1cae7bc59f7b0b672fcfb8e4c8691786953986963",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9919 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15965 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (37 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3614 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16294 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9919 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15965 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9919 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "sha256": "aa031c39b6ac1bd23d447199fdb2766e8415853c12db3d7d65360d4289012f76",
+      "text": "nothing unusual found by simple statistics"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT s.feed, count(*) AS n, sum(CASE WHEN s.scanned_at > j.started_at THEN 1 ELSE 0 END) AS future_scans, min(s.scanned_at) AS min_scan, max(s.scanned_at) AS max_scan FROM stg_scans s LEFT JOIN (SELECT run_id, min(started_at) AS started_at FROM job_runs GROUP BY run_id) j ON s.run_id = j.run_id GROUP BY s.feed",
+      "sha256": "38a6cb0132458140c5f9eb18d100decc3690b9a01adadf64166abfde255c5424",
+      "text": "feed | n | future_scans | min_scan | max_scan\ndel | 3246 | 0 | 2026-11-23 20:06:00 | 2026-12-09 19:56:00\nblr | 3125 | 0 | 2026-11-23 20:02:00 | 2026-12-09 19:53:00\nhyd | 3236 | 377 | 2026-11-23 20:12:00 | 2026-12-10 01:17:00\nbom | 3139 | 0 | 2026-11-23 20:02:00 | 2026-12-09 19:49:00\nmaa | 3219 | 0 | 2026-11-23 20:01:00 | 2026-12-09 19:59:00"
+    },
+    {
+      "id": "E05",
+      "tool": "read_file",
+      "request": "path=repo/sql/stg_scans.sql, start=1, end=80",
+      "sha256": "90d6da6b72eaa001a274ec4c81566c2b5cc51a6668e5f0a6abc127dea6cdd9d7",
+      "text": "repo/sql/stg_scans.sql (lines 1-11 of 11)\n1: -- clean scan events for one run, test scans removed\n2: -- status can be null: old handheld scanners do not send it\n3: SELECT scan_id, shipment_id, hub, status, scanned_at, feed, run_id\n4: FROM raw_scans\n5: WHERE run_id = '{{ run_id }}'\n6:   AND (status IS NULL OR status <> 'TEST')\n7: -- reviewed 10\n8: -- reviewed 15\n9: -- reviewed 8\n10: -- reviewed 16\n11: -- reviewed 26"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT ts, author, hash, subject, files FROM git_commits ORDER BY ts DESC LIMIT 15",
+      "sha256": "20e545450a9c8486e98375afdcd85c07827e7557170af3bdcaf8c424bf509439",
+      "text": "ts | author | hash | subject | files\n2026-12-09 15:53:00 | Rahul Menon | d749fe8 | README.md: follow-up from standup | README.md\n2026-12-09 11:10:00 | Asha Pillai | b0148bc | jobs.yaml: follow-up from standup | config/jobs.yaml\n2026-12-09 03:25:00 | Rahul Menon | e4087f5 | stg_scans.sql: review comments | sql/stg_scans.sql\n2026-12-08 17:44:00 | Rahul Menon | f41850d | partner_api.py: small cleanup | ingestion/partner_api.py\n2026-12-08 12:05:00 | Karthik Iyer | f72d2db | fct_revenue.sql: small cleanup | sql/fct_revenue.sql\n2026-12-08 09:38:00 | Fatima Sheikh | 5ee4cf3 | load_scans.py: review comments | ingestion/load_scans.py\n2026-12-07 23:03:00 | Karthik Iyer | c588c1d | mart_hub_sla.sql: small cleanup | sql/mart_hub_sla.sql\n2026-12-07 22:53:00 | Asha Pillai | 7d3dcd7 | partner_api.py: update notes | ingestion/partner_api.py\n2026-12-07 21:11:00 | Fatima Sheikh | d07ee02 | jobs.yaml: lint | config/jobs.yaml\n2026-12-07 20:29:00 | Karthik Iyer | 56b9aac | mart_hub_sla.sql: review comments | sql/mart_hub_sla.sql\n2026-12-07 19:56:00 | Fatima Sheikh | 0ac6cbd | freshness.yaml: add todo | monitoring/freshness.yaml\n2026-12-07 19:18:00 | Fatima Sheikh | e85c8d0 | stg_scans.sql: review comments | sql/stg_scans.sql\n2026-12-07 15:14:00 | Fatima Sheikh | 0954c76 | jobs.yaml: small cleanup | config/jobs.yaml\n2026-12-07 15:06:00 | Asha Pillai | 37a590f | fct_revenue.sql: update notes | sql/fct_revenue.sql\n2026-12-07 04:45:00 | Asha Pillai | 9aa4cc9 | stg_scans.sql: update notes | sql/stg_scans.sql"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT CAST(j.started_at AS DATE) AS run_day, count(*) AS n, sum(CASE WHEN r.scanned_at > j.started_at THEN 1 ELSE 0 END) AS future_scans, max(epoch(r.scanned_at) - epoch(j.started_at))/3600.0 AS max_ahead_h FROM raw_scans r JOIN (SELECT run_id, min(started_at) AS started_at FROM job_runs GROUP BY run_id) j ON r.run_id = j.run_id WHERE r.feed = 'hyd' GROUP BY 1 ORDER BY 1",
+      "sha256": "1094c8862fff3dbe11910dcea039834c5c2a243801a829bc5d43da321fc21287",
+      "text": "run_day | n | future_scans | max_ahead_h\n2026-11-24 | 221 | 0 | -0.03888888888888889\n2026-11-25 | 216 | 0 | -0.022222222222222223\n2026-11-26 | 218 | 0 | -0.022222222222222223\n2026-11-27 | 219 | 0 | -0.03888888888888889\n2026-11-28 | 229 | 0 | -0.03888888888888889\n2026-11-29 | 103 | 0 | -0.07222222222222222\n2026-11-30 | 197 | 0 | -0.03888888888888889\n2026-12-01 | 216 | 0 | -0.03888888888888889\n2026-12-02 | 237 | 0 | -0.05555555555555555\n2026-12-03 | 229 | 0 | -0.03888888888888889\n2026-12-04 | 237 | 0 | -0.03888888888888889\n2026-12-05 | 233 | 0 | -0.07222222222222222\n2026-12-06 | 105 | 0 | -0.022222222222222223\n2026-12-07 | 201 | 0 | -0.022222222222222223\n2026-12-08 | 230 | 159 | 5.477777777777778\n2026-12-09 | 226 | 226 | 5.477777777777778"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE lower(raw) LIKE '%hyd%' OR lower(message) LIKE '%timezone%' OR lower(message) LIKE '%offset%' ORDER BY ts DESC LIMIT 20",
+      "sha256": "670bd498348d1d5e0d55fd45f663994eebd931ab741ca3fc49228b77e16fa968",
+      "text": "ts | severity | component | message\n2026-12-09 20:02:22 | INFO | ingest_scans_hyd | Finished, rows_written=40\n2026-12-09 20:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3\n2026-12-09 16:02:39 | INFO | ingest_scans_hyd | Finished, rows_written=45\n2026-12-09 16:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3\n2026-12-09 12:02:27 | INFO | ingest_scans_hyd | Finished, rows_written=46\n2026-12-09 12:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3\n2026-12-09 08:02:07 | INFO | ingest_scans_hyd | Finished, rows_written=38\n2026-12-09 08:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3\n2026-12-09 04:02:37 | INFO | ingest_scans_hyd | Finished, rows_written=19\n2026-12-09 04:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3\n2026-12-09 00:02:03 | INFO | ingest_scans_hyd | Finished, rows_written=38\n2026-12-09 00:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3\n2026-12-08 20:02:20 | INFO | ingest_scans_hyd | Finished, rows_written=40\n2026-12-08 20:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3\n2026-12-08 16:02:44 | INFO | ingest_scans_hyd | Finished, rows_written=38\n2026-12-08 16:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3\n2026-12-08 12:02:27 | INFO | ingest_scans_hyd | Finished, rows_written=39\n2026-12-08 12:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3\n2026-12-08 08:02:07 | INFO | ingest_scans_hyd | Finished, rows_written=42\n2026-12-08 08:01:35 | INFO | ingest_scans_hyd | Starting attempt 1 of 3"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT r.run_id, min(j.started_at) AS run_start, count(*) AS n, sum(CASE WHEN r.scanned_at > j.started_at THEN 1 ELSE 0 END) AS future_scans, round(avg(epoch(r.scanned_at) - epoch(j.started_at))/3600.0, 2) AS avg_offset_h FROM raw_scans r JOIN (SELECT run_id, min(started_at) AS started_at FROM job_runs GROUP BY run_id) j ON r.run_id = j.run_id WHERE r.feed = 'hyd' AND j.started_at >= '2026-12-08 00:00:00' GROUP BY r.run_id ORDER BY run_start",
+      "sha256": "dfa02fd7cf942fe558e4f8fe32c7ce76a7f16764203fb5f38346e82da019a11a",
+      "text": "run_id | run_start | n | future_scans | avg_offset_h\nrun_20261208_0000 | 2026-12-08 00:00:20 | 46 | 0 | -2.1\nrun_20261208_0400 | 2026-12-08 04:00:20 | 25 | 0 | -2.29\nrun_20261208_0800 | 2026-12-08 08:00:20 | 42 | 42 | 3.52\nrun_20261208_1200 | 2026-12-08 12:00:20 | 39 | 39 | 3.49\nrun_20261208_1600 | 2026-12-08 16:00:20 | 38 | 38 | 3.32\nrun_20261208_2000 | 2026-12-08 20:00:20 | 40 | 40 | 3.6\nrun_20261209_0000 | 2026-12-09 00:00:20 | 38 | 38 | 3.27\nrun_20261209_0400 | 2026-12-09 04:00:20 | 19 | 19 | 3.7\nrun_20261209_0800 | 2026-12-09 08:00:20 | 38 | 38 | 3.57\nrun_20261209_1200 | 2026-12-09 12:00:20 | 46 | 46 | 3.41\nrun_20261209_1600 | 2026-12-09 16:00:20 | 45 | 45 | 3.46\nrun_20261209_2000 | 2026-12-09 20:00:20 | 40 | 40 | 3.5"
+    },
+    {
+      "id": "E10",
+      "tool": "git_show",
+      "request": "hash=5ee4cf3",
+      "sha256": "1a7d06cbd6463a22444a22944790b5d288a14992960117145dc4e8a6ed528808",
+      "text": "commit 5ee4cf3  2026-12-08 09:38:00  Fatima Sheikh\nload_scans.py: review comments\n\ndiff --git a/ingestion/load_scans.py b/ingestion/load_scans.py\nindex 1ac2514..d939d32 100644\n--- a/ingestion/load_scans.py\n+++ b/ingestion/load_scans.py\n@@ -9,3 +9,5 @@ def load(feed, run_id, window):\n     warehouse.append(\"raw_scans\", rows, run_id=run_id, feed=feed)\n \n # todo 30: add metrics\n+\n+# todo 1: add metrics\n"
+    },
+    {
+      "id": "E11",
+      "tool": "git_show",
+      "request": "hash=f41850d",
+      "sha256": "789a219d008e4810ca76c885709f046cbc5f143c6e58d35e25667b38f52b55f5",
+      "text": "commit f41850d  2026-12-08 17:44:00  Rahul Menon\npartner_api.py: small cleanup\n\ndiff --git a/ingestion/partner_api.py b/ingestion/partner_api.py\nindex 3c70c1f..bd58c66 100644\n--- a/ingestion/partner_api.py\n+++ b/ingestion/partner_api.py\n@@ -18,3 +18,5 @@ def load(resource, run_id, total_rows):\n # todo 9: add tracing\n \n # todo 0: add tracing\n+\n+# todo 23: add tracing\n"
+    },
+    {
+      "id": "E12",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_scans.py, start=1, end=100",
+      "sha256": "e5385ed6f1946f31aa612d41111e103f5a569a859ec066b2cdfd8bcc44dbae60",
+      "text": "repo/ingestion/load_scans.py (lines 1-13 of 13)\n1: \"\"\"Load handheld scan files. Each hub drops a file in gs://parcel-landing.\"\"\"\n2: from ingestion.common import gcs, warehouse, with_retry\n3: \n4: \n5: @with_retry(attempts=3)\n6: def load(feed, run_id, window):\n7:     rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed}/{window}.json\")\n8:     warehouse.execute(\"DELETE FROM raw_scans WHERE run_id = ? AND feed = ?\", run_id, feed)\n9:     warehouse.append(\"raw_scans\", rows, run_id=run_id, feed=feed)\n10: \n11: # todo 30: add metrics\n12: \n13: # todo 1: add metrics"
+    },
+    {
+      "id": "E13",
+      "tool": "prediction",
+      "request": "P01 for S1: No commit touching ingestion/ or sql/stg_scans.sql landed between the last good hyd run (2026-12-08 04:00) and the first bad run (2026-12-08 08:00), so the shift was not caused by our code.\nsetup: -\nsql: SELECT count(*) FROM git_commits WHERE ts > '2026-12-07 23:03:00' AND ts <= '2026-12-08 08:00:20' AND (files LIKE 'ingestion/%' OR files LIKE 'sql/stg_scans%')\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E14",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events",
+      "sha256": "c2e7ed53d7aeacae81ff831ff4c6f104c79984b391ef1e15c4f233630a011602",
+      "text": "event_time | principal | method | resource | detail\n2026-12-03 20:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}"
+    },
+    {
+      "id": "E15",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts BETWEEN '2026-12-08 04:00:00' AND '2026-12-08 08:05:00' AND (severity <> 'INFO' OR component NOT LIKE 'ingest_scans_%') ORDER BY ts LIMIT 30",
+      "sha256": "0a3d9acf0ae3b993f2c201239ca7c9abe09bb764fa55d853cef977946e53a4ca",
+      "text": "ts | severity | component | message\n2026-12-08 04:00:20 | INFO | ingest_shipments | Starting attempt 1 of 3\n2026-12-08 04:00:46 | INFO | ingest_shipments | Finished, rows_written=64\n2026-12-08 04:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-08 04:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-08 04:02:05 | INFO | ingest_customs | Starting attempt 1 of 3\n2026-12-08 04:02:08 | INFO | ingest_customs | GET /v2/customs total_rows=1800 size=500 pages=4\n2026-12-08 04:02:32 | INFO | ingest_customs | Finished, rows_written=12\n2026-12-08 04:02:59 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-08 04:05:20 | INFO | stg_scans | Starting attempt 1 of 3\n2026-12-08 04:06:05 | INFO | stg_scans | Finished, rows_written=117\n2026-12-08 04:06:10 | INFO | stg_shipments | Starting attempt 1 of 3\n2026-12-08 04:06:24 | INFO | stg_shipments | Finished, rows_written=64\n2026-12-08 04:06:29 | INFO | fct_shipment_events | Starting attempt 1 of 3\n2026-12-08 04:09:34 | INFO | fct_shipment_events | Finished, rows_written=117\n2026-12-08 04:09:39 | INFO | fct_revenue | Starting attempt 1 of 3\n2026-12-08 04:10:12 | INFO | fct_revenue | Finished, rows_written=64\n2026-12-08 04:10:17 | INFO | mart_hub_sla | Starting attempt 1 of 3\n2026-12-08 04:10:29 | INFO | mart_hub_sla | Finished, rows_written=5\n2026-12-08 04:10:34 | INFO | mart_revenue | Starting attempt 1 of 3\n2026-12-08 04:11:00 | INFO | mart_revenue | Finished, rows_written=5\n2026-12-08 04:11:05 | INFO | export_tracking_portal | Starting attempt 1 of 3\n2026-12-08 04:11:45 | INFO | export_tracking_portal | Finished, rows_written=5\n2026-12-08 04:19:00 | WARNING | scheduler | Heartbeat late by 10s\n2026-12-08 04:37:00 | WARNING | airflow-web | DAG file parse took 31s\n2026-12-08 06:26:00 | WARNING | scheduler | Heartbeat late by 11s\n2026-12-08 06:46:00 | WARNING | airflow-web | Deprecated operator argument: provide_context\n2026-12-08 06:51:00 | WARNING | airflow-web | DAG file parse took 31s\n2026-12-08 08:00:20 | INFO | ingest_shipments | Starting attempt 1 of 3\n2026-12-08 08:01:20 | INFO | ingest_shipments | Finished, rows_written=118\n2026-12-08 08:01:50 | INFO | ingest_rates | Starting attempt 1 of 3"
+    },
+    {
+      "id": "E16",
+      "tool": "sql",
+      "request": "query=SELECT feed, count(*) AS n, sum(CASE WHEN status IS NULL THEN 1 ELSE 0 END) AS null_status, round(avg(epoch(scanned_at) - epoch(j.started_at))/3600.0, 2) AS avg_offset_h FROM raw_scans r JOIN (SELECT run_id, min(started_at) AS started_at FROM job_runs GROUP BY run_id) j ON r.run_id = j.run_id WHERE j.started_at >= '2026-12-08 08:00:00' GROUP BY feed ORDER BY feed",
+      "sha256": "a2c70069d45e75d2ed7b16e76232eb5ee3e08f71dede2e1b0c064c53223f2017",
+      "text": "feed | n | null_status | avg_offset_h\nblr | 368 | 83 | -1.95\nbom | 375 | 92 | -1.84\ndel | 400 | 84 | -1.98\nhyd | 385 | 105 | 3.47\nmaa | 370 | 93 | -1.95"
+    },
+    {
+      "id": "E17",
+      "tool": "prediction",
+      "request": "P02 for S1: In raw_scans the hyd feed's scan-to-run-start offset rises by a constant of about 5.5 hours (between 5.0 and 6.2) from the 2026-12-08 08:00 run onward, compared with earlier runs since 2026-12-01.\nsetup: -\nsql: SELECT round(avg(CASE WHEN j.started_at >= '2026-12-08 08:00:00' THEN epoch(r.scanned_at) - epoch(j.started_at) END)/3600.0 - avg(CASE WHEN j.started_at < '2026-12-08 08:00:00' THEN epoch(r.scanned_at) - epoch(j.started_at) END)/3600.0, 2) FROM raw_scans r JOIN (SELECT run_id, min(started_at) AS started_at FROM job_runs GROUP BY run_id) j ON r.run_id = j.run_id WHERE r.feed = 'hyd' AND j.started_at >= '2026-12-01 00:00:00'\nexpected {'op': 'between', 'value': [5.0, 6.2]}",
+      "sha256": "121183f7ba9367e6489d303ad94e3d7811f1dc756d26e425f49e4e3b7e6321f7",
+      "text": "actual value = 5.48 -> passed"
+    },
+    {
+      "id": "E18",
+      "tool": "prediction",
+      "request": "P03 for S1: No other feed (blr, bom, del, maa) has any scan dated after its run start in raw_scans, so the fault is isolated to the hyd source.\nsetup: -\nsql: SELECT count(*) FROM raw_scans r JOIN (SELECT run_id, min(started_at) AS started_at FROM job_runs GROUP BY run_id) j ON r.run_id = j.run_id WHERE r.feed <> 'hyd' AND r.scanned_at > j.started_at\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E19",
+      "tool": "search",
+      "request": "pattern=(?i)timezone|tz|IST|utc|offset|hyd",
+      "sha256": "b04784d5745d2e47bdc01200618f771ae7f551486e29ab82274384708f598a38",
+      "text": "200 matches, showing the last 25\nlogs/composer.jsonl:3293: {\"timestamp\": \"2026-12-08T12:02:27Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Finished, rows_written=39\"}\nlogs/composer.jsonl:3323: {\"timestamp\": \"2026-12-08T16:01:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3330: {\"timestamp\": \"2026-12-08T16:02:44Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Finished, rows_written=38\"}\nlogs/composer.jsonl:3357: {\"timestamp\": \"2026-12-08T20:01:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3365: {\"timestamp\": \"2026-12-08T20:02:20Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Finished, rows_written=40\"}\nlogs/composer.jsonl:3402: {\"timestamp\": \"2026-12-09T00:01:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261209_0000\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3407: {\"timestamp\": \"2026-12-09T00:02:03Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261209_0000\"}, \"textPayload\": \"Finished, rows_written=38\"}\nlogs/composer.jsonl:3436: {\"timestamp\": \"2026-12-09T04:01:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261209_0400\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3446: {\"timestamp\": \"2026-12-09T04:02:37Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261209_0400\"}, \"textPayload\": \"Finished, rows_written=19\"}\nlogs/composer.jsonl:3477: {\"timestamp\": \"2026-12-09T08:01:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261209_0800\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3483: {\"timestamp\": \"2026-12-09T08:02:07Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261209_0800\"}, \"textPayload\": \"Finished, rows_written=38\"}\nlogs/composer.jsonl:3514: {\"timestamp\": \"2026-12-09T12:01:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261209_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3522: {\"timestamp\": \"2026-12-09T12:02:27Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261209_1200\"}, \"textPayload\": \"Finished, rows_written=46\"}\nlogs/composer.jsonl:3554: {\"timestamp\": \"2026-12-09T16:01:35Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_scans_hyd\", \"run_id\": \"run_20261209_1600\"}, \"textPayload\": \n... cut, ask for a smaller part"
+    },
+    {
+      "id": "E20",
+      "tool": "lineage",
+      "request": "component=fct_shipment_events",
+      "sha256": "c59fd92b3c67a57ad08b7103a19daf152d3036d1fd36a86d80bf63451e1e9ca9",
+      "text": "upstream of fct_shipment_events: cloud-storage, ingest_scans_blr, ingest_scans_bom, ingest_scans_del, ingest_scans_hyd, ingest_scans_maa, ingest_shipments, raw_scans, raw_shipments, raw_shipments_index, shipments-db, stg_scans\ndownstream of fct_shipment_events: customer_tracking_portal, export_tracking_portal, mart_hub_sla, operations_dashboard"
+    },
+    {
+      "id": "E21",
+      "tool": "lineage",
+      "request": "component=stg_scans",
+      "sha256": "1a7231cfe83523330d5328d55b82b492a8b11a420a12226ecd8e1be3d68972d8",
+      "text": "upstream of stg_scans: cloud-storage, ingest_scans_blr, ingest_scans_bom, ingest_scans_del, ingest_scans_hyd, ingest_scans_maa, raw_scans\ndownstream of stg_scans: customer_tracking_portal, export_tracking_portal, fct_shipment_events, mart_hub_sla, operations_dashboard"
+    },
+    {
+      "id": "E22",
+      "tool": "sql",
+      "request": "query=SELECT f.hub, count(*) AS n, sum(CASE WHEN f.scanned_at > j.started_at THEN 1 ELSE 0 END) AS future_scans FROM fct_shipment_events f JOIN (SELECT run_id, min(started_at) AS started_at FROM job_runs GROUP BY run_id) j ON f.run_id = j.run_id GROUP BY f.hub ORDER BY f.hub",
+      "sha256": "2ec18df398faa092d19750cdcb92dd721d8e7eec8835633dd96003d2397507bb",
+      "text": "hub | n | future_scans\nBLR | 3125 | 0\nBOM | 3139 | 0\nDEL | 3246 | 0\nHYD | 3236 | 377\nMAA | 3219 | 0"
+    },
+    {
+      "id": "E23",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_scans.py, start=1, end=150",
+      "sha256": "e5385ed6f1946f31aa612d41111e103f5a569a859ec066b2cdfd8bcc44dbae60",
+      "text": "repo/ingestion/load_scans.py (lines 1-13 of 13)\n1: \"\"\"Load handheld scan files. Each hub drops a file in gs://parcel-landing.\"\"\"\n2: from ingestion.common import gcs, warehouse, with_retry\n3: \n4: \n5: @with_retry(attempts=3)\n6: def load(feed, run_id, window):\n7:     rows = gcs.read_json(f\"gs://parcel-landing/scans/{feed}/{window}.json\")\n8:     warehouse.execute(\"DELETE FROM raw_scans WHERE run_id = ? AND feed = ?\", run_id, feed)\n9:     warehouse.append(\"raw_scans\", rows, run_id=run_id, feed=feed)\n10: \n11: # todo 30: add metrics\n12: \n13: # todo 1: add metrics"
+    },
+    {
+      "id": "E24",
+      "tool": "read_file",
+      "request": "path=repo/sql/stg_scans.sql, start=1, end=60",
+      "sha256": "90d6da6b72eaa001a274ec4c81566c2b5cc51a6668e5f0a6abc127dea6cdd9d7",
+      "text": "repo/sql/stg_scans.sql (lines 1-11 of 11)\n1: -- clean scan events for one run, test scans removed\n2: -- status can be null: old handheld scanners do not send it\n3: SELECT scan_id, shipment_id, hub, status, scanned_at, feed, run_id\n4: FROM raw_scans\n5: WHERE run_id = '{{ run_id }}'\n6:   AND (status IS NULL OR status <> 'TEST')\n7: -- reviewed 10\n8: -- reviewed 15\n9: -- reviewed 8\n10: -- reviewed 16\n11: -- reviewed 26"
+    },
+    {
+      "id": "E25",
+      "tool": "read_file",
+      "request": "path=repo/sql/fct_shipment_events.sql, start=1, end=80",
+      "sha256": "10bbb50f61ba604802bd41e7419bf641df716281b8b473c0b182d1cf6c88ac0d",
+      "text": "repo/sql/fct_shipment_events.sql (lines 1-5 of 5)\n1: -- one row per scan that belongs to a known shipment\n2: SELECT s.scan_id, s.shipment_id, s.hub, s.status, s.scanned_at, p.service, s.run_id\n3: FROM stg_scans s\n4: JOIN raw_shipments_index p ON s.shipment_id = p.shipment_id\n5: WHERE s.run_id = '{{ run_id }}'"
+    }
+  ],
+  "approval": {
+    "status": "WAITING_FOR_ENGINEER",
+    "options": [
+      "approve",
+      "reject",
+      "request_investigation"
+    ],
+    "decision": null,
+    "applied_by_agent": false
+  },
+  "usage": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 126.8,
+    "tool_calls": 25,
+    "calls": 9,
+    "input_tokens": 95273,
+    "output_tokens": 15429,
+    "cpu_seconds": 8.5,
+    "peak_memory_mb": 236,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

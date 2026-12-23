@@ -1,0 +1,662 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-23 14:03:55",
+  "incident": {
+    "id": "final-02",
+    "verdict": "incident",
+    "summary": "The partner API retired the /v2/rates endpoint at its announced sunset time of 2026-12-07 08:00 GMT. Every ingest_rates run since then gets HTTP 410 Gone, so raw_rates stopped updating and fct_revenue and mart_revenue are skipped as upstream_failed. ingest_customs uses the same partner-api and the same service account and still succeeds, so this is not a credential problem. Our code still calls /v2/{resource}, so the rates ingestion needs to move to whatever replacement endpoint the partner offers.",
+    "failure_class": "API, rate limit or dependency",
+    "severity": {
+      "level": "high",
+      "reason": "Rates ingestion has failed on every run since 2026-12-07 08:00, so fct_revenue and mart_revenue have had no new data since run_20261207_0400 and revenue reporting is stale. The cause is a retired endpoint, so it will not clear without a code change.",
+      "factors": {
+        "criticality": {
+          "text": "fct_revenue and mart_revenue are skipped as upstream_failed in the latest run",
+          "evidence": [
+            "E03"
+          ]
+        },
+        "freshness": {
+          "text": "raw_rates, fct_revenue and mart_revenue are stuck at run_20261207_0400 while other tables have data for 2026-12-08 12:00",
+          "evidence": [
+            "E03"
+          ]
+        }
+      },
+      "measured": {
+        "downstream_count": 4,
+        "end_consumers": [
+          "finance_report"
+        ],
+        "minutes_before_alert": 1728
+      }
+    },
+    "symptom": "fct_revenue was skipped again in run_20261208_1200 because its upstream ingest_rates failed.",
+    "first_affected_component": "ingest_rates",
+    "affected_components": [
+      "fct_revenue",
+      "finance_report",
+      "ingest_rates",
+      "mart_revenue",
+      "raw_rates"
+    ],
+    "impact": "ingest_rates failed on every run from 2026-12-07 08:01:50 to 2026-12-08 12:11:50, 24 failed runs in total. raw_rates, fct_revenue and mart_revenue are stuck at run_20261207_0400, so revenue and mart_revenue figures are stale. Scans, shipments and customs ingestion are unaffected."
+  },
+  "signal": {
+    "alerts": [
+      {
+        "signal_id": "SIG-3245",
+        "raised_at": "2026-12-08 12:48:00",
+        "source": "composer",
+        "component": "fct_revenue",
+        "message": "fct_revenue was skipped again in run_20261208_1200.",
+        "alert": "A1"
+      }
+    ],
+    "groups": [],
+    "repeated_alerts": {}
+  },
+  "root_cause": {
+    "component": "ingest_rates",
+    "what": "The partner API retired the /v2/rates endpoint at its announced Sunset time of Mon, 07 Dec 2026 08:00:00 GMT. Our ingestion still calls /v2/rates, which now returns HTTP 410 Gone.",
+    "when": "2026-12-07 08:00:00",
+    "origin": "expiry",
+    "evidence": [
+      "E14"
+    ],
+    "quote": "response header Sunset: Mon, 07 Dec 2026 08:00:00 GMT"
+  },
+  "unproven_lead": null,
+  "causal_chain": [
+    {
+      "ts": "2026-12-07 00:01:35",
+      "component": "ingest_rates",
+      "event": "The partner API advertises a Sunset time of 2026-12-07 08:00 GMT for /v2/rates, and the last successful runs still complete",
+      "evidence": [
+        "E14"
+      ],
+      "quote": "response header Sunset: Mon, 07 Dec 2026 08:00:00 GMT"
+    },
+    {
+      "ts": "2026-12-07 08:02:19",
+      "component": "ingest_rates",
+      "event": "The first call after the sunset gets HTTP 410 Gone, and every later run fails the same way",
+      "evidence": [
+        "E09"
+      ],
+      "quote": "Attempt 1 failed: HTTP 410 Gone from partner-api: /v2/rates"
+    },
+    {
+      "ts": "2026-12-08 12:48:00",
+      "component": "fct_revenue",
+      "event": "With ingest_rates failed, fct_revenue and mart_revenue are marked upstream_failed and the alert is raised",
+      "evidence": [
+        "E03",
+        "E01"
+      ],
+      "quote": "fct_revenue was skipped again in run_20261208_1200"
+    }
+  ],
+  "timeline": [
+    {
+      "ts": "2026-12-02 12:00:00",
+      "component": "parcel-archive",
+      "event": "A storage bucket lifecycle update to 90 days, unrelated to the partner API",
+      "evidence": [
+        "E12"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-07 00:01:35",
+      "component": "ingest_rates",
+      "event": "The partner API advertises a Sunset time of 2026-12-07 08:00 GMT for /v2/rates, and the last successful runs still complete",
+      "evidence": [
+        "E14"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-07 07:48:00",
+      "component": "config/jobs.yaml",
+      "event": "Commit a9c5105 only added a comment line, so it is harmless and unrelated to the failure",
+      "evidence": [
+        "E07"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-07 08:02:19",
+      "component": "ingest_rates",
+      "event": "The first call after the sunset gets HTTP 410 Gone, and every later run fails the same way",
+      "evidence": [
+        "E09"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-08 12:48:00",
+      "component": "fct_revenue",
+      "event": "With ingest_rates failed, fct_revenue and mart_revenue are marked upstream_failed and the alert is raised",
+      "evidence": [
+        "E03",
+        "E01"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-08 12:48:00",
+      "component": "fct_revenue",
+      "event": "Alert A1: fct_revenue was skipped again in run_20261208_1200.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "outcome": "rejected",
+      "reason": "This is not a false alarm. raw_rates, fct_revenue and mart_revenue have no data newer than run_20261207_0400 while other tables are current, and retries do not recover.",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S1",
+      "title": "Partner API retired the /v2/rates endpoint",
+      "component": "ingest_rates",
+      "outcome": "accepted",
+      "reason": null,
+      "predictions_passed": 3,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S2",
+      "title": "Credential or config change broke sa-partner access for rates",
+      "component": "ingest_rates",
+      "outcome": "rejected",
+      "reason": "A credential or config fault on sa-partner would also break ingest_customs. It has no failures since 2026-12-07 08:00 (P01 passed, rival failed), and the failure switches on cleanly at the sunset time (P02 passed, rival failed).",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    }
+  ],
+  "claims": [
+    {
+      "text": "The partner's response header announced a Sunset of 2026-12-07 08:00 GMT for /v2/rates, and the first HTTP 410 followed at 08:02:19 on 2026-12-07.",
+      "evidence": [
+        "E14",
+        "E09"
+      ],
+      "quote": "Attempt 1 failed: HTTP 410 Gone from partner-api: /v2/rates"
+    },
+    {
+      "text": "ingest_rates has 24 failed runs since 2026-12-07 08:01:50.",
+      "evidence": [
+        "E10"
+      ],
+      "quote": "ingest_rates | failed | 24"
+    },
+    {
+      "text": "ingest_customs, which uses the same partner-api and sa-partner account, succeeded in all 16 of its runs since 2026-12-06, which rules out a credential or shared-config fault.",
+      "evidence": [
+        "E10"
+      ],
+      "quote": "ingest_customs | success | 16"
+    },
+    {
+      "text": "The cutover is clean: ingest_rates succeeded 8 times up to 2026-12-07 04:01:50 and every run from 2026-12-07 08:01:50 failed, which fits a scheduled retirement rather than a gradual fault.",
+      "evidence": [
+        "E10"
+      ],
+      "quote": "ingest_rates | success | 8"
+    },
+    {
+      "text": "In run_20261208_1200, fct_revenue and mart_revenue are upstream_failed and ingest_rates failed three times.",
+      "evidence": [
+        "E03"
+      ],
+      "quote": "fct_revenue upstream_failed x1"
+    },
+    {
+      "text": "The ingestion code builds the path from the resource name, so it still requests the retired /v2/rates path.",
+      "evidence": [
+        "E06"
+      ],
+      "quote": "/v2/{resource}"
+    }
+  ],
+  "dependencies": {
+    "upstream": [
+      "ingest_shipments",
+      "partner-api",
+      "raw_rates",
+      "raw_shipments",
+      "shipments-db",
+      "stg_shipments"
+    ],
+    "downstream": [
+      "fct_revenue",
+      "finance_report",
+      "mart_revenue",
+      "raw_rates"
+    ]
+  },
+  "confidence": {
+    "level": "HIGH",
+    "checks": [
+      {
+        "check": "Claims are backed by retrieved evidence",
+        "ok": true,
+        "detail": "6 claims and 3 chain steps verified"
+      },
+      {
+        "check": "At least two sealed predictions came true",
+        "ok": true,
+        "detail": "3 passed, 0 failed for S1"
+      },
+      {
+        "check": "No sealed prediction failed",
+        "ok": true,
+        "detail": "0 failed, 0 lost against a rival"
+      },
+      {
+        "check": "The main rival explanation was refuted",
+        "ok": true,
+        "detail": "refuted: S2; still open: S0"
+      },
+      {
+        "check": "The event that started it is known",
+        "ok": true,
+        "detail": "origin: expiry"
+      },
+      {
+        "check": "The cause comes before its effects",
+        "ok": true,
+        "detail": "time of the first step is in its evidence and the steps are in order"
+      },
+      {
+        "check": "A dependency path joins cause and symptom",
+        "ok": true,
+        "detail": "every step is linked"
+      }
+    ],
+    "set_by": "code checklist, not the model"
+  },
+  "limits": {
+    "missing_evidence": [
+      "The partner's notice or documentation naming the replacement for /v2/rates",
+      "Whether the partner offers a newer rates endpoint version that our code can call",
+      "Partner API response bodies for the 410, which the logs do not show"
+    ],
+    "unavailable_sources": [],
+    "assumptions": [
+      "The 410 on /v2/rates is the planned retirement announced by the Sunset header, not an unrelated partner-side error",
+      "The Sunset header and the 24 failures cover the same endpoint, since the logs show only /v2/rates",
+      "No later runs have succeeded beyond what job_runs and raw_rates show"
+    ],
+    "removed_claims": []
+  },
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "escalate",
+    "title": "Ask partner for the successor to retired /v2/rates, then repoint only ingest_rates",
+    "why": "The partner retired /v2/rates at its announced Sunset of 2026-12-07 08:00 GMT, and every call now returns HTTP 410 Gone. Nothing in our code, logs, README or past incidents names the replacement endpoint, so a code edit now would be a guess. ingest_customs still works on /v2/customs with the same sa-partner account, so credentials are fine and /v2/customs must not change. The cause is outside our systems and needs the partner's answer first.",
+    "target": {
+      "repository": "parcel-platform",
+      "path": "repo/ingestion/partner_api.py",
+      "component": "ingest_rates"
+    },
+    "steps": [
+      "Data-platform owner: contact the partner API team and ask for (a) the successor endpoint or version for rates, (b) any change in response schema, pagination or page_size limits, (c) whether the new endpoint can serve rates from 2026-12-07 08:00 GMT onward, and (d) whether /v2/customs has its own sunset date.",
+      "Once the partner replies, open a code change to repo/ingestion/partner_api.py. Line 10 builds the URL as f\"/v2/{resource}\" for both resources. Route only resource == 'rates' to the new path and leave customs on /v2/customs.",
+      "Check the new response against raw_rates columns and types before merging. Run one ingest_rates run and look at the row count and schema.",
+      "Search for other callers of /v2/rates, such as monitoring or other repositories, and ask the partner whether any other endpoint we use has a Sunset header.",
+      "Until the partner answers, keep the stale-revenue alert open and tell finance that finance_report and mart_revenue are frozen at run_20261207_0400."
+    ],
+    "data_repair": "After the endpoint is fixed, rebuild in this order: (1) raw_rates by re-ingesting every window from run_20261207_0800 through the latest run, which is the 24 failed runs plus any later ones, if the new endpoint can return that history; (2) fct_revenue for the same windows, oldest first; (3) mart_revenue; (4) refresh finance_report. If the partner cannot supply the gap, ask them for a bulk export and load it into raw_rates before rebuilding downstream. Do not rebuild fct_revenue until raw_rates is complete, otherwise it will compute revenue with missing rates.",
+    "risks": [
+      {
+        "risk": "The new endpoint may use a different schema, pagination or page_size limit, so raw_rates could get wrong or null columns that flow into fct_revenue and mart_revenue.",
+        "mitigation": "Compare one test run against existing raw_rates columns and row counts before enabling the schedule."
+      },
+      {
+        "risk": "A shared change to the f\"/v2/{resource}\" line could break ingest_customs, which works today.",
+        "mitigation": "Change only the rates path and keep customs on /v2/customs."
+      },
+      {
+        "risk": "The new endpoint may not serve the gap since 2026-12-07 08:00 GMT, which would leave revenue permanently incomplete for that period.",
+        "mitigation": "Ask the partner for history in step 1 and check the gap windows after backfill."
+      }
+    ],
+    "validation": [
+      "The next ingest_rates run succeeds with no HTTP 410 in the logs.",
+      "SELECT max(run_id) FROM raw_rates is newer than run_20261207_0400.",
+      "After backfill, raw_rates has rows for every 4-hour window from 2026-12-07 08:00 onward, with no gaps.",
+      "fct_revenue and mart_revenue update, and the freshness alert for mart_revenue clears.",
+      "ingest_customs still succeeds on /v2/customs."
+    ],
+    "rollback": [
+      "If the new endpoint returns wrong schema or data, revert the partner_api.py change, pause ingest_rates and delete the bad raw_rates rows for that run_id.",
+      "Rebuild fct_revenue and mart_revenue from the last good window, run_20261207_0400."
+    ],
+    "alternatives": [
+      {
+        "option": "Guess a /v3/rates path in partner_api.py and ship it",
+        "why_not": "No evidence supports any specific path, and a wrong guess just fails again or loads wrong data."
+      },
+      {
+        "option": "Wait for the partner to restore /v2/rates",
+        "why_not": "The sunset was announced and deliberate, so it will not come back."
+      },
+      {
+        "option": "Raise retries or timeouts on ingest_rates",
+        "why_not": "HTTP 410 is permanent, so retries cannot help."
+      },
+      {
+        "option": "Give sa-partner more permissions",
+        "why_not": "This is not an auth problem, because ingest_customs succeeds with the same account."
+      }
+    ],
+    "diff": "",
+    "checks": [],
+    "open_problems": [],
+    "what_if": [],
+    "impacted_components": [
+      "fct_revenue",
+      "finance_report",
+      "mart_revenue",
+      "raw_rates"
+    ]
+  },
+  "investigation": {
+    "steps": 38,
+    "tool_calls": 25,
+    "loops": [
+      {
+        "t": 68.9,
+        "why": "{\"claims[3]\": [\"quote not found in E13: \\\"actual value = 0 -> passed, rival S2 failed\\\"\"], \"claims[4]\": [\"quote not found in E15: \\\"actual value = 0 -> passed, rival S2 failed\\\"\"]}"
+      }
+    ],
+    "sources_used": [
+      "git_show",
+      "inventory",
+      "prediction",
+      "read_file",
+      "scan",
+      "search",
+      "signal",
+      "sql"
+    ],
+    "playbooks": [
+      "api_dependency"
+    ],
+    "suspicious_text": [],
+    "blocked_requests": [],
+    "predictions": [
+      {
+        "id": "P01",
+        "suspect": "S1",
+        "statement": "No ingest_customs run has failed since 2026-12-07 08:00, because only the /v2/rates endpoint was retired and the shared sa-partner credential still works.",
+        "sql": "SELECT count(*) FROM job_runs WHERE task = 'ingest_customs' AND state != 'success' AND started_at >= '2026-12-07 08:00:00'",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": ">",
+          "value": 0
+        },
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "peeked": false,
+        "seal": "c588c749bd10006eeef5d98c566d676c6c0547f13f5bf342d1ccf00cb225a5ec",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E13"
+      },
+      {
+        "id": "P02",
+        "suspect": "S1",
+        "statement": "Every ingest_rates run that started before 2026-12-07 08:00 succeeded and every run from then on failed, with no mix.",
+        "sql": "SELECT count(*) FROM job_runs WHERE task = 'ingest_rates' AND ((started_at < '2026-12-07 08:00:00' AND state != 'success') OR (started_at >= '2026-12-07 08:00:00' AND state = 'success'))",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": ">",
+          "value": 0
+        },
+        "prev_hash": "c588c749bd10006eeef5d98c566d676c6c0547f13f5bf342d1ccf00cb225a5ec",
+        "peeked": false,
+        "seal": "ef4094d99f6fc2d286ba6e6b6607a14b9dad8d7498613aa69457a367e4fc5917",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E15"
+      },
+      {
+        "id": "P03",
+        "suspect": "S1",
+        "statement": "The Sunset header is logged only for ingest_rates, never for ingest_customs, because only the /v2/rates endpoint is being retired.",
+        "sql": "SELECT count(*) FROM logs WHERE component = 'ingest_customs' AND message LIKE '%Sunset%'",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "ef4094d99f6fc2d286ba6e6b6607a14b9dad8d7498613aa69457a367e4fc5917",
+        "peeked": false,
+        "seal": "856c074d021137fecc006936c52e6d6c4e32e30d9b8386c2d9f0fdb019e90188",
+        "value": "0",
+        "result": "passed",
+        "evidence": "E16"
+      }
+    ],
+    "trace_file": "trace.jsonl"
+  },
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "sha256": "30fddef0520dff67ef9a0a49dee7bd458bf0d04701ce0ab74b760fded24a2ebb",
+      "text": "{\n \"signal_id\": \"SIG-3245\",\n \"raised_at\": \"2026-12-08 12:48:00\",\n \"source\": \"composer\",\n \"component\": \"fct_revenue\",\n \"message\": \"fct_revenue was skipped again in run_20261208_1200.\",\n \"alert\": \"A1\"\n}"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "sha256": "dd00672c642dd754040a1abfcdc8ceb397608b5b91e64725263f755c737f1d20",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (8861 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15404 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (37 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1456 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3630 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (440 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1320 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (15741 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9801 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15404 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9801 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "sha256": "dcc4dc3aed69ffec5ae2c70f6e2bb9ecf76666c951f611f031a64f039c83f3a5",
+      "text": "fct_revenue: newest run_id is run_20261207_0400, other tables already have data for 2026-12-08 12:00\njob_runs: in run_20261208_1200: fct_revenue upstream_failed x1, ingest_rates failed x3, mart_revenue upstream_failed x1\nmart_revenue: newest run_id is run_20261207_0400, other tables already have data for 2026-12-08 12:00\nraw_rates: newest run_id is run_20261207_0400, other tables already have data for 2026-12-08 12:00\nlogs: 24 errors from ingest_rates, first 2026-12-07 08:02:19, last 2026-12-08 12:12:55, latest: Attempt 3 failed: HTTP 410 Gone from partner-api: /v2/rates"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT date_trunc('hour', ts) AS h, severity, count(*) AS n, min(message) AS sample FROM logs WHERE component LIKE '%ingest_rates%' OR message LIKE '%partner-api%' GROUP BY 1,2 ORDER BY 1 LIMIT 40",
+      "sha256": "e16cad686c14fcfa52cfe1ea37707c3fdf8279d20c633db89fdde82323a7246d",
+      "text": "h | severity | n | sample\n2026-11-22 16:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-22 20:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-23 00:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-23 04:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-23 08:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-23 12:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-23 16:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-23 20:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-24 00:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-24 04:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-24 08:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-24 12:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-24 16:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-24 20:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-25 00:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-25 04:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-25 08:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-25 12:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-25 16:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-25 20:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-26 00:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-26 04:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-26 08:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-26 12:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-26 16:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-26 20:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-27 00:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-27 04:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-27 08:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-27 12:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-27 16:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-27 20:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-28 00:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-28 04:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-28 08:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-28 12:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-28 16:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-28 20:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-29 00:00:00 | INFO | 3 | Finished, rows_written=15\n2026-11-29 04:00:00 | INFO | 3 | Finished, rows_written=15"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT ts, author, hash, subject, files FROM git_commits ORDER BY ts DESC LIMIT 15",
+      "sha256": "7a6d18cc569d2aca316062c9f0790ff4a0e99c57884fd69cec72ad0424ba00e6",
+      "text": "ts | author | hash | subject | files\n2026-12-08 10:07:00 | Asha Pillai | c582434 | mart_hub_sla.sql: lint | sql/mart_hub_sla.sql\n2026-12-08 06:33:00 | Rahul Menon | c9bc15a | stg_scans.sql: update notes | sql/stg_scans.sql\n2026-12-07 08:54:00 | Rahul Menon | 9cc02ca | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql\n2026-12-07 07:48:00 | Fatima Sheikh | a9c5105 | jobs.yaml: update notes | config/jobs.yaml\n2026-12-06 13:51:00 | Karthik Iyer | f0659a1 | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql\n2026-12-06 10:50:00 | Rahul Menon | 9cdab27 | README.md: small cleanup | README.md\n2026-12-06 08:41:00 | Asha Pillai | ff620ff | README.md: small cleanup | README.md\n2026-12-05 22:29:00 | Fatima Sheikh | 275d8f7 | load_scans.py: add todo | ingestion/load_scans.py\n2026-12-05 13:04:00 | Karthik Iyer | a203909 | load_scans.py: add todo | ingestion/load_scans.py\n2026-12-05 09:05:00 | Karthik Iyer | a6542eb | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql\n2026-12-05 04:11:00 | Rahul Menon | b4550ed | README.md: add todo | README.md\n2026-12-05 00:06:00 | Fatima Sheikh | d4c3b55 | fct_revenue.sql: add todo | sql/fct_revenue.sql\n2026-12-04 23:02:00 | Asha Pillai | 9da86ba | stg_scans.sql: update notes | sql/stg_scans.sql\n2026-12-04 21:44:00 | Karthik Iyer | c80e2a9 | stg_scans.sql: follow-up from standup | sql/stg_scans.sql\n2026-12-04 20:33:00 | Rahul Menon | cd6497d | README.md: update notes | README.md"
+    },
+    {
+      "id": "E06",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/partner_api.py, start=1, end=120",
+      "sha256": "7505bfd0476b288b048e8f7a6843155c6b8b8560f553b77e22cb67b83d789d90",
+      "text": "repo/ingestion/partner_api.py (lines 1-18 of 18)\n1: \"\"\"Rates and customs status from the partner API.\"\"\"\n2: import math\n3: from ingestion.common import config, http, warehouse\n4: \n5: \n6: def load(resource, run_id, total_rows):\n7:     cfg = config(\"jobs.yaml\")[f\"ingest_{resource}\"]\n8:     pages = math.ceil(total_rows / cfg[\"page_size\"])\n9:     for page in range(1, pages + 1):\n10:         r = http.get(f\"/v2/{resource}\", params={\"page\": page, \"size\": cfg[\"page_size\"]})\n11:         r.raise_for_status()\n12:         warehouse.append(f\"raw_{resource}\", r.json(), run_id=run_id)\n13: \n14: # todo 28: add tracing\n15: \n16: # todo 5: add tracing\n17: \n18: # todo 11: add tracing"
+    },
+    {
+      "id": "E07",
+      "tool": "git_show",
+      "request": "hash=a9c5105",
+      "sha256": "e96a4dbbc13077a111cf1c19597c5d922f502b530910d10eb607d72ff19bc412",
+      "text": "commit a9c5105  2026-12-07 07:48:00  Fatima Sheikh\njobs.yaml: update notes\n\ndiff --git a/config/jobs.yaml b/config/jobs.yaml\nindex 9a60587..fc077c2 100644\n--- a/config/jobs.yaml\n+++ b/config/jobs.yaml\n@@ -34,3 +34,4 @@ export_tracking_portal:\n   timeout_seconds: 300\n # reviewed 9\n # reviewed 4\n+# reviewed 18\n"
+    },
+    {
+      "id": "E08",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=1, end=80",
+      "sha256": "e0d9046123188f423a8998429d7bc90963a08756327784196b820426d544feae",
+      "text": "repo/config/jobs.yaml (lines 1-37 of 37)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 9\n36: # reviewed 4\n37: # reviewed 18"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE severity IN ('ERROR','WARN','WARNING') AND (component LIKE '%ingest_rates%' OR message LIKE '%partner-api%') ORDER BY ts LIMIT 12",
+      "sha256": "06ce6c64ff65be2ee20c37ad8c59521b52d4f9ba50e1e29a40b8f45a48d58dd4",
+      "text": "ts | severity | component | message\n2026-12-07 08:02:19 | ERROR | ingest_rates | Attempt 1 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 08:07:19 | ERROR | ingest_rates | Attempt 2 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 08:12:19 | ERROR | ingest_rates | Attempt 3 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 12:02:48 | ERROR | ingest_rates | Attempt 1 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 12:07:48 | ERROR | ingest_rates | Attempt 2 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 12:12:48 | ERROR | ingest_rates | Attempt 3 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 16:02:58 | ERROR | ingest_rates | Attempt 1 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 16:07:58 | ERROR | ingest_rates | Attempt 2 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 16:12:58 | ERROR | ingest_rates | Attempt 3 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 20:02:49 | ERROR | ingest_rates | Attempt 1 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 20:07:49 | ERROR | ingest_rates | Attempt 2 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 20:12:49 | ERROR | ingest_rates | Attempt 3 failed: HTTP 410 Gone from partner-api: /v2/rates"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT task, state, count(*) AS n, min(started_at) AS first_ts, max(started_at) AS last_ts FROM job_runs WHERE task LIKE 'ingest_%' AND started_at >= '2026-12-06 00:00:00' GROUP BY 1,2 ORDER BY 1,2",
+      "sha256": "117883317a0c98c56dd7bd108a7f01bbd8e6d317e1a6908646a964c13b535def",
+      "text": "task | state | n | first_ts | last_ts\ningest_customs | success | 16 | 2026-12-06 00:02:05 | 2026-12-08 12:02:05\ningest_rates | failed | 24 | 2026-12-07 08:01:50 | 2026-12-08 12:11:50\ningest_rates | success | 8 | 2026-12-06 00:01:50 | 2026-12-07 04:01:50\ningest_scans_blr | success | 16 | 2026-12-06 00:00:35 | 2026-12-08 12:00:35\ningest_scans_bom | success | 16 | 2026-12-06 00:01:05 | 2026-12-08 12:01:05\ningest_scans_del | success | 16 | 2026-12-06 00:00:50 | 2026-12-08 12:00:50\ningest_scans_hyd | success | 16 | 2026-12-06 00:01:35 | 2026-12-08 12:01:35\ningest_scans_maa | success | 16 | 2026-12-06 00:01:20 | 2026-12-08 12:01:20\ningest_shipments | success | 16 | 2026-12-06 00:00:20 | 2026-12-08 12:00:20"
+    },
+    {
+      "id": "E11",
+      "tool": "search",
+      "request": "pattern=v2|v3|410|deprecat|sunset|rates, path=",
+      "sha256": "5233153b3787999d8585f8c759b8f70d7920602da26df028493b861e9d28b8ee",
+      "text": "500 matches, showing the last 25\nlogs/composer.jsonl:3540: {\"timestamp\": \"2026-12-08T04:06:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_0400\"}, \"textPayload\": \"Starting attempt 2 of 3\"}\nlogs/composer.jsonl:3541: {\"timestamp\": \"2026-12-08T04:07:49Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_0400\"}, \"textPayload\": \"Attempt 2 failed: HTTP 410 Gone from partner-api: /v2/rates\"}\nlogs/composer.jsonl:3549: {\"timestamp\": \"2026-12-08T04:11:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_0400\"}, \"textPayload\": \"Starting attempt 3 of 3\"}\nlogs/composer.jsonl:3550: {\"timestamp\": \"2026-12-08T04:12:49Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_0400\"}, \"textPayload\": \"Attempt 3 failed: HTTP 410 Gone from partner-api: /v2/rates\"}\nlogs/composer.jsonl:3554: {\"timestamp\": \"2026-12-08T06:40:00Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"worker-1\"}, \"textPayload\": \"Deprecated operator argument: provide_context\"}\nlogs/composer.jsonl:3566: {\"timestamp\": \"2026-12-08T08:01:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_0800\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3568: {\"timestamp\": \"2026-12-08T08:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_0800\"}, \"textPayload\": \"GET /v2/customs total_rows=1800 size=500 pages=4\"}\nlogs/composer.jsonl:3572: {\"timestamp\": \"2026-12-08T08:02:52Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_0800\"}, \"textPayload\": \"Attempt 1 failed: HTTP 410 Gone from partner-api: /v2/rates\"}\nlogs/composer.jsonl:3578: {\"timestamp\": \"2026-12-08T08:06:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_0800\"}, \"textPayload\": \"Starting attempt 2 of 3\"}\nlogs/composer.jsonl:3579: {\"timestamp\": \"2026-12-08T08:07:52Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_0800\"}, \"textPayload\": \"Attempt 2 failed: HTTP 410 Gone from partner-api: /v2/rates\"}\nlogs/composer.jsonl:3587: {\"timestamp\": \"2026-12-08T08:11:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_0800\"}, \"textPayload\": \"Starting attempt 3 of 3\"}\nlogs/composer.jsonl:3588: {\"timestamp\": \"2026-12-08T08:12:52Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_0800\"}, \"textPayload\": \"Attempt 3 failed: HTTP 410 Gone from partner-api: /v2/rates\"}\nlogs/composer.jsonl:3607: {\"timestamp\": \"2026-12-08T12:01:50Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_rates\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Starting attempt 1 of 3\"}\nlogs/composer.jsonl:3612: {\"timestamp\": \"2026-12-08T12:02:08Z\", \"severity\": \"INFO\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\n... cut, ask for a smaller part"
+    },
+    {
+      "id": "E12",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events",
+      "sha256": "52d62ed66178716e30ed9d9fd574895d58f857febf3d13877dc0fc833c2c6dda",
+      "text": "event_time | principal | method | resource | detail\n2026-12-02 12:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}"
+    },
+    {
+      "id": "E13",
+      "tool": "prediction",
+      "request": "P01 for S1: No ingest_customs run has failed since 2026-12-07 08:00, because only the /v2/rates endpoint was retired and the shared sa-partner credential still works.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE task = 'ingest_customs' AND state != 'success' AND started_at >= '2026-12-07 08:00:00'\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E14",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE component = 'ingest_rates' AND ts BETWEEN '2026-12-07 00:00:00' AND '2026-12-07 08:05:00' ORDER BY ts",
+      "sha256": "99fbb4c8a9bfe0764b913eb294a05fe48659050ad8b34a5fe5c04b72a5820805",
+      "text": "ts | severity | component | message\n2026-12-07 00:01:35 | INFO | ingest_rates | response header Sunset: Mon, 07 Dec 2026 08:00:00 GMT\n2026-12-07 00:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-07 00:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-07 00:02:16 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-07 04:01:35 | INFO | ingest_rates | response header Sunset: Mon, 07 Dec 2026 08:00:00 GMT\n2026-12-07 04:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-07 04:01:53 | INFO | ingest_rates | GET /v2/rates total_rows=4200 size=500 pages=9\n2026-12-07 04:02:52 | INFO | ingest_rates | Finished, rows_written=15\n2026-12-07 08:01:50 | INFO | ingest_rates | Starting attempt 1 of 3\n2026-12-07 08:02:19 | ERROR | ingest_rates | Attempt 1 failed: HTTP 410 Gone from partner-api: /v2/rates"
+    },
+    {
+      "id": "E15",
+      "tool": "prediction",
+      "request": "P02 for S1: Every ingest_rates run that started before 2026-12-07 08:00 succeeded and every run from then on failed, with no mix.\nsetup: -\nsql: SELECT count(*) FROM job_runs WHERE task = 'ingest_rates' AND ((started_at < '2026-12-07 08:00:00' AND state != 'success') OR (started_at >= '2026-12-07 08:00:00' AND state = 'success'))\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E16",
+      "tool": "prediction",
+      "request": "P03 for S1: The Sunset header is logged only for ingest_rates, never for ingest_customs, because only the /v2/rates endpoint is being retired.\nsetup: -\nsql: SELECT count(*) FROM logs WHERE component = 'ingest_customs' AND message LIKE '%Sunset%'\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E17",
+      "tool": "sql",
+      "request": "query=SELECT min(ts) AS first_seen, max(ts) AS last_seen, count(*) AS n FROM logs WHERE component = 'ingest_rates' AND message LIKE '%Sunset%'",
+      "sha256": "ab8d260d060a21502333f35053aab167ed746d3421f06f42dbdd04816e6393c5",
+      "text": "first_seen | last_seen | n\n2026-12-06 00:01:35 | 2026-12-07 04:01:35 | 8"
+    },
+    {
+      "id": "E18",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(*) AS n FROM raw_rates GROUP BY 1 ORDER BY 1 DESC LIMIT 4",
+      "sha256": "e8886e378f58e2305788ffbe5522098990d8d6cdb4cf9faff05f2d25f40a1cc4",
+      "text": "run_id | n\nrun_20261207_0400 | 15\nrun_20261207_0000 | 15\nrun_20261206_2000 | 15\nrun_20261206_1600 | 15"
+    },
+    {
+      "id": "E19",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/partner_api.py, start=1, end=200",
+      "sha256": "7505bfd0476b288b048e8f7a6843155c6b8b8560f553b77e22cb67b83d789d90",
+      "text": "repo/ingestion/partner_api.py (lines 1-18 of 18)\n1: \"\"\"Rates and customs status from the partner API.\"\"\"\n2: import math\n3: from ingestion.common import config, http, warehouse\n4: \n5: \n6: def load(resource, run_id, total_rows):\n7:     cfg = config(\"jobs.yaml\")[f\"ingest_{resource}\"]\n8:     pages = math.ceil(total_rows / cfg[\"page_size\"])\n9:     for page in range(1, pages + 1):\n10:         r = http.get(f\"/v2/{resource}\", params={\"page\": page, \"size\": cfg[\"page_size\"]})\n11:         r.raise_for_status()\n12:         warehouse.append(f\"raw_{resource}\", r.json(), run_id=run_id)\n13: \n14: # todo 28: add tracing\n15: \n16: # todo 5: add tracing\n17: \n18: # todo 11: add tracing"
+    },
+    {
+      "id": "E20",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=1, end=120",
+      "sha256": "e0d9046123188f423a8998429d7bc90963a08756327784196b820426d544feae",
+      "text": "repo/config/jobs.yaml (lines 1-37 of 37)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 9\n36: # reviewed 4\n37: # reviewed 18"
+    },
+    {
+      "id": "E21",
+      "tool": "sql",
+      "request": "query=SELECT ts, message FROM logs WHERE message LIKE '%410%' OR message LIKE '%v3%' OR message LIKE '%Link%' OR message LIKE '%Sunset%' ORDER BY ts LIMIT 20",
+      "sha256": "a13fb5c2a2e98f885f1793f8c99096b1db61ecb40c22661a946f624d71b51973",
+      "text": "ts | message\n2026-12-06 00:01:35 | response header Sunset: Mon, 07 Dec 2026 08:00:00 GMT\n2026-12-06 04:01:35 | response header Sunset: Mon, 07 Dec 2026 08:00:00 GMT\n2026-12-06 08:01:35 | response header Sunset: Mon, 07 Dec 2026 08:00:00 GMT\n2026-12-06 12:01:35 | response header Sunset: Mon, 07 Dec 2026 08:00:00 GMT\n2026-12-06 16:01:35 | response header Sunset: Mon, 07 Dec 2026 08:00:00 GMT\n2026-12-06 20:01:35 | response header Sunset: Mon, 07 Dec 2026 08:00:00 GMT\n2026-12-07 00:01:35 | response header Sunset: Mon, 07 Dec 2026 08:00:00 GMT\n2026-12-07 04:01:35 | response header Sunset: Mon, 07 Dec 2026 08:00:00 GMT\n2026-12-07 08:02:19 | Attempt 1 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 08:07:19 | Attempt 2 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 08:12:19 | Attempt 3 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 12:02:48 | Attempt 1 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 12:07:48 | Attempt 2 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 12:12:48 | Attempt 3 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 16:02:58 | Attempt 1 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 16:07:58 | Attempt 2 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 16:12:58 | Attempt 3 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 20:02:49 | Attempt 1 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 20:07:49 | Attempt 2 failed: HTTP 410 Gone from partner-api: /v2/rates\n2026-12-07 20:12:49 | Attempt 3 failed: HTTP 410 Gone from partner-api: /v2/rates"
+    },
+    {
+      "id": "E22",
+      "tool": "read_file",
+      "request": "path=repo/README.md, start=1, end=80",
+      "sha256": "f2728424966ff0074293ae081799c14035e5c26a1477eb206f6fe1878b5ad3ef",
+      "text": "repo/README.md (lines 1-14 of 14)\n1: # parcel-platform\n2: Runs every 4 hours. Landing files, shipments-db and partner API -> raw -> staging -> facts -> marts.\n3: \n4: Owner: data-platform team\n5: \n6: Note 7: see runbook.\n7: \n8: Note 16: see runbook.\n9: \n10: Note 32: see runbook.\n11: \n12: Note 17: see runbook.\n13: \n14: Note 22: see runbook."
+    },
+    {
+      "id": "E23",
+      "tool": "sql",
+      "request": "query=SELECT * FROM past_incidents WHERE CAST(past_incidents AS VARCHAR) LIKE '%sunset%' OR CAST(past_incidents AS VARCHAR) LIKE '%410%' OR CAST(past_incidents AS VARCHAR) LIKE '%endpoint%' LIMIT 10",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a",
+      "text": "(no rows)"
+    },
+    {
+      "id": "E24",
+      "tool": "sql",
+      "request": "query=SELECT ts, message FROM logs WHERE lower(message) LIKE '%deprecat%' OR lower(message) LIKE '%successor%' OR lower(message) LIKE '%migrat%' OR lower(message) LIKE '%replacement%' OR lower(message) LIKE '%/v3%' ORDER BY ts LIMIT 20",
+      "sha256": "b94e749c6e44f506ebe290bd1cc2d1c5534e00cbc09f2aaef2d23b9d5d959f54",
+      "text": "ts | message\n2026-11-23 12:13:00 | Deprecated operator argument: provide_context\n2026-11-23 15:48:00 | Deprecated operator argument: provide_context\n2026-11-23 18:18:00 | Deprecated operator argument: provide_context\n2026-11-23 18:45:00 | Deprecated operator argument: provide_context\n2026-11-23 19:37:00 | Deprecated operator argument: provide_context\n2026-11-23 23:44:00 | Deprecated operator argument: provide_context\n2026-11-24 00:54:00 | Deprecated operator argument: provide_context\n2026-11-24 04:15:00 | Deprecated operator argument: provide_context\n2026-11-24 15:12:00 | Deprecated operator argument: provide_context\n2026-11-24 15:15:00 | Deprecated operator argument: provide_context\n2026-11-24 16:38:00 | Deprecated operator argument: provide_context\n2026-11-24 21:25:00 | Deprecated operator argument: provide_context\n2026-11-25 08:58:00 | Deprecated operator argument: provide_context\n2026-11-25 20:21:00 | Deprecated operator argument: provide_context\n2026-11-25 21:01:00 | Deprecated operator argument: provide_context\n2026-11-25 22:23:00 | Deprecated operator argument: provide_context\n2026-11-25 22:33:00 | Deprecated operator argument: provide_context\n2026-11-26 11:05:00 | Deprecated operator argument: provide_context\n2026-11-26 18:54:00 | Deprecated operator argument: provide_context\n2026-11-26 22:13:00 | Deprecated operator argument: provide_context"
+    }
+  ],
+  "approval": {
+    "status": "WAITING_FOR_ENGINEER",
+    "options": [
+      "approve",
+      "reject",
+      "request_investigation"
+    ],
+    "decision": null,
+    "applied_by_agent": false
+  },
+  "usage": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 114.5,
+    "tool_calls": 25,
+    "calls": 10,
+    "input_tokens": 112416,
+    "output_tokens": 14253,
+    "cpu_seconds": 21.1,
+    "peak_memory_mb": 260,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

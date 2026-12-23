@@ -1,0 +1,21 @@
+{
+ "incident": "final-05",
+ "fault": "dev_project_error",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 3,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "A manual notebook run in the parcel-dev project executed a scratch margin_test.sql that divides by zero. The log alert rule matched this dev-project ERROR on component fct_revenue.",
+ "summary": "The ERROR was written from the parcel-dev project during a manual notebook run by karthik, not by the scheduled production pipeline. The production run_20261209_2000 completed every task successfully, including fct_revenue with 116 rows. The fct_revenue table has no zero or null weight or revenue values, so no data is affected and the alert is a false alarm.",
+ "model": "claude-sonnet-5-5",
+ "calls": 11,
+ "input_tokens": 89024,
+ "output_tokens": 10871,
+ "seconds": 104.4,
+ "tool_calls": 23,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

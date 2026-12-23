@@ -1,0 +1,21 @@
+{
+ "incident": "final-08",
+ "fault": "lowered_slots",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "reservation etl slots reduced from 400 to 40",
+ "summary": "The etl BigQuery reservation was reduced from 400 to 40 slots at 2026-12-10 03:08 by principal [EMAIL-0adc]. fct_shipment_events has since timed out waiting for slots on every run, so mart_hub_sla and export_tracking_portal are skipped.",
+ "model": "claude-haiku-5-5",
+ "calls": 19,
+ "input_tokens": 534416,
+ "output_tokens": 14202,
+ "seconds": 91.3,
+ "tool_calls": 66,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

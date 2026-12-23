@@ -1,0 +1,21 @@
+{
+ "incident": "final-01",
+ "fault": "library_upgrade",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 3e48641 (Fatima Sheikh, 2026-12-15 23:19) bumped partner-client from 2.4.1 to 3.0.0. Since then every call to PartnerClient.fetch() fails with TypeError: unexpected keyword argument 'page_size'. Both ingest tasks exhaust their 3 retries in every run, so fct_revenue and mart_revenue are skipped with upstream_failed. mart_revenue has no rows for run_20261216_2000.",
+ "summary": "The mart_revenue gap is a real incident, not a false alarm. The 2026-12-15 dependency bump of partner-client to 3.0.0 removed or renamed the page_size argument that ingest_rates and ingest_customs still pass to PartnerClient.fetch(), so both ingest tasks fail on every retry. The failure chain is ingest failure, then fct_revenue upstream_failed, then mart_revenue upstream_failed, so the finance report is empty. The fix is to pin partner-client back to 2.4.1 or update the fetch() call sites for 3.0.0; the four commits from 2026-12-16 are unrelated comment-only edits. The evidence does not show the 3.0.0 changelog, so the exact API change is inferred from the error message.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36812,
+ "output_tokens": 591,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

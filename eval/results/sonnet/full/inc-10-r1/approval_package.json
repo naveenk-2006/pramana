@@ -1,0 +1,678 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-23 15:16:34",
+  "incident": {
+    "id": "inc-10",
+    "verdict": "incident",
+    "summary": "From run_20261211_1600 the shipments source sends the hub value as 'origin_hub', and ingest_shipments ignores it because its fixed COLUMNS list only has 'hub'. Every raw_shipments row therefore has a null hub, fct_revenue writes 0 rows, and mart_revenue is empty. Every task still reports success, so no job alert fired. Commit cc661be only added a comment and is not the cause.",
+    "failure_class": "schema or data contract",
+    "severity": {
+      "level": "high",
+      "reason": "mart_revenue has no rows for two consecutive runs (run_20261211_1600 and run_20261211_2000) and every task reports success, so nothing alerts on it. The gap grows with each 4-hour run until the source mapping is fixed.",
+      "factors": {
+        "criticality": {
+          "text": "mart_revenue is the revenue mart and had 5 hub rows per run up to run_20261211_1200",
+          "evidence": [
+            "E13",
+            "E14"
+          ]
+        },
+        "freshness": {
+          "text": "No mart_revenue rows exist after run_20261211_1200, and fct_revenue wrote 0 rows for both later runs",
+          "evidence": [
+            "E13",
+            "E14"
+          ]
+        }
+      },
+      "measured": {
+        "downstream_count": 10,
+        "end_consumers": [
+          "customer_tracking_portal",
+          "finance_report",
+          "operations_dashboard"
+        ],
+        "minutes_before_alert": 287
+      }
+    },
+    "symptom": "mart_revenue is empty for run_20261211_1600 and run_20261211_2000 while every task is green.",
+    "first_affected_component": "raw_shipments",
+    "affected_components": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_revenue",
+      "fct_shipment_events",
+      "finance_report",
+      "mart_hub_sla",
+      "mart_revenue",
+      "operations_dashboard",
+      "raw_shipments",
+      "raw_shipments_index",
+      "stg_shipments"
+    ],
+    "impact": "mart_revenue has no rows for run_20261211_1600 or run_20261211_2000. Those runs hold 132 and 122 shipments in raw_shipments, all with a null hub. fct_revenue also wrote 0 rows for them. Revenue reporting by hub is missing from 16:00 UTC on 2026-12-11."
+  },
+  "signal": {
+    "alerts": [
+      {
+        "signal_id": "SIG-4315",
+        "raised_at": "2026-12-11 20:48:00",
+        "source": "data-monitor",
+        "component": "mart_revenue",
+        "message": "mart_revenue is empty for run_20261211_1600 and run_20261211_2000 but every task is green.",
+        "alert": "A1"
+      }
+    ],
+    "groups": [],
+    "repeated_alerts": {}
+  },
+  "root_cause": {
+    "component": "raw_shipments",
+    "what": "The source began sending the hub field as 'origin_hub' from run_20261211_1600. load_shipments.py keeps only its fixed COLUMNS list (which contains 'hub'), so the new column was ignored and hub was loaded as null.",
+    "when": "2026-12-11 16:00:26",
+    "origin": "source_data",
+    "evidence": [
+      "E06",
+      "E07"
+    ],
+    "quote": "source sent unmapped column 'origin_hub', ignored"
+  },
+  "unproven_lead": null,
+  "causal_chain": [
+    {
+      "ts": "2026-12-11 16:00:26",
+      "component": "ingest_shipments",
+      "event": "Warning that the source sent unmapped column 'origin_hub', which was ignored, so hub was loaded as null",
+      "evidence": [
+        "E06"
+      ],
+      "quote": "source sent unmapped column 'origin_hub', ignored"
+    },
+    {
+      "ts": "2026-12-11 16:05:51",
+      "component": "stg_shipments",
+      "event": "stg_shipments passes all 132 rows through unchanged, with null hub",
+      "evidence": [
+        "E13"
+      ],
+      "quote": "run_20261211_1600 | stg_shipments | success | 132"
+    },
+    {
+      "ts": "2026-12-11 16:09:17",
+      "component": "fct_revenue",
+      "event": "fct_revenue writes 0 rows but reports success",
+      "evidence": [
+        "E13"
+      ],
+      "quote": "run_20261211_1600 | fct_revenue | success | 0"
+    },
+    {
+      "ts": "2026-12-11 16:10:27",
+      "component": "mart_revenue",
+      "event": "mart_revenue writes 0 rows but reports success; the same repeats in run_20261211_2000",
+      "evidence": [
+        "E13"
+      ],
+      "quote": "run_20261211_1600 | mart_revenue | success | 0"
+    }
+  ],
+  "timeline": [
+    {
+      "ts": "2026-12-05 20:00:00",
+      "component": "parcel-archive",
+      "event": "Bucket lifecycle update to 90 days, unrelated to this incident",
+      "evidence": [
+        "E12"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-11 15:27:00",
+      "component": "stg_shipments",
+      "event": "Comment-only commit cc661be, harmless",
+      "evidence": [
+        "E08"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-11 16:00:26",
+      "component": "ingest_shipments",
+      "event": "Warning that the source sent unmapped column 'origin_hub', which was ignored, so hub was loaded as null",
+      "evidence": [
+        "E06"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-11 16:05:51",
+      "component": "stg_shipments",
+      "event": "stg_shipments passes all 132 rows through unchanged, with null hub",
+      "evidence": [
+        "E13"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-11 16:09:17",
+      "component": "fct_revenue",
+      "event": "fct_revenue writes 0 rows but reports success",
+      "evidence": [
+        "E13"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-11 16:10:27",
+      "component": "mart_revenue",
+      "event": "mart_revenue writes 0 rows but reports success; the same repeats in run_20261211_2000",
+      "evidence": [
+        "E13"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-11 20:48:00",
+      "component": "mart_revenue",
+      "event": "Alert A1: mart_revenue is empty for run_20261211_1600 and run_20261211_2000 but every task is green.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "outcome": "open",
+      "reason": null,
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S1",
+      "title": "Source renamed shipments column hub to origin_hub",
+      "component": "raw_shipments",
+      "outcome": "accepted",
+      "reason": null,
+      "predictions_passed": 3,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S2",
+      "title": "Commit cc661be changed stg_shipments logic",
+      "component": "stg_shipments",
+      "outcome": "rejected",
+      "reason": "The commit diff only adds a comment. Row counts between raw_shipments and stg_shipments match for run_20261211_1600, so staging did not drop or alter rows (P02 passed for S1, failed for S2).",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    }
+  ],
+  "claims": [
+    {
+      "text": "All 132 rows of run_20261211_1600 and all 122 rows of run_20261211_2000 have a null hub in raw_shipments, while earlier runs on 2026-12-11 have none.",
+      "evidence": [
+        "E04"
+      ],
+      "quote": "run_20261211_1600 | 132 | 132"
+    },
+    {
+      "text": "The loader keeps only a fixed column list that contains 'hub' and has no 'origin_hub', so a renamed source column is dropped without any error.",
+      "evidence": [
+        "E07"
+      ],
+      "quote": "COLUMNS = [\"shipment_id\", \"hub\""
+    },
+    {
+      "text": "Commit cc661be only added a SQL comment to stg_shipments, so it cannot have nulled the hub.",
+      "evidence": [
+        "E08"
+      ],
+      "quote": "+-- one row per booking"
+    },
+    {
+      "text": "fct_revenue and mart_revenue wrote 0 rows for both affected runs but reported success. mart_revenue had 5 hub rows per run up to run_20261211_1200 and none afterwards.",
+      "evidence": [
+        "E13",
+        "E14"
+      ],
+      "quote": "run_20261211_2000 | fct_revenue | success | 0"
+    },
+    {
+      "text": "raw_scans is unaffected: it has no null hub in the three latest runs, so the problem is limited to the shipments feed.",
+      "evidence": [
+        "E15"
+      ],
+      "quote": "run_20261211_1600 | 198 | 0"
+    }
+  ],
+  "dependencies": {
+    "upstream": [
+      "fct_revenue",
+      "ingest_rates",
+      "ingest_shipments",
+      "partner-api",
+      "raw_rates",
+      "shipments-db",
+      "stg_shipments"
+    ],
+    "downstream": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_revenue",
+      "fct_shipment_events",
+      "finance_report",
+      "mart_hub_sla",
+      "mart_revenue",
+      "operations_dashboard",
+      "raw_shipments_index",
+      "stg_shipments"
+    ]
+  },
+  "confidence": {
+    "level": "HIGH",
+    "checks": [
+      {
+        "check": "Claims are backed by retrieved evidence",
+        "ok": true,
+        "detail": "5 claims and 4 chain steps verified"
+      },
+      {
+        "check": "At least two sealed predictions came true",
+        "ok": true,
+        "detail": "2 passed, 0 failed for S1"
+      },
+      {
+        "check": "No sealed prediction failed",
+        "ok": true,
+        "detail": "0 failed, 0 lost against a rival"
+      },
+      {
+        "check": "The main rival explanation was refuted",
+        "ok": true,
+        "detail": "refuted: S2; still open: S0"
+      },
+      {
+        "check": "The event that started it is known",
+        "ok": true,
+        "detail": "origin: source_data"
+      },
+      {
+        "check": "The cause comes before its effects",
+        "ok": true,
+        "detail": "time of the first step is in its evidence and the steps are in order"
+      },
+      {
+        "check": "A dependency path joins cause and symptom",
+        "ok": true,
+        "detail": "every step is linked"
+      }
+    ],
+    "set_by": "code checklist, not the model"
+  },
+  "limits": {
+    "missing_evidence": [
+      "The shipments-db schema or release record showing when and why hub became origin_hub",
+      "Confirmation from the source owner that the rename is intended and permanent"
+    ],
+    "unavailable_sources": [],
+    "assumptions": [
+      "The source column carries the same hub values under the new name, which cannot be checked because the loader discards the column",
+      "Re-running the affected runs after the loader mapping is fixed would restore the data"
+    ],
+    "removed_claims": []
+  },
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "code_change",
+    "title": "Accept 'origin_hub' as the hub value in ingest_shipments (fall back when 'hub' is absent)",
+    "why": "From run_20261211_1600 the source sends the hub as 'origin_hub'. load_shipments.py keeps only its fixed COLUMNS list, so hub is loaded as null for every row. The join in fct_revenue (r.zone = p.hub) then matches nothing and writes 0 rows. Filling hub from origin_hub when hub is missing restores the values and still works if the producer goes back to 'hub'. A replay on the private copy, with hub filled for run_20261211_1600, made the fct_revenue join return all 132 rows instead of 0. The replay used synthetic hub values from the known zones, so the real origin_hub values still need checking against raw_rates zones (BLR, BOM, DEL, HYD, MAA).",
+    "target": {
+      "repository": "repo",
+      "path": "repo/ingestion/load_shipments.py",
+      "component": "ingest_shipments"
+    },
+    "steps": null,
+    "data_repair": "Rebuild two windows, oldest first: run_20261211_1600, then run_20261211_2000. For each run, in this order: ingest_shipments (reloads raw_shipments with hub filled), stg_shipments, fct_revenue, mart_revenue. Then rerun the other tasks that read these tables for the same two runs (mart_hub_sla, fct_shipment_events, raw_shipments_index), if they use hub. Runs up to run_20261211_1200 are fine and need no rebuild. Any run after 2000 that was loaded with the old code must also be rebuilt. Because the loader already acked these windows on shipments-db, check with the source owner that those windows can be fetched again before the rerun.",
+    "risks": [
+      {
+        "risk": "The loader acks the window after loading, so a rerun of run_20261211_1600 or run_20261211_2000 may return no rows if shipments-db does not serve acked windows again. The rebuild would then leave raw_shipments empty for that run, because the loader deletes the run's rows before it appends.",
+        "mitigation": "Before rerunning, confirm with the shipments-db / partner-api owner that the two windows can be re-fetched. Check raw_shipments row counts after each rerun: 132 for run_20261211_1600 and 122 for run_20261211_2000."
+      },
+      {
+        "risk": "The real origin_hub values may use a different format from the zone codes in raw_rates, such as lower case or full names. The fct_revenue join would then still drop rows.",
+        "mitigation": "Compare the distinct origin_hub values for the run with raw_rates.zone before the rebuild. If they differ, do not apply the fix as it stands. Send it back for an added mapping, or ask the producer to use the old codes."
+      },
+      {
+        "risk": "The producer may rename other columns later, or switch back to 'hub'. The same silent null can come back.",
+        "mitigation": "The fallback accepts both names. Ask the producer owner to announce schema changes. Add a null-rate check on raw_shipments.hub as a separate follow-up, not part of this change."
+      }
+    ],
+    "validation": [
+      "After the rerun: SELECT run_id, COUNT(*) FROM raw_shipments WHERE hub IS NULL AND run_id IN ('run_20261211_1600','run_20261211_2000') GROUP BY run_id -> expect no rows (0 null hubs).",
+      "SELECT COUNT(*) FROM fct_revenue WHERE run_id = 'run_20261211_1600' -> expect 132, and the same for run_20261211_2000 -> expect 122, if every hub matches a raw_rates zone.",
+      "SELECT COUNT(*) FROM mart_revenue for both runs -> expect more than 0 rows, with revenue by hub for BLR, BOM, DEL, HYD and MAA.",
+      "The next scheduled run after the fix: no 'unmapped column' warning in ingest_shipments, and raw_shipments.hub null count is 0."
+    ],
+    "rollback": [
+      "Revert the one edit in repo/ingestion/load_shipments.py to the original line `rows = [{c: r.get(c) for c in COLUMNS} for r in rows]`.",
+      "Do this if the rerun loads wrong hub values, or if the fct_revenue row counts do not match raw_shipments. Then rebuild the affected runs again."
+    ],
+    "alternatives": [
+      {
+        "option": "Add 'origin_hub' to COLUMNS and drop 'hub'",
+        "why_not": "It would break again if the producer restores 'hub', and it would load nulls for any run that still sends the old name."
+      },
+      {
+        "option": "Map origin_hub to hub in stg_shipments.sql",
+        "why_not": "raw_shipments would still hold null hubs, because the loader drops the column before it reaches the table. The fix has to be in the loader."
+      },
+      {
+        "option": "Ask the producer to restore the 'hub' name and only reload the windows",
+        "why_not": "This depends on another team and does not protect against the next rename. It can run in parallel, but the loader fix is the smallest change we control."
+      },
+      {
+        "option": "Change the job alert rule",
+        "why_not": "The alert is not wrong. The tasks really report success, so a null-rate or row-count check is a separate follow-up, not the cause of this incident."
+      }
+    ],
+    "diff": "--- a/repo/ingestion/load_shipments.py\n+++ b/repo/ingestion/load_shipments.py\n@@ -8,7 +8,8 @@\n @with_retry(attempts=3)\n def load(run_id, window):\n     rows = connect(\"shipments-db\").fetch(window)\n-    rows = [{c: r.get(c) for c in COLUMNS} for r in rows]\n+    rows = [{**{c: r.get(c) for c in COLUMNS},\n+             \"hub\": r.get(\"hub\") or r.get(\"origin_hub\")} for r in rows]\n     # safe to retry: clear whatever this run already wrote\n     warehouse.execute(\"DELETE FROM raw_shipments WHERE run_id = ?\", run_id)\n     warehouse.append(\"raw_shipments\", rows, run_id=run_id)",
+    "checks": [
+      "repo/ingestion/load_shipments.py: text found exactly once, file still parses"
+    ],
+    "open_problems": [],
+    "what_if": [
+      {
+        "id": "P03",
+        "suspect": "S1",
+        "statement": "After the loader maps origin_hub into hub, the fct_revenue join for run_20261211_1600 returns all 132 shipments instead of 0.",
+        "sql": "SELECT COUNT(*) FROM raw_shipments p JOIN raw_rates r ON r.service = p.service AND r.zone = p.hub AND r.run_id = p.run_id WHERE p.run_id = 'run_20261211_1600'",
+        "setup": [
+          "UPDATE raw_shipments SET hub = CASE hash(shipment_id) % 5 WHEN 0 THEN 'BLR' WHEN 1 THEN 'BOM' WHEN 2 THEN 'DEL' WHEN 3 THEN 'HYD' ELSE 'MAA' END WHERE run_id = 'run_20261211_1600'"
+        ],
+        "expect": {
+          "op": "==",
+          "value": 132
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "c42635a25f9520b2d1bc5e05307619cd754a1a9c10ca25a0e31a267592298afc",
+        "peeked": false,
+        "seal": "bc7d5b603d466502f2c745d94baa6b11bdaa5358891ac71676832a49f88603a3",
+        "value": "132",
+        "result": "passed",
+        "evidence": "E23"
+      }
+    ],
+    "impacted_components": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_revenue",
+      "fct_shipment_events",
+      "finance_report",
+      "mart_hub_sla",
+      "mart_revenue",
+      "operations_dashboard",
+      "raw_shipments_index",
+      "stg_shipments"
+    ]
+  },
+  "investigation": {
+    "steps": 33,
+    "tool_calls": 23,
+    "loops": [],
+    "sources_used": [
+      "git_show",
+      "inventory",
+      "prediction",
+      "read_file",
+      "scan",
+      "signal",
+      "sql"
+    ],
+    "playbooks": [
+      "schema_contract"
+    ],
+    "suspicious_text": [],
+    "blocked_requests": [],
+    "predictions": [
+      {
+        "id": "P01",
+        "suspect": "S1",
+        "statement": "Every raw_shipments row from run_20261211_1600 onward has a null hub, and every earlier run on 2026-12-11 has none. That is a sharp break at the 1600 run, not a gradual one.",
+        "sql": "SELECT count(*) FROM raw_shipments WHERE run_id >= 'run_20261211_1600' AND hub IS NOT NULL",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": "==",
+          "value": 0
+        },
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "peeked": false,
+        "seal": "ee6a82a1db421b22d7c1a5827e9435c36f73335ad8add8ae198cf9fd8f89ef49",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "tie",
+        "evidence": "E09"
+      },
+      {
+        "id": "P02",
+        "suspect": "S1",
+        "statement": "The break in hub starts at the source, before staging. Rows in run_20261211_1600 are present in raw_shipments with null hub, and they reach stg_shipments with the same count. This means stg_shipments did not drop or alter rows, so the comment-only commit cc661be changed nothing.",
+        "sql": "SELECT (SELECT count(*) FROM raw_shipments WHERE run_id = 'run_20261211_1600') - (SELECT count(*) FROM stg_shipments WHERE run_id = 'run_20261211_1600')",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": "!=",
+          "value": 0
+        },
+        "prev_hash": "ee6a82a1db421b22d7c1a5827e9435c36f73335ad8add8ae198cf9fd8f89ef49",
+        "peeked": false,
+        "seal": "c42635a25f9520b2d1bc5e05307619cd754a1a9c10ca25a0e31a267592298afc",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E10"
+      }
+    ],
+    "trace_file": "trace.jsonl"
+  },
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "sha256": "a20ffb96cee35c779927255db2d6c4752d648d3177d7ffba8cc817504de1f5e5",
+      "text": "{\n \"signal_id\": \"SIG-4315\",\n \"raised_at\": \"2026-12-11 20:48:00\",\n \"source\": \"data-monitor\",\n \"component\": \"mart_revenue\",\n \"message\": \"mart_revenue is empty for run_20261211_1600 and run_20261211_2000 but every task is green.\",\n \"alert\": \"A1\"\n}"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "sha256": "5d7d7fae86039e497e272eab7fa2ab0e87113dbe5965e25a59ee1b37942eeaa6",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9806 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (16021 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (4 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1440 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3083 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (480 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (470 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16343 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (10060 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (16021 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (10060 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "sha256": "ee5a57ecbd48b1e0a7593aad22f14c229891a1e31b262480e6362c4a60a0529b",
+      "text": "fct_revenue: newest run_id is run_20261211_1200, other tables already have data for 2026-12-11 20:00\nmart_revenue: newest run_id is run_20261211_1200, other tables already have data for 2026-12-11 20:00\nraw_shipments: no rows with hub=BOM in run_20261211_2000, 25 one week earlier\nraw_shipments: no rows with hub=MAA in run_20261211_2000, 22 one week earlier\nraw_shipments: no rows with hub=DEL in run_20261211_2000, 24 one week earlier\nraw_shipments: no rows with hub=BLR in run_20261211_2000, 21 one week earlier\nraw_shipments: no rows with hub=HYD in run_20261211_2000, 26 one week earlier\nraw_shipments: 100% of hub is null in run_20261211_2000, 0% one week earlier\nstg_shipments: no rows with hub=BOM in run_20261211_2000, 25 one week earlier\nstg_shipments: no rows with hub=MAA in run_20261211_2000, 22 one week earlier\nstg_shipments: no rows with hub=BLR in run_20261211_2000, 21 one week earlier\nstg_shipments: no rows with hub=HYD in run_20261211_2000, 26 one week earlier\nstg_shipments: no rows with hub=DEL in run_20261211_2000, 24 one week earlier\nstg_shipments: 100% of hub is null in run_20261211_2000, 0% one week earlier"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(*) AS n, sum(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS null_hub FROM raw_shipments WHERE run_id >= 'run_20261211_0000' GROUP BY run_id ORDER BY run_id",
+      "sha256": "d058bd7fa3f907f304c8a6c1e0c31c16213fe935ba012f72819c256f9ae6b587",
+      "text": "run_id | n | null_hub\nrun_20261211_0000 | 122 | 0\nrun_20261211_0400 | 73 | 0\nrun_20261211_0800 | 123 | 0\nrun_20261211_1200 | 125 | 0\nrun_20261211_1600 | 132 | 132\nrun_20261211_2000 | 122 | 122"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT repo, hash, ts, author, subject, files FROM git_commits ORDER BY ts",
+      "sha256": "972a51fa24a411376ecbd9f8595d63ef84a1f0bba1a580eb54a90072f134bf61",
+      "text": "repo | hash | ts | author | subject | files\nrepo | 8312c7c | 2026-11-05 20:00:00 | Asha Pillai | initial platform import | README.md, config/catalog.yaml, config/jobs.yaml, config/lineage.json, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, ingestion/requirements.txt, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, \nrepo | 5eb07db | 2026-12-02 18:00:00 | Asha Pillai | readme: add owner | README.md\nrepo | 9cd2c6a | 2026-12-06 15:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml\nrepo | cc661be | 2026-12-11 15:27:00 | Rahul Menon | comment stg_shipments | sql/stg_shipments.sql"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE ts >= '2026-12-11 15:00:00' AND (severity IN ('WARNING','ERROR') OR lower(message) LIKE '%hub%') ORDER BY ts LIMIT 40",
+      "sha256": "b97f82ca8502eb46e2094fa4f073ed14656bb6e835efd0e59985e0691280a4c4",
+      "text": "ts | severity | component | message\n2026-12-11 16:00:26 | WARNING | ingest_shipments | source sent unmapped column 'origin_hub', ignored\n2026-12-11 20:00:26 | WARNING | ingest_shipments | source sent unmapped column 'origin_hub', ignored"
+    },
+    {
+      "id": "E07",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_shipments.py, start=1, end=120",
+      "sha256": "c9e05cc4ec4d633c08a82b76dabb01856894e15c807eaf18702a824533b74775",
+      "text": "repo/ingestion/load_shipments.py (lines 1-15 of 15)\n1: \"\"\"Pull new bookings from shipments-db (Cloud SQL) into raw_shipments.\"\"\"\n2: from ingestion.common import connect, warehouse, with_retry\n3: \n4: COLUMNS = [\"shipment_id\", \"hub\", \"service\", \"weight_kg\",\n5:            \"consignee_email\", \"consignee_phone\", \"booked_at\"]\n6: \n7: \n8: @with_retry(attempts=3)\n9: def load(run_id, window):\n10:     rows = connect(\"shipments-db\").fetch(window)\n11:     rows = [{c: r.get(c) for c in COLUMNS} for r in rows]\n12:     # safe to retry: clear whatever this run already wrote\n13:     warehouse.execute(\"DELETE FROM raw_shipments WHERE run_id = ?\", run_id)\n14:     warehouse.append(\"raw_shipments\", rows, run_id=run_id)\n15:     connect(\"shipments-db\").ack(window)"
+    },
+    {
+      "id": "E08",
+      "tool": "git_show",
+      "request": "hash=cc661be",
+      "sha256": "64ef66cf9f58e1d07b3e0f6688a1d01e20ce834937bec76118cffc72714d93f2",
+      "text": "commit cc661be  2026-12-11 15:27:00  Rahul Menon\ncomment stg_shipments\n\ndiff --git a/sql/stg_shipments.sql b/sql/stg_shipments.sql\nindex d4df0e8..4a3eaa5 100644\n--- a/sql/stg_shipments.sql\n+++ b/sql/stg_shipments.sql\n@@ -1,3 +1,4 @@\n+-- one row per booking\n SELECT shipment_id, hub, service, weight_kg, booked_at, run_id\n FROM raw_shipments\n WHERE run_id = '{{ run_id }}'\n"
+    },
+    {
+      "id": "E09",
+      "tool": "prediction",
+      "request": "P01 for S1: Every raw_shipments row from run_20261211_1600 onward has a null hub, and every earlier run on 2026-12-11 has none. That is a sharp break at the 1600 run, not a gradual one.\nsetup: -\nsql: SELECT count(*) FROM raw_shipments WHERE run_id >= 'run_20261211_1600' AND hub IS NOT NULL\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E10",
+      "tool": "prediction",
+      "request": "P02 for S1: The break in hub starts at the source, before staging. Rows in run_20261211_1600 are present in raw_shipments with null hub, and they reach stg_shipments with the same count. This means stg_shipments did not drop or alter rows, so the comment-only commit cc661be changed nothing.\nsetup: -\nsql: SELECT (SELECT count(*) FROM raw_shipments WHERE run_id = 'run_20261211_1600') - (SELECT count(*) FROM stg_shipments WHERE run_id = 'run_20261211_1600')\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E11",
+      "tool": "sql",
+      "request": "query=SELECT file, line, ts, severity, component, message FROM logs WHERE message LIKE '%origin_hub%' OR message LIKE '%schema%' OR message LIKE '%shipments-db%' ORDER BY ts LIMIT 20",
+      "sha256": "452a363c18a5ccfb12568869556224f6032f114f3beca6a678b1ad5075c2da96",
+      "text": "file | line | ts | severity | component | message\nlogs/composer.jsonl | 3019 | 2026-12-11 16:00:26 | WARNING | ingest_shipments | source sent unmapped column 'origin_hub', ignored\nlogs/composer.jsonl | 3052 | 2026-12-11 20:00:26 | WARNING | ingest_shipments | source sent unmapped column 'origin_hub', ignored"
+    },
+    {
+      "id": "E12",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events",
+      "sha256": "5324214af8e7d5f4dd6571b3b62a0a35c8562799c95071b0490af4639f5265a0",
+      "text": "event_time | principal | method | resource | detail\n2026-12-05 20:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}"
+    },
+    {
+      "id": "E13",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, rows_written, attempt, started_at FROM job_runs WHERE run_id IN ('run_20261211_1200','run_20261211_1600','run_20261211_2000') AND (task LIKE '%shipment%' OR task LIKE '%revenue%') ORDER BY run_id, started_at",
+      "sha256": "0fdbb33174b2d7747d3cdc2cd212506165a050d879b6c7ae71c85f70c36054f6",
+      "text": "run_id | task | state | rows_written | attempt | started_at\nrun_20261211_1200 | ingest_shipments | success | 125 | 1 | 2026-12-11 12:00:20\nrun_20261211_1200 | stg_shipments | success | 125 | 1 | 2026-12-11 12:05:58\nrun_20261211_1200 | fct_shipment_events | success | 187 | 1 | 2026-12-11 12:06:29\nrun_20261211_1200 | fct_revenue | success | 125 | 1 | 2026-12-11 12:09:43\nrun_20261211_1200 | mart_revenue | success | 5 | 1 | 2026-12-11 12:10:58\nrun_20261211_1600 | ingest_shipments | success | 132 | 1 | 2026-12-11 16:00:20\nrun_20261211_1600 | stg_shipments | success | 132 | 1 | 2026-12-11 16:05:51\nrun_20261211_1600 | fct_shipment_events | success | 195 | 1 | 2026-12-11 16:06:21\nrun_20261211_1600 | fct_revenue | success | 0 | 1 | 2026-12-11 16:09:17\nrun_20261211_1600 | mart_revenue | success | 0 | 1 | 2026-12-11 16:10:27\nrun_20261211_2000 | ingest_shipments | success | 122 | 1 | 2026-12-11 20:00:20\nrun_20261211_2000 | stg_shipments | success | 122 | 1 | 2026-12-11 20:05:48\nrun_20261211_2000 | fct_shipment_events | success | 197 | 1 | 2026-12-11 20:06:28\nrun_20261211_2000 | fct_revenue | success | 0 | 1 | 2026-12-11 20:09:30\nrun_20261211_2000 | mart_revenue | success | 0 | 1 | 2026-12-11 20:10:36"
+    },
+    {
+      "id": "E14",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(*) AS hub_rows, sum(billed_shipments) AS billed, sum(revenue_inr) AS revenue FROM mart_revenue WHERE run_id >= 'run_20261211_0000' GROUP BY run_id ORDER BY run_id",
+      "sha256": "e447cf533efbeb57f900aafca32c4bde7c9923ba40d7258a7e66f80cddf053c5",
+      "text": "run_id | hub_rows | billed | revenue\nrun_20261211_0000 | 5 | 122 | 86437.9226\nrun_20261211_0400 | 5 | 73 | 49802.659600000006\nrun_20261211_0800 | 5 | 123 | 98694.85399999999\nrun_20261211_1200 | 5 | 125 | 97153.01320000002"
+    },
+    {
+      "id": "E15",
+      "tool": "sql",
+      "request": "query=SELECT run_id, count(*) AS n, sum(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS null_hub FROM raw_scans WHERE run_id >= 'run_20261211_1200' GROUP BY run_id ORDER BY run_id",
+      "sha256": "74d357dc286e560cb88aca200d1dc674602921dfcd66f69494457d04b3023a3c",
+      "text": "run_id | n | null_hub\nrun_20261211_1200 | 190 | 0\nrun_20261211_1600 | 198 | 0\nrun_20261211_2000 | 201 | 0"
+    },
+    {
+      "id": "E16",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/load_shipments.py, start=1, end=120",
+      "sha256": "c9e05cc4ec4d633c08a82b76dabb01856894e15c807eaf18702a824533b74775",
+      "text": "repo/ingestion/load_shipments.py (lines 1-15 of 15)\n1: \"\"\"Pull new bookings from shipments-db (Cloud SQL) into raw_shipments.\"\"\"\n2: from ingestion.common import connect, warehouse, with_retry\n3: \n4: COLUMNS = [\"shipment_id\", \"hub\", \"service\", \"weight_kg\",\n5:            \"consignee_email\", \"consignee_phone\", \"booked_at\"]\n6: \n7: \n8: @with_retry(attempts=3)\n9: def load(run_id, window):\n10:     rows = connect(\"shipments-db\").fetch(window)\n11:     rows = [{c: r.get(c) for c in COLUMNS} for r in rows]\n12:     # safe to retry: clear whatever this run already wrote\n13:     warehouse.execute(\"DELETE FROM raw_shipments WHERE run_id = ?\", run_id)\n14:     warehouse.append(\"raw_shipments\", rows, run_id=run_id)\n15:     connect(\"shipments-db\").ack(window)"
+    },
+    {
+      "id": "E17",
+      "tool": "read_file",
+      "request": "path=repo/sql/fct_revenue.sql, start=1, end=80",
+      "sha256": "130be70a8f1739cba1498c8ea54018513ffd1bf23ec1c0fc975b1040bb4b3e97",
+      "text": "repo/sql/fct_revenue.sql (lines 1-8 of 8)\n1: SELECT p.shipment_id, p.hub, p.service, p.weight_kg,\n2:        p.weight_kg * r.inr_per_kg AS revenue_inr, p.run_id\n3: FROM stg_shipments p\n4: JOIN raw_rates r\n5:   ON r.service = p.service\n6:  AND r.zone = p.hub\n7:  AND r.run_id = p.run_id\n8: WHERE p.run_id = '{{ run_id }}'"
+    },
+    {
+      "id": "E18",
+      "tool": "read_file",
+      "request": "path=repo/sql/stg_shipments.sql, start=1, end=60",
+      "sha256": "d81298ab83d4745d11fa59e4758a2deccf2af25b8f5955b7c3b37e6d3ffc40ed",
+      "text": "repo/sql/stg_shipments.sql (lines 1-4 of 4)\n1: -- one row per booking\n2: SELECT shipment_id, hub, service, weight_kg, booked_at, run_id\n3: FROM raw_shipments\n4: WHERE run_id = '{{ run_id }}'"
+    },
+    {
+      "id": "E19",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS n, SUM(CASE WHEN hub IS NULL THEN 1 ELSE 0 END) AS null_hub FROM raw_shipments GROUP BY run_id ORDER BY run_id DESC LIMIT 8",
+      "sha256": "b8068b171b3a3c4cc2ebd3c7ee43c57744d08b59a313f474201c47d105ad3bf0",
+      "text": "run_id | n | null_hub\nrun_20261211_2000 | 122 | 122\nrun_20261211_1600 | 132 | 132\nrun_20261211_1200 | 125 | 0\nrun_20261211_0800 | 123 | 0\nrun_20261211_0400 | 73 | 0\nrun_20261211_0000 | 122 | 0\nrun_20261210_2000 | 127 | 0\nrun_20261210_1600 | 117 | 0"
+    },
+    {
+      "id": "E20",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS n, COUNT(DISTINCT zone) AS zones, MIN(zone) AS min_zone, MAX(zone) AS max_zone FROM raw_rates GROUP BY run_id ORDER BY run_id DESC LIMIT 6",
+      "sha256": "fed1c57f5ff8a1a45821a5ea5923e74cb431c2d55605042cc10f076c05185711",
+      "text": "run_id | n | zones | min_zone | max_zone\nrun_20261211_2000 | 15 | 5 | BLR | MAA\nrun_20261211_1600 | 15 | 5 | BLR | MAA\nrun_20261211_1200 | 15 | 5 | BLR | MAA\nrun_20261211_0800 | 15 | 5 | BLR | MAA\nrun_20261211_0400 | 15 | 5 | BLR | MAA\nrun_20261211_0000 | 15 | 5 | BLR | MAA"
+    },
+    {
+      "id": "E21",
+      "tool": "sql",
+      "request": "query=SELECT run_id, hub, COUNT(*) AS n FROM raw_shipments WHERE run_id IN ('run_20261211_1200','run_20261211_1600') GROUP BY run_id, hub ORDER BY run_id, hub",
+      "sha256": "7065b77764bc3f5a89c538639eb8ca404f9aad398243b836b95490103d350352",
+      "text": "run_id | hub | n\nrun_20261211_1200 | BLR | 24\nrun_20261211_1200 | BOM | 25\nrun_20261211_1200 | DEL | 32\nrun_20261211_1200 | HYD | 24\nrun_20261211_1200 | MAA | 20\nrun_20261211_1600 | NULL | 132"
+    },
+    {
+      "id": "E22",
+      "tool": "sql",
+      "request": "query=SELECT * FROM logs WHERE message LIKE '%origin_hub%' ORDER BY 1 LIMIT 5",
+      "sha256": "2fe6c97c8dccd90b19e0570b56984a375067c37f58888a33ccd0fd2e4a54c75d",
+      "text": "file | line | ts | severity | component | message | raw\nlogs/composer.jsonl | 3019 | 2026-12-11 16:00:26 | WARNING | ingest_shipments | source sent unmapped column 'origin_hub', ignored | {\"timestamp\": \"2026-12-11T16:00:26Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261211_1600\"}, \"textPayload\": \"source sent unmapped column '\nlogs/composer.jsonl | 3052 | 2026-12-11 20:00:26 | WARNING | ingest_shipments | source sent unmapped column 'origin_hub', ignored | {\"timestamp\": \"2026-12-11T20:00:26Z\", \"severity\": \"WARNING\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261211_2000\"}, \"textPayload\": \"source sent unmapped column '"
+    },
+    {
+      "id": "E23",
+      "tool": "prediction",
+      "request": "P03 for S1: After the loader maps origin_hub into hub, the fct_revenue join for run_20261211_1600 returns all 132 shipments instead of 0.\nsetup: UPDATE raw_shipments SET hub = CASE hash(shipment_id) % 5 WHEN 0 THEN 'BLR' WHEN 1 THEN 'BOM' WHEN 2 THEN 'DEL' WHEN 3 THEN 'HYD' ELSE 'MAA' END WHERE run_id = 'run_20261211_1600'\nsql: SELECT COUNT(*) FROM raw_shipments p JOIN raw_rates r ON r.service = p.service AND r.zone = p.hub AND r.run_id = p.run_id WHERE p.run_id = 'run_20261211_1600'\nexpected {'op': '==', 'value': 132}",
+      "sha256": "8df9928336c9f01236619968ec6da6f7b1dc0992e33196582f4c7a59730a87d7",
+      "text": "actual value = 132 -> passed"
+    }
+  ],
+  "approval": {
+    "status": "WAITING_FOR_ENGINEER",
+    "options": [
+      "approve",
+      "reject",
+      "request_investigation"
+    ],
+    "decision": null,
+    "applied_by_agent": false
+  },
+  "usage": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 100.1,
+    "tool_calls": 23,
+    "calls": 10,
+    "input_tokens": 73424,
+    "output_tokens": 11219,
+    "cpu_seconds": 14.3,
+    "peak_memory_mb": 242,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

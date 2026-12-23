@@ -1,0 +1,21 @@
+{
+ "incident": "final-04",
+ "fault": "slots_without_logs",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "undetermined",
+ "verdict": "undetermined",
+ "right": true,
+ "confidence": "INSUFFICIENT",
+ "root_cause": "fct_shipment_events starts failing on every attempt from run_20261214_2000 and writes 0 rows. The reason for the failure is not visible in the available evidence.",
+ "summary": "fct_shipment_events has failed on all 3 attempts in every run since run_20261214_2000 and wrote 0 rows. mart_hub_sla and export_tracking_portal are skipped as upstream_failed, which is why the dashboard is stale. The evidence does not show why the job fails. There are no logs, no relevant code or config change, and the inputs look normal.",
+ "model": "claude-sonnet-5-5",
+ "calls": 17,
+ "input_tokens": 386662,
+ "output_tokens": 23600,
+ "seconds": 3232.9,
+ "tool_calls": 59,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

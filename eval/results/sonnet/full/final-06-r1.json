@@ -1,0 +1,21 @@
+{
+ "incident": "final-06",
+ "fault": "paused_pipeline",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "A composer.dags.patch call set is_paused from false to true on dags/parcel_pipeline, so the scheduler stopped creating runs.",
+ "summary": "The Composer DAG dags/parcel_pipeline was paused (is_paused false to true) on 2026-12-07 22:47 through composer.dags.patch. No job of any task has started since the 20:00 batch, so mart_hub_sla and everything downstream stopped updating. Nothing failed, which is why Airflow showed no failed task. Someone should check whether the pause was intended and unpause the DAG if not.",
+ "model": "claude-sonnet-5-5",
+ "calls": 12,
+ "input_tokens": 139395,
+ "output_tokens": 13724,
+ "seconds": 121.7,
+ "tool_calls": 27,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

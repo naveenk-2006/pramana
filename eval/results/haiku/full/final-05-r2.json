@@ -1,0 +1,21 @@
+{
+ "incident": "final-05",
+ "fault": "dev_project_error",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 2,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": false,
+ "confidence": "HIGH",
+ "root_cause": "A manual notebook run of margin_test.sql, finished by karthik at 20:19, logged 'Attempt 1 failed: division by zero in margin_test.sql' under the fct_revenue task. The scheduled run was unaffected.",
+ "summary": "The scheduled fct_revenue run run_20261209_2000 succeeded at 20:08:58 with 116 rows, and its totals match mart_revenue. The 20:17 division-by-zero ERROR came from a manual notebook run by karthik that finished at 20:19, not from the scheduled job. No data was lost, wrong or late at the time of the signal.",
+ "model": "claude-haiku-5-5",
+ "calls": 14,
+ "input_tokens": 135564,
+ "output_tokens": 18324,
+ "seconds": 104.8,
+ "tool_calls": 33,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "inc-04",
+ "fault": "grams_not_kg",
+ "split": "held_out",
+ "method": "full",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "From run_20261209_1200 the DEL hub in the shipments source delivers weight_kg values about 1000x larger (median 14910.0, min 610.0, max 23590.0), consistent with a unit change from kg to grams. Our ingestion passes the values through unchanged. The 08:00 run was clean (median 7.57).",
+ "summary": "From run_20261209_1200 the DEL source sends weight_kg about 1000x too large, which looks like grams instead of kg. The values are already wrong in raw_shipments, before any of our SQL runs. fct_revenue multiplies weight by the rate, so DEL revenue in mart_revenue is inflated. The 11:38 commit 58f1094 only added a SQL comment and is not the cause.",
+ "model": "claude-sonnet-5-5",
+ "calls": 9,
+ "input_tokens": 94966,
+ "output_tokens": 14513,
+ "seconds": 122.1,
+ "tool_calls": 19,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

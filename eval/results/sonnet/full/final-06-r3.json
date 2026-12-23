@@ -1,0 +1,21 @@
+{
+ "incident": "final-06",
+ "fault": "paused_pipeline",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "A principal ran composer.dags.patch on dags/parcel_pipeline and changed is_paused from false to true, so no scheduled run started after the 2026-12-07 20:00 run.",
+ "summary": "The Composer DAG dags/parcel_pipeline was paused through composer.dags.patch on 2026-12-07 at 22:47. No scheduled run was created afterwards, so mart_hub_sla stayed at run_20261207_2000 and the dashboard went stale. Airflow shows no failed task because no run was ever started. Unpausing the DAG and backfilling the missed 4-hourly runs should fix it.",
+ "model": "claude-sonnet-5-5",
+ "calls": 13,
+ "input_tokens": 148934,
+ "output_tokens": 13921,
+ "seconds": 126.2,
+ "tool_calls": 30,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

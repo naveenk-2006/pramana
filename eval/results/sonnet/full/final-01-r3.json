@@ -1,0 +1,21 @@
+{
+ "incident": "final-01",
+ "fault": "library_upgrade",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 3e48641 'bump client libraries' changed partner-client==2.4.1 to partner-client==3.0.0. It was deployed at 23:21, and PartnerClient.fetch() in the new version no longer accepts the page_size keyword.",
+ "summary": "Commit 3e48641 bumped partner-client from 2.4.1 to 3.0.0 and was deployed at 23:21 on 2026-12-15. From the next run, ingest_rates and ingest_customs fail with a TypeError because PartnerClient.fetch() rejects the page_size argument. raw_rates and raw_customs get no new rows, so fct_revenue and mart_revenue are skipped as upstream_failed.",
+ "model": "claude-sonnet-5-5",
+ "calls": 8,
+ "input_tokens": 97069,
+ "output_tokens": 10297,
+ "seconds": 94.3,
+ "tool_calls": 22,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

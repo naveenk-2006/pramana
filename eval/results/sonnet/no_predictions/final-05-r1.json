@@ -1,0 +1,21 @@
+{
+ "incident": "final-05",
+ "fault": "dev_project_error",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": false,
+ "confidence": "HIGH",
+ "root_cause": "A manual notebook query, margin_test.sql, run by karthik, failed with a division by zero. It is not part of the scheduled pipeline and wrote no data.",
+ "summary": "The ERROR comes from an ad hoc notebook run of margin_test.sql, which is not part of the repo or the scheduled pipeline. It ran at 20:17, after the scheduled fct_revenue and mart_revenue jobs had already finished successfully. The fct_revenue data has no zero or null weights, revenue or rates, and mart_revenue matches it, so nothing is broken. The log-alert rule fires on any ERROR for the component, including manual notebook runs.",
+ "model": "claude-sonnet-5-5",
+ "calls": 5,
+ "input_tokens": 47326,
+ "output_tokens": 5324,
+ "seconds": 44.9,
+ "tool_calls": 16,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

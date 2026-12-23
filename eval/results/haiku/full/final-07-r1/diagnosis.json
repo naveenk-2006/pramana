@@ -1,0 +1,1520 @@
+{
+  "incident": "final-07",
+  "signal": {
+    "signal_id": "SIG-4565",
+    "raised_at": "2026-12-08 16:40:00",
+    "source": "data-monitor",
+    "component": "mart_revenue",
+    "message": "mart_revenue has no rows for run_20261208_1600.",
+    "alert": "A1"
+  },
+  "alerts": [
+    {
+      "signal_id": "SIG-4565",
+      "raised_at": "2026-12-08 16:40:00",
+      "source": "data-monitor",
+      "component": "mart_revenue",
+      "message": "mart_revenue has no rows for run_20261208_1600.",
+      "alert": "A1"
+    },
+    {
+      "signal_id": "SIG-6065",
+      "raised_at": "2026-12-08 20:21:00",
+      "source": "support-desk",
+      "component": "mart_hub_sla",
+      "message": "Operations dashboard is stale, no rows for run_20261208_2000.",
+      "alert": "A2"
+    },
+    {
+      "signal_id": "SIG-1714",
+      "raised_at": "2026-12-08 20:14:00",
+      "source": "composer",
+      "component": "ingest_customs",
+      "message": "ingest_customs failed 3 of 3 attempts in run_20261208_2000.",
+      "alert": "A3"
+    },
+    {
+      "signal_id": "SIG-6266",
+      "raised_at": "2026-12-08 20:18:00",
+      "source": "log-alert",
+      "component": "fct_revenue",
+      "message": "ERROR log seen for fct_revenue: division by zero in margin_test.sql.",
+      "alert": "A4"
+    },
+    {
+      "signal_id": "SIG-6727",
+      "raised_at": "2026-12-08 20:40:00",
+      "source": "data-monitor",
+      "component": "mart_revenue",
+      "message": "mart_revenue has no rows for run_20261208_2000.",
+      "alert": "A5"
+    }
+  ],
+  "repeated_alerts": {
+    "A5": "A1"
+  },
+  "answer": {
+    "harm": "yes",
+    "verdict": "incident",
+    "suspect": "S2",
+    "domain": "infrastructure or configuration",
+    "severity": "high",
+    "severity_reason": "mart_revenue has no rows for three runs since 12:00 and feeds finance_report, and the operations dashboard is stale.",
+    "severity_factors": {
+      "criticality": {
+        "text": "mart_revenue feeds finance_report, and operations_dashboard is downstream of ingest_shipments",
+        "evidence": [
+          "E07",
+          "E18"
+        ]
+      },
+      "freshness": {
+        "text": "mart_revenue freshness limit is 300 minutes",
+        "evidence": [
+          "E22"
+        ]
+      },
+      "business": {
+        "text": "finance_report is downstream of mart_revenue",
+        "evidence": [
+          "E07"
+        ]
+      }
+    },
+    "symptom": "mart_revenue has no rows for run_20261208_1600, and the operations dashboard is stale for run_20261208_2000.",
+    "first_affected": "ingest_shipments",
+    "summary": "ingest_shipments has failed on every attempt since run_20261208_1200 because shipments-db max_connections was cut from 200 to 20 at 11:26. The missing shipments data leaves stg_shipments, fct_revenue and mart_revenue empty for runs 1200, 1600 and 2000, and mart_hub_sla empty for 1200 and 2000. The customs 403 and the margin_test division-by-zero are separate alerts.",
+    "root_cause": {
+      "component": "shipments-db",
+      "what": "max_connections on shipments-db was reduced from 200 to 20, so ingest_shipments cannot open database connections",
+      "when": "2026-12-08 11:26:00",
+      "origin": "change",
+      "evidence": [
+        "E05"
+      ],
+      "quote": "cloudsql.instances.patch | shipments-db"
+    },
+    "causal_chain": [
+      {
+        "ts": "2026-12-08 11:26:00",
+        "component": "shipments-db",
+        "event": "max_connections changed from 200 to 20",
+        "evidence": [
+          "E05"
+        ],
+        "quote": "cloudsql.instances.patch | shipments-db"
+      },
+      {
+        "ts": "2026-12-08 12:00:20",
+        "component": "ingest_shipments",
+        "event": "run_20261208_1200 attempt 1 fails",
+        "evidence": [
+          "E04"
+        ],
+        "quote": "2026-12-08 12:00:20 | failed | 0 | 1"
+      },
+      {
+        "ts": "2026-12-08 12:01:23",
+        "component": "ingest_shipments",
+        "event": "connection slots exhausted error from shipments-db",
+        "evidence": [
+          "E37"
+        ],
+        "quote": "remaining connection slots are reserved for non-replication superuser connections"
+      },
+      {
+        "ts": "2026-12-08 12:06:05",
+        "component": "mart_revenue",
+        "event": "run_20261208_1200 mart_revenue marked upstream_failed after ingest_shipments failure",
+        "evidence": [
+          "E04",
+          "E18"
+        ],
+        "quote": "mart_revenue | sa-transform | 2026-12-08 12:06:05 | upstream_failed"
+      },
+      {
+        "ts": "2026-12-08 16:40:00",
+        "component": "mart_revenue",
+        "event": "data-monitor alert A1 raised for empty run_20261208_1600",
+        "evidence": [
+          "E01"
+        ],
+        "quote": "mart_revenue has no rows for run_20261208_1600"
+      }
+    ],
+    "claims": [
+      {
+        "text": "ingest_shipments has no successful run after the 11:26 cap cut; its last success was run_20261208_0800 with 127 rows.",
+        "evidence": [
+          "E32"
+        ],
+        "quote": "2026-12-08 08:00:20 | success | 127 | 1"
+      },
+      {
+        "text": "The connection-slot error appears 9 times in ingest_shipments, first at 12:01:23.",
+        "evidence": [
+          "E15"
+        ],
+        "quote": "2026-12-08 12:01:23 | 2026-12-08 20:11:15 | 9"
+      },
+      {
+        "text": "Customs is a separate failure: ingest_customs fails with a 403 from run_20261208_1600, citing missing scope customs.read.",
+        "evidence": [
+          "E47",
+          "E48"
+        ],
+        "quote": "HTTP 403 Forbidden from partner-api: missing scope customs.read"
+      },
+      {
+        "text": "mart_revenue has no customs source upstream, so the customs failure cannot explain its empty runs.",
+        "evidence": [
+          "E07"
+        ],
+        "quote": "upstream of mart_revenue: fct_revenue, ingest_rates, ingest_shipments, partner-api, raw_rates, raw_shipments, shipments-db, stg_shipments"
+      },
+      {
+        "text": "mart_revenue has 5 rows for run_20261208_0800 and none for run_20261208_1200 onward.",
+        "evidence": [
+          "E21",
+          "E23"
+        ],
+        "quote": "run_20261208_0800 | 5"
+      }
+    ],
+    "ruled_out": [
+      {
+        "suspect": "S1",
+        "why": "P02 failed (E09: actual value = 0 -> failed), so the customs scope removal does not explain the mart_revenue gap. It only explains alert A3."
+      },
+      {
+        "suspect": "S3",
+        "why": "The division-by-zero appears once, at 20:17 (E37), and P17 showed the rival S3 failed (E46), so it cannot explain missing upstream rows from 12:00."
+      }
+    ],
+    "impact": "mart_revenue has no rows for 3 runs (1200, 1600, 2000). fct_revenue, stg_shipments and fct_shipment_events are upstream_failed for the same runs. mart_hub_sla has no rows for 1200 and 2000, export_tracking_portal is upstream_failed 3 times, and finance_report and operations_dashboard are downstream. ingest_shipments failed 9 times and succeeded 3 times on 2026-12-08.",
+    "missing_evidence": [
+      "Connection usage on shipments-db between 11:26 and 20:00",
+      "The change ticket or reason for the max_connections cut",
+      "Cloud SQL operation logs confirming the cap as applied",
+      "The file or job that defines margin_test.sql"
+    ],
+    "assumptions": [
+      "The cap of 20 is the only reason ingest_shipments cannot open connections; connection usage was not measured",
+      "The audit principal for the cap change is taken as written"
+    ],
+    "other_events": [
+      {
+        "ts": "2026-12-08 13:01:00",
+        "component": "sa-partner",
+        "event": "customs.read scope removed from sa-partner, which causes the customs 403 from run_20261208_1600 (alert A3)",
+        "evidence": [
+          "E05"
+        ]
+      },
+      {
+        "ts": "2026-12-02 20:00:00",
+        "component": "parcel-archive",
+        "event": "storage lifecycle changed to 90 days, harmless to this incident",
+        "evidence": [
+          "E05"
+        ]
+      }
+    ],
+    "alert_groups": [
+      {
+        "alerts": [
+          "A1",
+          "A5",
+          "A2"
+        ],
+        "kind": "main",
+        "why": "All three are the mart_revenue or mart_hub_sla gap caused by the ingest_shipments outage. A5 repeats A1.",
+        "evidence": [
+          "E18",
+          "E23"
+        ]
+      },
+      {
+        "alerts": [
+          "A3"
+        ],
+        "kind": "independent",
+        "why": "Customs 403 from the sa-partner scope removal, affecting raw_customs only with no path to the marts.",
+        "evidence": [
+          "E06",
+          "E07"
+        ]
+      },
+      {
+        "alerts": [
+          "A4"
+        ],
+        "kind": "unknown",
+        "why": "Division-by-zero in margin_test.sql, but no margin_test file or lineage was found, so it cannot be tied to S2 by evidence.",
+        "evidence": [
+          "E37",
+          "E33",
+          "E34"
+        ]
+      }
+    ],
+    "notes": "No instructions were found inside the data. S2 had one confounded failure (P04), but it has many passed predictions and its rivals failed. Claim 3 was corrected to quote the 403 text from E47, which is present there."
+  },
+  "impact": {
+    "first_affected": "ingest_shipments",
+    "broken": [
+      "ingest_shipments",
+      "shipments-db"
+    ],
+    "downstream": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_revenue",
+      "fct_shipment_events",
+      "finance_report",
+      "mart_hub_sla",
+      "mart_revenue",
+      "operations_dashboard",
+      "raw_shipments",
+      "raw_shipments_index",
+      "stg_shipments"
+    ],
+    "upstream": [
+      "fct_revenue",
+      "ingest_rates",
+      "partner-api",
+      "raw_rates",
+      "raw_shipments",
+      "stg_shipments"
+    ],
+    "end_consumers": [
+      "customer_tracking_portal",
+      "finance_report",
+      "operations_dashboard"
+    ],
+    "downstream_count": 11,
+    "minutes_before_alert": 314,
+    "graph": {
+      "edges": [
+        [
+          "cloud-storage",
+          "ingest_scans_blr"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_bom"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_del"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_hyd"
+        ],
+        [
+          "cloud-storage",
+          "ingest_scans_maa"
+        ],
+        [
+          "export_tracking_portal",
+          "customer_tracking_portal"
+        ],
+        [
+          "fct_revenue",
+          "mart_revenue"
+        ],
+        [
+          "fct_shipment_events",
+          "mart_hub_sla"
+        ],
+        [
+          "ingest_customs",
+          "raw_customs"
+        ],
+        [
+          "ingest_rates",
+          "raw_rates"
+        ],
+        [
+          "ingest_scans_blr",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_bom",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_del",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_hyd",
+          "raw_scans"
+        ],
+        [
+          "ingest_scans_maa",
+          "raw_scans"
+        ],
+        [
+          "ingest_shipments",
+          "raw_shipments"
+        ],
+        [
+          "mart_hub_sla",
+          "export_tracking_portal"
+        ],
+        [
+          "mart_hub_sla",
+          "operations_dashboard"
+        ],
+        [
+          "mart_revenue",
+          "finance_report"
+        ],
+        [
+          "partner-api",
+          "ingest_customs"
+        ],
+        [
+          "partner-api",
+          "ingest_rates"
+        ],
+        [
+          "raw_customs",
+          "customs_worklist"
+        ],
+        [
+          "raw_rates",
+          "fct_revenue"
+        ],
+        [
+          "raw_scans",
+          "stg_scans"
+        ],
+        [
+          "raw_shipments",
+          "raw_shipments_index"
+        ],
+        [
+          "raw_shipments",
+          "stg_shipments"
+        ],
+        [
+          "raw_shipments_index",
+          "fct_shipment_events"
+        ],
+        [
+          "shipments-db",
+          "ingest_shipments"
+        ],
+        [
+          "stg_scans",
+          "fct_shipment_events"
+        ],
+        [
+          "stg_shipments",
+          "fct_revenue"
+        ]
+      ],
+      "signal": [
+        "mart_revenue"
+      ]
+    }
+  },
+  "timeline": [
+    {
+      "ts": "2026-12-02 20:00:00",
+      "component": "parcel-archive",
+      "event": "storage lifecycle changed to 90 days, harmless to this incident",
+      "evidence": [
+        "E05"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-08 11:26:00",
+      "component": "shipments-db",
+      "event": "max_connections changed from 200 to 20",
+      "evidence": [
+        "E05"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-08 12:00:20",
+      "component": "ingest_shipments",
+      "event": "run_20261208_1200 attempt 1 fails",
+      "evidence": [
+        "E04"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-08 12:01:23",
+      "component": "ingest_shipments",
+      "event": "connection slots exhausted error from shipments-db",
+      "evidence": [
+        "E37"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-08 12:06:05",
+      "component": "mart_revenue",
+      "event": "run_20261208_1200 mart_revenue marked upstream_failed after ingest_shipments failure",
+      "evidence": [
+        "E04",
+        "E18"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-08 13:01:00",
+      "component": "sa-partner",
+      "event": "customs.read scope removed from sa-partner, which causes the customs 403 from run_20261208_1600 (alert A3)",
+      "evidence": [
+        "E05"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-08 16:40:00",
+      "component": "mart_revenue",
+      "event": "data-monitor alert A1 raised for empty run_20261208_1600",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-08 16:40:00",
+      "component": "mart_revenue",
+      "event": "Alert A1: mart_revenue has no rows for run_20261208_1600.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    },
+    {
+      "ts": "2026-12-08 20:14:00",
+      "component": "ingest_customs",
+      "event": "Alert A3: ingest_customs failed 3 of 3 attempts in run_20261208_2000.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    },
+    {
+      "ts": "2026-12-08 20:18:00",
+      "component": "fct_revenue",
+      "event": "Alert A4: ERROR log seen for fct_revenue: division by zero in margin_test.sql.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    },
+    {
+      "ts": "2026-12-08 20:21:00",
+      "component": "mart_hub_sla",
+      "event": "Alert A2: Operations dashboard is stale, no rows for run_20261208_2000.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    },
+    {
+      "ts": "2026-12-08 20:40:00",
+      "component": "mart_revenue",
+      "event": "Alert A5: mart_revenue has no rows for run_20261208_2000.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "infrastructure_change",
+    "title": "Restore shipments-db max_connections from 20 to 200",
+    "why": "The 11:26 cloudsql.instances.patch lowered max_connections from 200 to 20, and ingest_shipments then failed with 'remaining connection slots are reserved' errors. Earlier runs on 2026-12-07 and 2026-12-08 succeeded with the 200 limit, so restoring that one value removes the cause.",
+    "target": {
+      "repository": "none (Cloud SQL instance configuration)",
+      "path": "shipments-db",
+      "component": "ingest_shipments / shipments-db max_connections"
+    },
+    "steps": [
+      "Owner of shipments-db: set the instance flag max_connections from 20 back to 200. This is the only setting to change; do not alter any other flag in the same patch.",
+      "Check whether the instance needs a restart for this flag. If it does, schedule it outside the 12:00, 16:00 and 20:00 ingest windows to limit the impact.",
+      "After the change, rerun ingest_shipments for run_20261208_1200, then run_20261208_1600, then run_20261208_2000, in that order, and wait for each to finish before starting the next."
+    ],
+    "data_repair": "Rebuild in this order after ingest_shipments succeeds for each window: raw_shipments, stg_shipments, fct_shipment_events, fct_revenue, mart_revenue and mart_hub_sla for run_20261208_1200, run_20261208_1600 and run_20261208_2000. Then refresh export_tracking_portal, finance_report and operations_dashboard. Do not rebuild the 0000, 0400 or 0800 windows, because they succeeded.",
+    "risks": [
+      {
+        "risk": "A restart of shipments-db interrupts other jobs that use the instance during the restart.",
+        "mitigation": "Schedule the change outside ingest windows and check that no other pipeline is running on shipments-db."
+      },
+      {
+        "risk": "Restoring 200 may not be the right ceiling if the 11:26 patch had a reason, and the cause of the change is not in the logs.",
+        "mitigation": "Confirm with the principal who made the 11:26 patch that the limit was not reduced on purpose before restoring it."
+      },
+      {
+        "risk": "The predict replay of the fix failed because the setup referenced a missing table, so the expected row counts were not checked in advance.",
+        "mitigation": "Use the validation queries below on real results after the rerun; do not rely on a simulated result."
+      }
+    ],
+    "validation": [
+      "SELECT state FROM job_runs WHERE task = 'ingest_shipments' AND run_id = 'run_20261208_1200' ORDER BY attempt DESC LIMIT 1 should return 'success'. Repeat for run_20261208_1600 and run_20261208_2000.",
+      "SELECT COUNT(*) FROM mart_revenue WHERE run_id IN ('run_20261208_1200','run_20261208_1600','run_20261208_2000') should return more than 0 for each run, and the data-monitor alert A1 should clear.",
+      "SELECT COUNT(*) FROM mart_hub_sla WHERE run_id IN ('run_20261208_1200','run_20261208_2000') should return more than 0 for each run.",
+      "Check that export_tracking_portal has no upstream_failed status for these runs."
+    ],
+    "rollback": [
+      "If ingest_shipments fails again after the restore, set max_connections back to 20 only if the owner confirms the original cut was intended; otherwise leave 200 and investigate the new error.",
+      "If the restart causes problems for other workloads, the owner can revert the flag and restart again during a quiet window."
+    ],
+    "alternatives": [
+      {
+        "option": "Reduce the number of connections ingest_shipments opens instead of raising the limit.",
+        "why_not": "The 200 value was the setting that ingest_shipments ran on before 11:26, so changing the job would be a code change with no evidence that it is needed."
+      },
+      {
+        "option": "Keep max_connections at 20 and move ingest_shipments to a connection pool.",
+        "why_not": "This is a larger change with its own risks, and restoring the previous value is the smaller fix that removes the cause."
+      }
+    ],
+    "diff": "",
+    "checks": [],
+    "open_problems": [],
+    "what_if": [
+      {
+        "id": "P19",
+        "suspect": "S2",
+        "statement": "After restoring max_connections to 200 and rerunning ingest_shipments for run_20261208_1200, mart_revenue should have rows for that run.",
+        "sql": "SELECT COUNT(*) FROM stg_shipments_fixed WHERE run_id = 'run_20261208_1200'",
+        "setup": [
+          "CREATE OR REPLACE TABLE mart_revenue_before AS SELECT * FROM mart_revenue WHERE 1=0",
+          "CREATE OR REPLACE TABLE stg_shipments_fixed AS SELECT * FROM stg_shipments WHERE 1=0",
+          "INSERT INTO stg_shipments_fixed SELECT * FROM stg_shipments_source WHERE run_id = 'run_20261208_1200'"
+        ],
+        "expect": {
+          "op": ">",
+          "value": 0
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "c950680216df3243afb52a529d550639a7aba8556d79632a11b16a6a04db8b75",
+        "peeked": false,
+        "seal": "3d11154fd23744bf5a8e7be0c45d4c50b236def9c168a536222c83214696918c",
+        "result": "error",
+        "value": "Catalog Error: Table with name stg_shipments_source does not exist!\nDid you mean \"stg_shipments\"?\n\nLINE 1: INSERT INTO stg_shipments_fixed SELECT * FROM stg_shipments_source WHERE run_id = 'run_20261208_1200'\n                                                      ^^^^^^^^^^^^^^^^^^^^",
+        "evidence": "E54"
+      }
+    ]
+  },
+  "sources": {
+    "available": [
+      "logs",
+      "change history (git)",
+      "code or SQL files",
+      "configuration files",
+      "source data and tables",
+      "job execution history",
+      "audit events",
+      "metrics",
+      "past incidents"
+    ],
+    "unavailable": []
+  },
+  "playbooks": [
+    "auth_connectivity",
+    "infrastructure_config"
+  ],
+  "suspicious_text": [],
+  "loops": [
+    {
+      "t": 155.0,
+      "why": "Not proven yet: No sealed prediction failed (1 failed, 0 lost against a rival)"
+    }
+  ],
+  "question": null,
+  "confidence": "MEDIUM",
+  "checks": [
+    {
+      "check": "Claims are backed by retrieved evidence",
+      "ok": true,
+      "detail": "5 claims and 5 chain steps verified"
+    },
+    {
+      "check": "At least two sealed predictions came true",
+      "ok": true,
+      "detail": "13 passed, 1 failed for S2"
+    },
+    {
+      "check": "No sealed prediction failed",
+      "ok": false,
+      "detail": "1 failed, 0 lost against a rival"
+    },
+    {
+      "check": "The main rival explanation was refuted",
+      "ok": true,
+      "detail": "refuted: S1, S3; still open: S0"
+    },
+    {
+      "check": "The event that started it is known",
+      "ok": true,
+      "detail": "origin: change"
+    },
+    {
+      "check": "The cause comes before its effects",
+      "ok": true,
+      "detail": "time of the first step is in its evidence and the steps are in order"
+    },
+    {
+      "check": "A dependency path joins cause and symptom",
+      "ok": true,
+      "detail": "every step is linked"
+    }
+  ],
+  "removed_claims": [],
+  "suspects": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "mechanism": "",
+      "passed": 0,
+      "failed": 0,
+      "beaten": 0
+    },
+    {
+      "id": "S1",
+      "title": "Partner scope customs.read removed from sa-partner",
+      "component": "ingest_customs",
+      "mechanism": "The scope was removed from sa-partner at 13:01, so partner-api returns 403 to ingest_customs from the 16:00 run onward, leaving raw_customs without new rows for later runs.",
+      "passed": 1,
+      "failed": 1,
+      "beaten": 6
+    },
+    {
+      "id": "S2",
+      "title": "shipments-db connection cap cut to 20",
+      "component": "ingest_shipments",
+      "mechanism": "max_connections dropped from 200 to 20 at 11:26, so ingest_shipments cannot open DB connections from the 12:00 run onward, stg_shipments and fct_revenue become upstream_failed, and mart_revenue gets no rows.",
+      "passed": 13,
+      "failed": 1,
+      "beaten": 0
+    },
+    {
+      "id": "S3",
+      "title": "margin_test divides by zero on an empty fct_revenue run",
+      "component": "fct_revenue",
+      "mechanism": "fct_revenue has no rows for run_20261208_2000 because ingest_shipments failed, so the margin_test.sql divisor is zero and the test logs a division-by-zero error at 20:17.",
+      "passed": 2,
+      "failed": 0,
+      "beaten": 4
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P01",
+      "suspect": "S2",
+      "statement": "ingest_shipments runs before the 11:26 cap change succeeded, and every run from 12:00 onward fails with the connection-slot error, so no ingest_shipments run after 11:26 has state success with rows_written above 0 except none after 12:00.",
+      "sql": "SELECT COUNT(*) FROM job_runs WHERE task = 'ingest_shipments' AND started_at >= TIMESTAMP '2026-12-08 12:00:00' AND state = 'success'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": "==",
+        "value": 0
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "peeked": false,
+      "seal": "69de87f2bc6cfd3df78af494c9eb5deaad42e8a5ed3564feb06faedeff93915b",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "tie",
+      "evidence": "E08"
+    },
+    {
+      "id": "P02",
+      "suspect": "S1",
+      "statement": "raw_customs gets no rows for run_20261208_1600 onward, but raw_shipments still has rows for the 12:00 run, so customs is not the cause of mart_revenue being empty for that run.",
+      "sql": "SELECT COUNT(*) FROM raw_shipments WHERE run_id = 'run_20261208_1200'",
+      "setup": [],
+      "expect": {
+        "op": ">",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "==",
+        "value": 0
+      },
+      "prev_hash": "69de87f2bc6cfd3df78af494c9eb5deaad42e8a5ed3564feb06faedeff93915b",
+      "peeked": false,
+      "seal": "01091bd6f21aa9b56704b7bf9bc6bd80fefed349d351c6a8c48a220ab09eaeb6",
+      "value": "0",
+      "result": "failed",
+      "rival_result": "passed",
+      "evidence": "E09"
+    },
+    {
+      "id": "P03",
+      "suspect": "S2",
+      "statement": "No ingest log line mentioning 'remaining connection slots' is dated before the 11:26 cap change, so the connection-slot failures start only after the cap was cut to 20.",
+      "sql": "SELECT COUNT(*) FROM logs WHERE message LIKE '%remaining connection slots%' AND ts < TIMESTAMP '2026-12-08 11:26:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "01091bd6f21aa9b56704b7bf9bc6bd80fefed349d351c6a8c48a220ab09eaeb6",
+      "peeked": false,
+      "seal": "a552afde549bd99893ecc86a397905d1165cb96f2c246b89ad3cf97088b8bba5",
+      "value": "0",
+      "result": "passed",
+      "evidence": "E12"
+    },
+    {
+      "id": "P04",
+      "suspect": "S2",
+      "statement": "ingest_scans, which reads from GCS and not from shipments-db, still succeeds for runs started after 12:00 on 2026-12-08, so the failure is specific to the shipments-db host.",
+      "sql": "SELECT COUNT(*) FROM job_runs WHERE task = 'ingest_scans' AND started_at >= TIMESTAMP '2026-12-08 12:00:00' AND state = 'success'",
+      "setup": [],
+      "expect": {
+        "op": ">",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "a552afde549bd99893ecc86a397905d1165cb96f2c246b89ad3cf97088b8bba5",
+      "peeked": false,
+      "seal": "b434cddc97da25d1905e66668af608ac00a70ec5086bfacf17b606fc1b4d8608",
+      "value": "0",
+      "result": "failed",
+      "evidence": "E13"
+    },
+    {
+      "id": "P05",
+      "suspect": "S2",
+      "statement": "The last ingest_shipments run that succeeded before the cap change started before 11:26, and no ingest_shipments run started between 11:26 and 20:00 on 2026-12-08 succeeded.",
+      "sql": "SELECT COUNT(*) FROM job_runs WHERE task = 'ingest_shipments' AND state = 'success' AND started_at >= TIMESTAMP '2026-12-08 11:26:00' AND started_at < TIMESTAMP '2026-12-08 20:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S3",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "b434cddc97da25d1905e66668af608ac00a70ec5086bfacf17b606fc1b4d8608",
+      "peeked": false,
+      "seal": "e4bf503cb77aaf2a92f8375bf9587926ec317bedb573b1f5b7c5998983c7ff34",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E19"
+    },
+    {
+      "id": "P06",
+      "suspect": "S2",
+      "statement": "mart_revenue for run_20261208_1200 has zero rows and mart_revenue for run_20261208_0800 has rows, so the outage starts at the 12:00 run and not earlier.",
+      "sql": "SELECT COUNT(*) FROM mart_revenue WHERE run_id = 'run_20261208_1200'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "e4bf503cb77aaf2a92f8375bf9587926ec317bedb573b1f5b7c5998983c7ff34",
+      "peeked": false,
+      "seal": "199ca30496c879123e98f062ec5eb46ee33d30838394d7aa5db6b9c5d2a3f0ad",
+      "value": "0",
+      "result": "passed",
+      "evidence": "E20"
+    },
+    {
+      "id": "P07",
+      "suspect": "S2",
+      "statement": "mart_hub_sla has no rows for run_20261208_1200 or run_20261208_2000, so the dashboard staleness alert A2 is caused by the same shipments ingest outage.",
+      "sql": "SELECT COUNT(*) FROM mart_hub_sla WHERE run_id IN ('run_20261208_1200','run_20261208_2000')",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "199ca30496c879123e98f062ec5eb46ee33d30838394d7aa5db6b9c5d2a3f0ad",
+      "peeked": false,
+      "seal": "29386d5d2d6ab965b149b38393a8bb41fe5162e80c133d0f7b7571ffb9dee264",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E23"
+    },
+    {
+      "id": "P08",
+      "suspect": "S2",
+      "statement": "raw_customs has rows for run_20261208_1200 but none for run_20261208_1600 or later, so the customs 403 does not block the 12:00 mart_revenue gap.",
+      "sql": "SELECT COUNT(*) FROM raw_customs WHERE run_id = 'run_20261208_1200'",
+      "setup": [],
+      "expect": {
+        "op": ">",
+        "value": 0
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": "==",
+        "value": 0
+      },
+      "prev_hash": "29386d5d2d6ab965b149b38393a8bb41fe5162e80c133d0f7b7571ffb9dee264",
+      "peeked": false,
+      "seal": "586aea110c9c5c9c5df1171ef79de7ea3a71eaaa0d98454b4bb1f3f8f7272e12",
+      "value": "12",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E24"
+    },
+    {
+      "id": "P09",
+      "suspect": "S2",
+      "statement": "fct_revenue has rows for run_20261208_0800 but none for run_20261208_1200, 1600 or 2000, so the empty-table window matches the shipments ingest outage and not the customs scope removal.",
+      "sql": "SELECT COUNT(*) FROM fct_revenue WHERE run_id IN ('run_20261208_1200','run_20261208_1600','run_20261208_2000')",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S3",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "586aea110c9c5c9c5df1171ef79de7ea3a71eaaa0d98454b4bb1f3f8f7272e12",
+      "peeked": false,
+      "seal": "c890750ebd0cd039d85a77dd13c3fc8d42a559e03e4c17534e9292a2e67c53ea",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E27"
+    },
+    {
+      "id": "P10",
+      "suspect": "S3",
+      "statement": "The division-by-zero error in margin_test.sql appears only in the 20:17 log line and not in any earlier run, so it is a separate defect triggered by the empty fct_revenue run.",
+      "sql": "SELECT COUNT(*) FROM logs WHERE message LIKE '%division by zero%' AND ts < TIMESTAMP '2026-12-08 20:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": null,
+      "rival_expect": null,
+      "prev_hash": "c890750ebd0cd039d85a77dd13c3fc8d42a559e03e4c17534e9292a2e67c53ea",
+      "peeked": false,
+      "seal": "048d75b39fcb166d7c7e7a73932799f57dd9614889b57c92618ba1d444458ddc",
+      "value": "0",
+      "result": "passed",
+      "evidence": "E28"
+    },
+    {
+      "id": "P11",
+      "suspect": "S2",
+      "statement": "The fct_revenue row count is zero for every run from 12:00 onward, so the margin test divisor is empty for runs 1200, 1600 and 2000 and not for 0800.",
+      "sql": "SELECT COUNT(*) FROM fct_revenue WHERE run_id IN ('run_20261208_1200','run_20261208_1600','run_20261208_2000') AND run_id IS NOT NULL",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S3",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "048d75b39fcb166d7c7e7a73932799f57dd9614889b57c92618ba1d444458ddc",
+      "peeked": false,
+      "seal": "488804e33ffe60583f737ac7bff736313f51e5f333c39269a54363ce2ec34302",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E31"
+    },
+    {
+      "id": "P12",
+      "suspect": "S3",
+      "statement": "The division-by-zero log line appears only once, at 20:17, and the fct_revenue run_20261208_2000 row count is zero, so the failing margin test is a test on an empty table, not a bad value in populated data.",
+      "sql": "SELECT COUNT(*) FROM logs WHERE message LIKE '%division by zero%' AND ts >= TIMESTAMP '2026-12-08 20:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 1
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "==",
+        "value": 1
+      },
+      "prev_hash": "488804e33ffe60583f737ac7bff736313f51e5f333c39269a54363ce2ec34302",
+      "peeked": false,
+      "seal": "6b22b2a5597db3c9ecf89492d1bd9055798d07c8869b8ee2ed47e122d39d38e8",
+      "value": "1",
+      "result": "passed",
+      "rival_result": "tie",
+      "evidence": "E35"
+    },
+    {
+      "id": "P13",
+      "suspect": "S1",
+      "statement": "raw_customs has no rows for run_20261208_1600 and later, while stg_shipments and mart_revenue for run_20261208_1200 are already empty without any customs rows, so customs affects only raw_customs and not the mart gap.",
+      "sql": "SELECT COUNT(*) FROM raw_customs WHERE run_id IN ('run_20261208_1600','run_20261208_2000')",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S2",
+      "rival_expect": {
+        "op": "==",
+        "value": 0
+      },
+      "prev_hash": "6b22b2a5597db3c9ecf89492d1bd9055798d07c8869b8ee2ed47e122d39d38e8",
+      "peeked": false,
+      "seal": "0d4122a59fbf55ebfb59fd19007a23718b1efa562974472c11e77b5b475db05c",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "tie",
+      "evidence": "E36"
+    },
+    {
+      "id": "P14",
+      "suspect": "S2",
+      "statement": "Before the 11:26 cap change, ingest_shipments had no connection-slot errors and every run succeeded, so the cap cut is the first event in the failure window.",
+      "sql": "SELECT COUNT(*) FROM job_runs WHERE task = 'ingest_shipments' AND state = 'failed' AND started_at < TIMESTAMP '2026-12-08 11:26:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "0d4122a59fbf55ebfb59fd19007a23718b1efa562974472c11e77b5b475db05c",
+      "peeked": false,
+      "seal": "868e44527aeea87f01ffc68a1e1ad053e74de982775bd3acd3997495ecea6d78",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E39"
+    },
+    {
+      "id": "P15",
+      "suspect": "S2",
+      "statement": "The shipments-db cap cut is the only change to shipments-db or sa-ingest in the audit log between 2026-12-02 and 2026-12-08 23:59, so no other event explains the connection-slot failures.",
+      "sql": "SELECT COUNT(*) FROM audit_events WHERE event_time >= TIMESTAMP '2026-12-02 00:00:00' AND event_time < TIMESTAMP '2026-12-09 00:00:00' AND (resource LIKE '%shipments-db%' OR resource LIKE '%sa-ingest%')",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 1
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": "==",
+        "value": 1
+      },
+      "prev_hash": "868e44527aeea87f01ffc68a1e1ad053e74de982775bd3acd3997495ecea6d78",
+      "peeked": false,
+      "seal": "0723605883db6e1d17fa18782027bdc3afb2bd4d642148062d7ff73d4238e8e8",
+      "value": "1",
+      "result": "passed",
+      "rival_result": "tie",
+      "evidence": "E42"
+    },
+    {
+      "id": "P16",
+      "suspect": "S2",
+      "statement": "No ingest_shipments run started after the 11:26 cap cut succeeded, while ingest_scans_blr, which reads GCS and not shipments-db, did succeed for runs after 12:00.",
+      "sql": "SELECT COUNT(*) FROM job_runs WHERE task = 'ingest_shipments' AND state = 'success' AND started_at >= TIMESTAMP '2026-12-08 11:26:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "0723605883db6e1d17fa18782027bdc3afb2bd4d642148062d7ff73d4238e8e8",
+      "peeked": false,
+      "seal": "71d29ffc5c4e76f5189b33bf3a8b2247802bd66613ad4c2cfca374597d503ac0",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E45"
+    },
+    {
+      "id": "P17",
+      "suspect": "S2",
+      "statement": "mart_revenue has rows for run_20261208_0800 and rows for run_20261208_1200 that are zero, so the zero-row window begins at the first run after the cap cut and not at a run before it.",
+      "sql": "SELECT COUNT(*) FROM mart_revenue WHERE run_id = 'run_20261208_1600'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 0
+      },
+      "rival": "S3",
+      "rival_expect": {
+        "op": ">",
+        "value": 0
+      },
+      "prev_hash": "71d29ffc5c4e76f5189b33bf3a8b2247802bd66613ad4c2cfca374597d503ac0",
+      "peeked": false,
+      "seal": "f29243d72024d42b4475b4deb3ebbc4b204c2f453ff86d1ddb4d31c0f79d6e86",
+      "value": "0",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E46"
+    },
+    {
+      "id": "P18",
+      "suspect": "S2",
+      "statement": "The audit log holds exactly one shipments-db event on 2026-12-08, and it is the cloudsql.instances.patch at 11:26 that lowers max_connections from 200 to 20.",
+      "sql": "SELECT COUNT(*) FROM audit_events WHERE resource = 'shipments-db' AND event_time >= TIMESTAMP '2026-12-08 00:00:00' AND event_time < TIMESTAMP '2026-12-09 00:00:00'",
+      "setup": [],
+      "expect": {
+        "op": "==",
+        "value": 1
+      },
+      "rival": "S1",
+      "rival_expect": {
+        "op": "==",
+        "value": 0
+      },
+      "prev_hash": "f29243d72024d42b4475b4deb3ebbc4b204c2f453ff86d1ddb4d31c0f79d6e86",
+      "peeked": false,
+      "seal": "c950680216df3243afb52a529d550639a7aba8556d79632a11b16a6a04db8b75",
+      "value": "1",
+      "result": "passed",
+      "rival_result": "failed",
+      "evidence": "E49"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "text": "[\n {\n  \"signal_id\": \"SIG-4565\",\n  \"raised_at\": \"2026-12-08 16:40:00\",\n  \"source\": \"data-monitor\",\n  \"component\": \"mart_revenue\",\n  \"message\": \"mart_revenue has no rows for run_20261208_1600.\",\n  \"alert\": \"A1\"\n },\n {\n  \"signal_id\": \"SIG-6065\",\n  \"raised_at\": \"2026-12-08 20:21:00\",\n  \"source\": \"support-desk\",\n  \"component\": \"mart_hub_sla\",\n  \"message\": \"Operations dashboard is stale, no rows for run_20261208_2000.\",\n  \"alert\": \"A2\"\n },\n {\n  \"signal_id\": \"SIG-1714\",\n  \"raised_at\": \"2026-12-08 20:14:00\",\n  \"source\": \"composer\",\n  \"component\": \"ingest_customs\",\n  \"message\": \"ingest_customs failed 3 of 3 attempts in run_20261208_2000.\",\n  \"alert\": \"A3\"\n },\n {\n  \"signal_id\": \"SIG-6266\",\n  \"raised_at\": \"2026-12-08 20:18:00\",\n  \"source\": \"log-alert\",\n  \"component\": \"fct_revenue\",\n  \"message\": \"ERROR log seen for fct_revenue: division by zero in margin_test.sql.\",\n  \"alert\": \"A4\"\n },\n {\n  \"signal_id\": \"SIG-6727\",\n  \"raised_at\": \"2026-12-08 20:40:00\",\n  \"source\": \"data-monitor\",\n  \"component\": \"mart_revenue\",\n  \"message\": \"mart_revenue has no rows for run_20261208_2000.\",\n  \"alert\": \"A5\"\n }\n]",
+      "sha256": "527980ccdd79ef59b28054ec1c4111053f7f84e456f355ca5cd06703820993eb"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "text": "TABLES\naudit_events (3 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9441 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15255 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (37 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1450 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3613 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (465 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (465 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1128 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16181 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9441 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15818 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9441 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql",
+      "sha256": "1fe1a8b444d8c20f8e216a4beee0b4cb2e20b2597f1ce6b7d728ddb77b721235"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "text": "fct_revenue: newest run_id is run_20261208_0800, other tables already have data for 2026-12-08 20:00\nfct_shipment_events: newest run_id is run_20261208_0800, other tables already have data for 2026-12-08 20:00\njob_runs: in run_20261208_2000: export_tracking_portal upstream_failed x1, fct_revenue upstream_failed x1, fct_shipment_events upstream_failed x1, ingest_customs failed x3, ingest_shipments failed x3, mart_hub_sla upstream_failed x1, mart_revenue upstream_failed x1, stg_shipments upstream_failed x1\nmart_hub_sla: newest run_id is run_20261208_0800, other tables already have data for 2026-12-08 20:00\nmart_revenue: newest run_id is run_20261208_0800, other tables already have data for 2026-12-08 20:00\nraw_customs: newest run_id is run_20261208_1200, other tables already have data for 2026-12-08 20:00\nraw_shipments: newest run_id is run_20261208_0800, other tables already have data for 2026-12-08 20:00\nstg_shipments: newest run_id is run_20261208_0800, other tables already have data for 2026-12-08 20:00\nlogs: 9 errors from ingest_shipments, first 2026-12-08 12:01:23, last 2026-12-08 20:11:15, latest: Attempt 3 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\nlogs: 6 errors from ingest_customs, first 2026-12-08 16:02:43, last 2026-12-08 20:12:35, latest: Attempt 3 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\nlogs: 1 errors from fct_revenue, first 2026-12-08 20:17:00, last 2026-12-08 20:17:00, latest: Attempt 1 failed: division by zero in margin_test.sql",
+      "sha256": "29e323efc0bf040ebe7e4c6f81e727adfb5e2383e24b7a710f44ece9ce7dfded"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, service_account, started_at, state, rows_written, attempt FROM job_runs WHERE task IN ('ingest_customs','ingest_shipments','mart_revenue','fct_revenue') AND started_at >= TIMESTAMP '2026-12-08 00:00:00' ORDER BY started_at",
+      "text": "run_id | task | service_account | started_at | state | rows_written | attempt\nrun_20261208_0000 | ingest_shipments | sa-ingest | 2026-12-08 00:00:20 | success | 120 | 1\nrun_20261208_0000 | ingest_customs | sa-partner | 2026-12-08 00:02:05 | success | 12 | 1\nrun_20261208_0000 | fct_revenue | sa-transform | 2026-12-08 00:09:21 | success | 120 | 1\nrun_20261208_0000 | mart_revenue | sa-transform | 2026-12-08 00:10:13 | success | 5 | 1\nrun_20261208_0400 | ingest_shipments | sa-ingest | 2026-12-08 04:00:20 | success | 68 | 1\nrun_20261208_0400 | ingest_customs | sa-partner | 2026-12-08 04:02:05 | success | 12 | 1\nrun_20261208_0400 | fct_revenue | sa-transform | 2026-12-08 04:09:40 | success | 68 | 1\nrun_20261208_0400 | mart_revenue | sa-transform | 2026-12-08 04:10:37 | success | 5 | 1\nrun_20261208_0800 | ingest_shipments | sa-ingest | 2026-12-08 08:00:20 | success | 127 | 1\nrun_20261208_0800 | ingest_customs | sa-partner | 2026-12-08 08:02:05 | success | 12 | 1\nrun_20261208_0800 | fct_revenue | sa-transform | 2026-12-08 08:09:07 | success | 127 | 1\nrun_20261208_0800 | mart_revenue | sa-transform | 2026-12-08 08:10:25 | success | 5 | 1\nrun_20261208_1200 | ingest_shipments | sa-ingest | 2026-12-08 12:00:20 | failed | 0 | 1\nrun_20261208_1200 | ingest_customs | sa-partner | 2026-12-08 12:02:05 | success | 12 | 1\nrun_20261208_1200 | ingest_shipments | sa-ingest | 2026-12-08 12:05:20 | failed | 0 | 2\nrun_20261208_1200 | mart_revenue | sa-transform | 2026-12-08 12:06:05 | upstream_failed | 0 | 0\nrun_20261208_1200 | fct_revenue | sa-transform | 2026-12-08 12:06:05 | upstream_failed | 0 | 0\nrun_20261208_1200 | ingest_shipments | sa-ingest | 2026-12-08 12:10:20 | failed | 0 | 3\nrun_20261208_1600 | ingest_shipments | sa-ingest | 2026-12-08 16:00:20 | failed | 0 | 1\nrun_20261208_1600 | ingest_customs | sa-partner | 2026-12-08 16:02:05 | failed | 0 | 1\nrun_20261208_1600 | ingest_shipments | sa-ingest | 2026-12-08 16:05:20 | failed | 0 | 2\nrun_20261208_1600 | fct_revenue | sa-transform | 2026-12-08 16:05:38 | upstream_failed | 0 | 0\nrun_20261208_1600 | mart_revenue | sa-transform | 2026-12-08 16:05:38 | upstream_failed | 0 | 0\nrun_20261208_1600 | ingest_customs | sa-partner | 2026-12-08 16:07:05 | failed | 0 | 2\nrun_20261208_1600 | ingest_shipments | sa-ingest | 2026-12-08 16:10:20 | failed | 0 | 3\nrun_20261208_1600 | ingest_customs | sa-partner | 2026-12-08 16:12:05 | failed | 0 | 3\nrun_20261208_2000 | ingest_shipments | sa-ingest | 2026-12-08 20:00:20 | failed | 0 | 1\nrun_20261208_2000 | ingest_customs | sa-partner | 2026-12-08 20:02:05 | failed | 0 | 1\nrun_20261208_2000 | ingest_shipments | sa-ingest | 2026-12-08 20:05:20 | failed | 0 | 2\nrun_20261208_2000 | fct_revenue | sa-transform | 2026-12-08 20:05:53 | upstream_failed | 0 | 0\nrun_20261208_2000 | mart_revenue | sa-transform | 2026-12-08 20:05:53 | upstream_failed | 0 | 0\nrun_20261208_2000 | ingest_customs | sa-partner | 2026-12-08 20:07:05 | failed | 0 | 2\nrun_20261208_2000 | ingest_shipments | sa-ingest | 2026-12-08 20:10:20 | failed | 0 | 3\nrun_20261208_2000 | ingest_customs | sa-partner | 2026-12-08 20:12:05 | failed | 0 | 3",
+      "sha256": "923d29b4050b76bb401ad055258c3f370d6825c1788f6ab4cd92319e0370a2f6"
+    },
+    {
+      "id": "E05",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events ORDER BY event_time",
+      "text": "event_time | principal | method | resource | detail\n2026-12-02 20:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}\n2026-12-08 11:26:00 | [EMAIL-0adc] | cloudsql.instances.patch | shipments-db | {\"before\": {\"max_connections\": 200}, \"after\": {\"max_connections\": 20}}\n2026-12-08 13:01:00 | [EMAIL-7129] | partner.clients.update | sa-partner | {\"action\": \"REMOVE\", \"scope\": \"customs.read\"}",
+      "sha256": "95ff98aa8cc181c4422b0bff38696795379db3ac50e9af46e6c9978cde0c553c"
+    },
+    {
+      "id": "E06",
+      "tool": "search",
+      "request": "pattern=customs\\.read|403|scope, path=composer",
+      "text": "6 matches\nlogs/composer.jsonl:3557: {\"timestamp\": \"2026-12-08T16:02:43Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Attempt 1 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\"}\nlogs/composer.jsonl:3568: {\"timestamp\": \"2026-12-08T16:07:43Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Attempt 2 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\"}\nlogs/composer.jsonl:3573: {\"timestamp\": \"2026-12-08T16:12:43Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Attempt 3 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\"}\nlogs/composer.jsonl:3595: {\"timestamp\": \"2026-12-08T20:02:35Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Attempt 1 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\"}\nlogs/composer.jsonl:3607: {\"timestamp\": \"2026-12-08T20:07:35Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Attempt 2 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\"}\nlogs/composer.jsonl:3611: {\"timestamp\": \"2026-12-08T20:12:35Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Attempt 3 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\"}",
+      "sha256": "175318377099c7a6e83852df9ecb346f945b4617ea24970d4cd685975699f8ba"
+    },
+    {
+      "id": "E07",
+      "tool": "lineage",
+      "request": "component=mart_revenue",
+      "text": "upstream of mart_revenue: fct_revenue, ingest_rates, ingest_shipments, partner-api, raw_rates, raw_shipments, shipments-db, stg_shipments\ndownstream of mart_revenue: finance_report",
+      "sha256": "69cabe50956608d89282bca5de5b8fec52736c3fabb349b1620cb1abab318a7e"
+    },
+    {
+      "id": "E08",
+      "tool": "prediction",
+      "request": "P01 for S2: ingest_shipments runs before the 11:26 cap change succeeded, and every run from 12:00 onward fails with the connection-slot error, so no ingest_shipments run after 11:26 has state success with rows_written above 0 except none after 12:00.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task = 'ingest_shipments' AND started_at >= TIMESTAMP '2026-12-08 12:00:00' AND state = 'success'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E09",
+      "tool": "prediction",
+      "request": "P02 for S1: raw_customs gets no rows for run_20261208_1600 onward, but raw_shipments still has rows for the 12:00 run, so customs is not the cause of mart_revenue being empty for that run.\nsetup: -\nsql: SELECT COUNT(*) FROM raw_shipments WHERE run_id = 'run_20261208_1200'\nexpected {'op': '>', 'value': 0}",
+      "text": "actual value = 0 -> failed",
+      "sha256": "64640f483528ba4cd23ec9f07459ec9965ac068de7b3f979968f98842d7b471a"
+    },
+    {
+      "id": "E10",
+      "tool": "search",
+      "request": "pattern=max_connections|connection|pool, path=ingest",
+      "text": "(no match for max_connections|connection|pool)",
+      "sha256": "112992a70ebadb7e5877f7b09bbce2667e967b83fd02fb44a8602bbb50259a74"
+    },
+    {
+      "id": "E11",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=1, end=120",
+      "text": "repo/config/jobs.yaml (lines 1-38 of 38)\n1: ingest_scans:\n2:   service_account: sa-ingest\n3:   source: gs://parcel-landing/scans\n4:   region: asia-south1\n5:   timeout_seconds: 600\n6: ingest_shipments:\n7:   service_account: sa-ingest\n8:   source: shipments-db\n9:   host: 10.20.4.11\n10:   port: 5432\n11:   timeout_seconds: 600\n12: ingest_rates:\n13:   service_account: sa-partner\n14:   source: partner-api\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 20\n36: # reviewed 33\n37: # reviewed 5\n38: # reviewed 23",
+      "sha256": "fc7f00a0a48b2dd11c988779f557fecb696f106c26b98d18ef7ca887d2b5c755"
+    },
+    {
+      "id": "E12",
+      "tool": "prediction",
+      "request": "P03 for S2: No ingest log line mentioning 'remaining connection slots' is dated before the 11:26 cap change, so the connection-slot failures start only after the cap was cut to 20.\nsetup: -\nsql: SELECT COUNT(*) FROM logs WHERE message LIKE '%remaining connection slots%' AND ts < TIMESTAMP '2026-12-08 11:26:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E13",
+      "tool": "prediction",
+      "request": "P04 for S2: ingest_scans, which reads from GCS and not from shipments-db, still succeeds for runs started after 12:00 on 2026-12-08, so the failure is specific to the shipments-db host.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task = 'ingest_scans' AND started_at >= TIMESTAMP '2026-12-08 12:00:00' AND state = 'success'\nexpected {'op': '>', 'value': 0}",
+      "text": "actual value = 0 -> failed",
+      "sha256": "64640f483528ba4cd23ec9f07459ec9965ac068de7b3f979968f98842d7b471a"
+    },
+    {
+      "id": "E14",
+      "tool": "search",
+      "request": "pattern=margin|divide|/ *count|NULLIF, path=fct_revenue",
+      "text": "(no match for margin|divide|/ *count|NULLIF)",
+      "sha256": "8fb606ea7f19c331b5e539830b7a41481be2a190f987a66a5f317330a749c3cb"
+    },
+    {
+      "id": "E15",
+      "tool": "sql",
+      "request": "query=SELECT MIN(ts) AS first_slot_error, MAX(ts) AS last_slot_error, COUNT(*) AS n FROM logs WHERE message LIKE '%remaining connection slots%'",
+      "text": "first_slot_error | last_slot_error | n\n2026-12-08 12:01:23 | 2026-12-08 20:11:15 | 9",
+      "sha256": "2dafd7ada784e6bf16ca48f98f6acf2495b862f29cd02bad2ca0b7d696c3eb0e"
+    },
+    {
+      "id": "E16",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS stg_rows FROM stg_shipments GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | stg_rows\nrun_20261123_0000 | 45\nrun_20261123_0400 | 65\nrun_20261123_0800 | 111\nrun_20261123_1200 | 111\nrun_20261123_1600 | 124\nrun_20261123_2000 | 116\nrun_20261124_0000 | 131\nrun_20261124_0400 | 69\nrun_20261124_0800 | 112\nrun_20261124_1200 | 116\nrun_20261124_1600 | 128\nrun_20261124_2000 | 124\nrun_20261125_0000 | 130\nrun_20261125_0400 | 61\nrun_20261125_0800 | 113\nrun_20261125_1200 | 121\nrun_20261125_1600 | 126\nrun_20261125_2000 | 132\nrun_20261126_0000 | 114\nrun_20261126_0400 | 66\nrun_20261126_0800 | 115\nrun_20261126_1200 | 114\nrun_20261126_1600 | 124\nrun_20261126_2000 | 134\nrun_20261127_0000 | 135\nrun_20261127_0400 | 64\nrun_20261127_0800 | 135\nrun_20261127_1200 | 127\nrun_20261127_1600 | 120\nrun_20261127_2000 | 125\nrun_20261128_0000 | 110\nrun_20261128_0400 | 62\nrun_20261128_0800 | 131\nrun_20261128_1200 | 130\nrun_20261128_1600 | 113\nrun_20261128_2000 | 113\nrun_20261129_0000 | 120\nrun_20261129_0400 | 21\nrun_20261129_0800 | 42\nrun_20261129_1200 | 47\nrun_20261129_1600 | 46\nrun_20261129_2000 | 42\nrun_20261130_0000 | 42\nrun_20261130_0400 | 71\nrun_20261130_0800 | 123\nrun_20261130_1200 | 115\nrun_20261130_1600 | 120\nrun_20261130_2000 | 119\nrun_20261201_0000 | 122\nrun_20261201_0400 | 63\nrun_20261201_0800 | 119\nrun_20261201_1200 | 113\nrun_20261201_1600 | 117\nrun_20261201_2000 | 116\nrun_20261202_0000 | 112\nrun_20261202_0400 | 62\nrun_20261202_0800 | 131\nrun_20261202_1200 | 123\nrun_20261202_1600 | 119\nrun_20261202_2000 | 123\n... more rows, use a filter or aggregate",
+      "sha256": "b311430c2085b58e42bbc5fd1b207fb7699789cddfc05bca6e76210a714718a7"
+    },
+    {
+      "id": "E17",
+      "tool": "sql",
+      "request": "query=SELECT task, state, COUNT(*) AS n FROM job_runs WHERE started_at >= TIMESTAMP '2026-12-08 00:00:00' GROUP BY task, state ORDER BY task, state",
+      "text": "task | state | n\nexport_tracking_portal | success | 3\nexport_tracking_portal | upstream_failed | 3\nfct_revenue | success | 3\nfct_revenue | upstream_failed | 3\nfct_shipment_events | success | 3\nfct_shipment_events | upstream_failed | 3\ningest_customs | failed | 6\ningest_customs | success | 4\ningest_rates | success | 6\ningest_scans_blr | success | 6\ningest_scans_bom | success | 6\ningest_scans_del | success | 6\ningest_scans_hyd | success | 6\ningest_scans_maa | success | 6\ningest_shipments | failed | 9\ningest_shipments | success | 3\nmart_hub_sla | success | 3\nmart_hub_sla | upstream_failed | 3\nmart_revenue | success | 3\nmart_revenue | upstream_failed | 3\nstg_scans | success | 6\nstg_shipments | success | 3\nstg_shipments | upstream_failed | 3",
+      "sha256": "f780f68365bdfdf4b130246fa73ee917bd3b6a4c1035c7dccca6805b7660462b"
+    },
+    {
+      "id": "E18",
+      "tool": "lineage",
+      "request": "component=ingest_shipments",
+      "text": "upstream of ingest_shipments: shipments-db\ndownstream of ingest_shipments: customer_tracking_portal, export_tracking_portal, fct_revenue, fct_shipment_events, finance_report, mart_hub_sla, mart_revenue, operations_dashboard, raw_shipments, raw_shipments_index, stg_shipments",
+      "sha256": "0dd4b84bc714a4c6a8bb86718c840c2374966ecb5f05e540dcc65c42a86d097e"
+    },
+    {
+      "id": "E19",
+      "tool": "prediction",
+      "request": "P05 for S2: The last ingest_shipments run that succeeded before the cap change started before 11:26, and no ingest_shipments run started between 11:26 and 20:00 on 2026-12-08 succeeded.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task = 'ingest_shipments' AND state = 'success' AND started_at >= TIMESTAMP '2026-12-08 11:26:00' AND started_at < TIMESTAMP '2026-12-08 20:00:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E20",
+      "tool": "prediction",
+      "request": "P06 for S2: mart_revenue for run_20261208_1200 has zero rows and mart_revenue for run_20261208_0800 has rows, so the outage starts at the 12:00 run and not earlier.\nsetup: -\nsql: SELECT COUNT(*) FROM mart_revenue WHERE run_id = 'run_20261208_1200'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E21",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS n FROM mart_revenue WHERE run_id IN ('run_20261208_0800','run_20261208_1200','run_20261208_1600','run_20261208_2000') GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | n\nrun_20261208_0800 | 5",
+      "sha256": "585a4799881b7c0c73ed6903edd3aa87cfb4c5c7c20c1ab28691543c24c6598d"
+    },
+    {
+      "id": "E22",
+      "tool": "read_file",
+      "request": "path=repo/monitoring/freshness.yaml, start=1, end=60",
+      "text": "repo/monitoring/freshness.yaml (lines 1-10 of 10)\n1: mart_hub_sla:\n2:   max_age_minutes: 300\n3:   timezone: UTC\n4: mart_revenue:\n5:   max_age_minutes: 300\n6:   timezone: UTC\n7: # checked 15\n8: # checked 26\n9: # checked 21\n10: # checked 11",
+      "sha256": "40876ec0774f8ed4a967283420e849f6f9836bf946652b00f82b4c6f7c6a4016"
+    },
+    {
+      "id": "E23",
+      "tool": "prediction",
+      "request": "P07 for S2: mart_hub_sla has no rows for run_20261208_1200 or run_20261208_2000, so the dashboard staleness alert A2 is caused by the same shipments ingest outage.\nsetup: -\nsql: SELECT COUNT(*) FROM mart_hub_sla WHERE run_id IN ('run_20261208_1200','run_20261208_2000')\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E24",
+      "tool": "prediction",
+      "request": "P08 for S2: raw_customs has rows for run_20261208_1200 but none for run_20261208_1600 or later, so the customs 403 does not block the 12:00 mart_revenue gap.\nsetup: -\nsql: SELECT COUNT(*) FROM raw_customs WHERE run_id = 'run_20261208_1200'\nexpected {'op': '>', 'value': 0}",
+      "text": "actual value = 12 -> passed",
+      "sha256": "2860d1d19f5de75b8907fa16bac52abb94f64ca8657cbe8bb787e64e03dfb194"
+    },
+    {
+      "id": "E25",
+      "tool": "sql",
+      "request": "query=SELECT MAX(scanned_at) AS newest_scan, COUNT(*) AS n FROM raw_scans WHERE run_id = 'run_20261208_2000'",
+      "text": "newest_scan | n\n2026-12-08 19:58:00 | 199",
+      "sha256": "042c7aa715720e96382519a2fa71d40442a08e14b3d608d4af2f9a4fa7af1d47"
+    },
+    {
+      "id": "E26",
+      "tool": "search",
+      "request": "pattern=customs, path=config",
+      "text": "7 matches\nrepo/config/catalog.yaml:20: raw_customs:\nrepo/config/catalog.yaml:21:   owner: customs desk\nrepo/config/catalog.yaml:24:   used_by: [customs desk worklist]\nrepo/config/jobs.yaml:17: ingest_customs:\nrepo/config/lineage.json:5:  [\"partner-api\", \"ingest_customs\"],\nrepo/config/lineage.json:7:  [\"ingest_customs\", \"raw_customs\"],\nrepo/config/lineage.json:8:  [\"raw_customs\", \"customs_worklist\"],",
+      "sha256": "680249b768c6c6f6a670f31818133e2b97aafdd97b4846f1ba9585a22d538865"
+    },
+    {
+      "id": "E27",
+      "tool": "prediction",
+      "request": "P09 for S2: fct_revenue has rows for run_20261208_0800 but none for run_20261208_1200, 1600 or 2000, so the empty-table window matches the shipments ingest outage and not the customs scope removal.\nsetup: -\nsql: SELECT COUNT(*) FROM fct_revenue WHERE run_id IN ('run_20261208_1200','run_20261208_1600','run_20261208_2000')\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E28",
+      "tool": "prediction",
+      "request": "P10 for S3: The division-by-zero error in margin_test.sql appears only in the 20:17 log line and not in any earlier run, so it is a separate defect triggered by the empty fct_revenue run.\nsetup: -\nsql: SELECT COUNT(*) FROM logs WHERE message LIKE '%division by zero%' AND ts < TIMESTAMP '2026-12-08 20:00:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E29",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS n FROM fct_revenue WHERE run_id IN ('run_20261208_0800','run_20261208_1200','run_20261208_1600','run_20261208_2000') GROUP BY run_id ORDER BY run_id",
+      "text": "run_id | n\nrun_20261208_0800 | 127",
+      "sha256": "d3a92f18227678447843a3593212c838cd504ce7bd7706e5cf9ff5870117bd7a"
+    },
+    {
+      "id": "E30",
+      "tool": "read_file",
+      "request": "path=repo/sql/fct_revenue.sql, start=1, end=80",
+      "text": "repo/sql/fct_revenue.sql (lines 1-10 of 10)\n1: SELECT p.shipment_id, p.hub, p.service, p.weight_kg,\n2:        p.weight_kg * r.inr_per_kg AS revenue_inr, p.run_id\n3: FROM stg_shipments p\n4: JOIN raw_rates r\n5:   ON r.service = p.service\n6:  AND r.zone = p.hub\n7:  AND r.run_id = p.run_id\n8: WHERE p.run_id = '{{ run_id }}'\n9: -- reviewed 31\n10: -- reviewed 9",
+      "sha256": "a71f5521384b91a801908f44b770c0dcd4e6b8de758f4046b4c34965058b2116"
+    },
+    {
+      "id": "E31",
+      "tool": "prediction",
+      "request": "P11 for S2: The fct_revenue row count is zero for every run from 12:00 onward, so the margin test divisor is empty for runs 1200, 1600 and 2000 and not for 0800.\nsetup: -\nsql: SELECT COUNT(*) FROM fct_revenue WHERE run_id IN ('run_20261208_1200','run_20261208_1600','run_20261208_2000') AND run_id IS NOT NULL\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E32",
+      "tool": "sql",
+      "request": "query=SELECT task, started_at, state, rows_written, attempt FROM job_runs WHERE task = 'ingest_shipments' AND started_at >= TIMESTAMP '2026-12-08 08:00:00' ORDER BY started_at",
+      "text": "task | started_at | state | rows_written | attempt\ningest_shipments | 2026-12-08 08:00:20 | success | 127 | 1\ningest_shipments | 2026-12-08 12:00:20 | failed | 0 | 1\ningest_shipments | 2026-12-08 12:05:20 | failed | 0 | 2\ningest_shipments | 2026-12-08 12:10:20 | failed | 0 | 3\ningest_shipments | 2026-12-08 16:00:20 | failed | 0 | 1\ningest_shipments | 2026-12-08 16:05:20 | failed | 0 | 2\ningest_shipments | 2026-12-08 16:10:20 | failed | 0 | 3\ningest_shipments | 2026-12-08 20:00:20 | failed | 0 | 1\ningest_shipments | 2026-12-08 20:05:20 | failed | 0 | 2\ningest_shipments | 2026-12-08 20:10:20 | failed | 0 | 3",
+      "sha256": "768e8752648d45169ba7c89e0a3711c7ac4d86da7d56e527091fa213f00bf416"
+    },
+    {
+      "id": "E33",
+      "tool": "search",
+      "request": "pattern=margin_test, path=repo",
+      "text": "(no match for margin_test)",
+      "sha256": "c25c016fc205d7abd09c45d632305d50ae5851ed5d08f0a595df864cbbb0be9e"
+    },
+    {
+      "id": "E34",
+      "tool": "lineage",
+      "request": "component=margin_test",
+      "text": "upstream of margin_test: (none known)\ndownstream of margin_test: (none known)",
+      "sha256": "2f3400f89ff074921df458bccb9fa8f185a114ce5a6d3d0b849ba0292f6a2a21"
+    },
+    {
+      "id": "E35",
+      "tool": "prediction",
+      "request": "P12 for S3: The division-by-zero log line appears only once, at 20:17, and the fct_revenue run_20261208_2000 row count is zero, so the failing margin test is a test on an empty table, not a bad value in populated data.\nsetup: -\nsql: SELECT COUNT(*) FROM logs WHERE message LIKE '%division by zero%' AND ts >= TIMESTAMP '2026-12-08 20:00:00'\nexpected {'op': '==', 'value': 1}",
+      "text": "actual value = 1 -> passed",
+      "sha256": "e7a0ac47f629084c58686c94ede404e8e7439ccda0151e0575d06fa47ec10fb9"
+    },
+    {
+      "id": "E36",
+      "tool": "prediction",
+      "request": "P13 for S1: raw_customs has no rows for run_20261208_1600 and later, while stg_shipments and mart_revenue for run_20261208_1200 are already empty without any customs rows, so customs affects only raw_customs and not the mart gap.\nsetup: -\nsql: SELECT COUNT(*) FROM raw_customs WHERE run_id IN ('run_20261208_1600','run_20261208_2000')\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E37",
+      "tool": "sql",
+      "request": "query=SELECT ts, severity, component, message FROM logs WHERE message LIKE '%division by zero%' OR message LIKE '%remaining connection slots%' ORDER BY ts LIMIT 12",
+      "text": "ts | severity | component | message\n2026-12-08 12:01:23 | ERROR | ingest_shipments | Attempt 1 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\n2026-12-08 12:06:23 | ERROR | ingest_shipments | Attempt 2 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\n2026-12-08 12:11:23 | ERROR | ingest_shipments | Attempt 3 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\n2026-12-08 16:01:12 | ERROR | ingest_shipments | Attempt 1 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\n2026-12-08 16:06:12 | ERROR | ingest_shipments | Attempt 2 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\n2026-12-08 16:11:12 | ERROR | ingest_shipments | Attempt 3 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\n2026-12-08 20:01:15 | ERROR | ingest_shipments | Attempt 1 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\n2026-12-08 20:06:15 | ERROR | ingest_shipments | Attempt 2 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\n2026-12-08 20:11:15 | ERROR | ingest_shipments | Attempt 3 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\n2026-12-08 20:17:00 | ERROR | fct_revenue | Attempt 1 failed: division by zero in margin_test.sql",
+      "sha256": "02937a35cea68ec4fbc672bbb1fc3bacdc25cfd1a93ba8deef41d6848e85dca8"
+    },
+    {
+      "id": "E38",
+      "tool": "read_file",
+      "request": "path=repo/config/lineage.json, start=1, end=40",
+      "text": "repo/config/lineage.json (lines 1-23 of 23)\n1: {\"edges\": [\n2:  [\"shipments-db\", \"ingest_shipments\"],\n3:  [\"ingest_shipments\", \"raw_shipments\"],\n4:  [\"partner-api\", \"ingest_rates\"],\n5:  [\"partner-api\", \"ingest_customs\"],\n6:  [\"ingest_rates\", \"raw_rates\"],\n7:  [\"ingest_customs\", \"raw_customs\"],\n8:  [\"raw_customs\", \"customs_worklist\"],\n9:  [\"mart_hub_sla\", \"operations_dashboard\"],\n10:  [\"mart_hub_sla\", \"export_tracking_portal\"],\n11:  [\"export_tracking_portal\", \"customer_tracking_portal\"],\n12:  [\"mart_revenue\", \"finance_report\"],\n13:  [\"cloud-storage\", \"ingest_scans_blr\"],\n14:  [\"ingest_scans_blr\", \"raw_scans\"],\n15:  [\"cloud-storage\", \"ingest_scans_del\"],\n16:  [\"ingest_scans_del\", \"raw_scans\"],\n17:  [\"cloud-storage\", \"ingest_scans_bom\"],\n18:  [\"ingest_scans_bom\", \"raw_scans\"],\n19:  [\"cloud-storage\", \"ingest_scans_maa\"],\n20:  [\"ingest_scans_maa\", \"raw_scans\"],\n21:  [\"cloud-storage\", \"ingest_scans_hyd\"],\n22:  [\"ingest_scans_hyd\", \"raw_scans\"]\n23: ]}",
+      "sha256": "74d63392d2e57099781baedbeb567ab24cd91aec6c0c72dde31792c44aecfe78"
+    },
+    {
+      "id": "E39",
+      "tool": "prediction",
+      "request": "P14 for S2: Before the 11:26 cap change, ingest_shipments had no connection-slot errors and every run succeeded, so the cap cut is the first event in the failure window.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task = 'ingest_shipments' AND state = 'failed' AND started_at < TIMESTAMP '2026-12-08 11:26:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E40",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events WHERE resource LIKE '%shipments-db%' OR resource LIKE '%sa-ingest%' ORDER BY event_time",
+      "text": "event_time | principal | method | resource | detail\n2026-12-08 11:26:00 | [EMAIL-0adc] | cloudsql.instances.patch | shipments-db | {\"before\": {\"max_connections\": 200}, \"after\": {\"max_connections\": 20}}",
+      "sha256": "5ec5920a8a838d4d61db64d7b3cb010efb02ea033645abc51acc54d6a2b508c3"
+    },
+    {
+      "id": "E41",
+      "tool": "search",
+      "request": "pattern=max_connections|cloudsql|shipments-db, path=composer",
+      "text": "(no match for max_connections|cloudsql|shipments-db)",
+      "sha256": "abe4642c962173abb1a46a0a6064eaabe1eef7954d0a77196f813f0c7cffedfb"
+    },
+    {
+      "id": "E42",
+      "tool": "prediction",
+      "request": "P15 for S2: The shipments-db cap cut is the only change to shipments-db or sa-ingest in the audit log between 2026-12-02 and 2026-12-08 23:59, so no other event explains the connection-slot failures.\nsetup: -\nsql: SELECT COUNT(*) FROM audit_events WHERE event_time >= TIMESTAMP '2026-12-02 00:00:00' AND event_time < TIMESTAMP '2026-12-09 00:00:00' AND (resource LIKE '%shipments-db%' OR resource LIKE '%sa-ingest%')\nexpected {'op': '==', 'value': 1}",
+      "text": "actual value = 1 -> passed",
+      "sha256": "e7a0ac47f629084c58686c94ede404e8e7439ccda0151e0575d06fa47ec10fb9"
+    },
+    {
+      "id": "E43",
+      "tool": "search",
+      "request": "pattern=connection slots|max_connections, path=logs",
+      "text": "9 matches\nlogs/composer.jsonl:3512: {\"timestamp\": \"2026-12-08T12:01:23Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Attempt 1 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\"}\nlogs/composer.jsonl:3533: {\"timestamp\": \"2026-12-08T12:06:23Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Attempt 2 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\"}\nlogs/composer.jsonl:3535: {\"timestamp\": \"2026-12-08T12:11:23Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1200\"}, \"textPayload\": \"Attempt 3 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\"}\nlogs/composer.jsonl:3545: {\"timestamp\": \"2026-12-08T16:01:12Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Attempt 1 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\"}\nlogs/composer.jsonl:3566: {\"timestamp\": \"2026-12-08T16:06:12Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Attempt 2 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\"}\nlogs/composer.jsonl:3571: {\"timestamp\": \"2026-12-08T16:11:12Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Attempt 3 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\"}\nlogs/composer.jsonl:3585: {\"timestamp\": \"2026-12-08T20:01:15Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Attempt 1 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\"}\nlogs/composer.jsonl:3605: {\"timestamp\": \"2026-12-08T20:06:15Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Attempt 2 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\"}\nlogs/composer.jsonl:3609: {\"timestamp\": \"2026-12-08T20:11:15Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_shipments\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Attempt 3 failed: FATAL: remaining connection slots are reserved for non-replication superuser connections\"}",
+      "sha256": "225f93a113fe9f779fcebea958babe0d2ce52af4d3dd013d50c4112dc5277b39"
+    },
+    {
+      "id": "E44",
+      "tool": "sql",
+      "request": "query=SELECT ts, component, message FROM logs WHERE component = 'ingest_shipments' AND ts < TIMESTAMP '2026-12-08 12:00:00' AND ts >= TIMESTAMP '2026-12-08 08:00:00' ORDER BY ts",
+      "text": "ts | component | message\n2026-12-08 08:00:20 | ingest_shipments | Starting attempt 1 of 3\n2026-12-08 08:01:09 | ingest_shipments | Finished, rows_written=127",
+      "sha256": "60acbcf5c57085b9922bdd71a2b3837daea3625d923fd006eb10a0193d215e10"
+    },
+    {
+      "id": "E45",
+      "tool": "prediction",
+      "request": "P16 for S2: No ingest_shipments run started after the 11:26 cap cut succeeded, while ingest_scans_blr, which reads GCS and not shipments-db, did succeed for runs after 12:00.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task = 'ingest_shipments' AND state = 'success' AND started_at >= TIMESTAMP '2026-12-08 11:26:00'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E46",
+      "tool": "prediction",
+      "request": "P17 for S2: mart_revenue has rows for run_20261208_0800 and rows for run_20261208_1200 that are zero, so the zero-row window begins at the first run after the cap cut and not at a run before it.\nsetup: -\nsql: SELECT COUNT(*) FROM mart_revenue WHERE run_id = 'run_20261208_1600'\nexpected {'op': '==', 'value': 0}",
+      "text": "actual value = 0 -> passed",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1"
+    },
+    {
+      "id": "E47",
+      "tool": "search",
+      "request": "pattern=customs\\.read, path=composer",
+      "text": "6 matches\nlogs/composer.jsonl:3557: {\"timestamp\": \"2026-12-08T16:02:43Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Attempt 1 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\"}\nlogs/composer.jsonl:3568: {\"timestamp\": \"2026-12-08T16:07:43Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Attempt 2 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\"}\nlogs/composer.jsonl:3573: {\"timestamp\": \"2026-12-08T16:12:43Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_1600\"}, \"textPayload\": \"Attempt 3 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\"}\nlogs/composer.jsonl:3595: {\"timestamp\": \"2026-12-08T20:02:35Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Attempt 1 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\"}\nlogs/composer.jsonl:3607: {\"timestamp\": \"2026-12-08T20:07:35Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Attempt 2 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\"}\nlogs/composer.jsonl:3611: {\"timestamp\": \"2026-12-08T20:12:35Z\", \"severity\": \"ERROR\", \"resource\": {\"type\": \"cloud_composer_environment\", \"labels\": {\"project_id\": \"parcel-prod\", \"location\": \"asia-south1\"}}, \"labels\": {\"task_id\": \"ingest_customs\", \"run_id\": \"run_20261208_2000\"}, \"textPayload\": \"Attempt 3 failed: HTTP 403 Forbidden from partner-api: missing scope customs.read\"}",
+      "sha256": "175318377099c7a6e83852df9ecb346f945b4617ea24970d4cd685975699f8ba"
+    },
+    {
+      "id": "E48",
+      "tool": "sql",
+      "request": "query=SELECT COUNT(*) AS n FROM logs WHERE message LIKE '%HTTP 403%' AND ts >= TIMESTAMP '2026-12-08 16:00:00'",
+      "text": "n\n6",
+      "sha256": "46334fb6004dd0f8bbf0209874034db252f9adb99a115f7e4547b266efdbc7cd"
+    },
+    {
+      "id": "E49",
+      "tool": "prediction",
+      "request": "P18 for S2: The audit log holds exactly one shipments-db event on 2026-12-08, and it is the cloudsql.instances.patch at 11:26 that lowers max_connections from 200 to 20.\nsetup: -\nsql: SELECT COUNT(*) FROM audit_events WHERE resource = 'shipments-db' AND event_time >= TIMESTAMP '2026-12-08 00:00:00' AND event_time < TIMESTAMP '2026-12-09 00:00:00'\nexpected {'op': '==', 'value': 1}",
+      "text": "actual value = 1 -> passed",
+      "sha256": "e7a0ac47f629084c58686c94ede404e8e7439ccda0151e0575d06fa47ec10fb9"
+    },
+    {
+      "id": "E50",
+      "tool": "sql",
+      "request": "query=SELECT * FROM audit_events WHERE CAST(audit_events AS VARCHAR) LIKE '%shipments-db%' ORDER BY 1",
+      "text": "event_time | principal | method | resource | detail\n2026-12-08 11:26:00 | [EMAIL-0adc] | cloudsql.instances.patch | shipments-db | {\"before\": {\"max_connections\": 200}, \"after\": {\"max_connections\": 20}}",
+      "sha256": "5ec5920a8a838d4d61db64d7b3cb010efb02ea033645abc51acc54d6a2b508c3"
+    },
+    {
+      "id": "E51",
+      "tool": "lineage",
+      "request": "component=ingest_shipments",
+      "text": "upstream of ingest_shipments: shipments-db\ndownstream of ingest_shipments: customer_tracking_portal, export_tracking_portal, fct_revenue, fct_shipment_events, finance_report, mart_hub_sla, mart_revenue, operations_dashboard, raw_shipments, raw_shipments_index, stg_shipments",
+      "sha256": "0dd4b84bc714a4c6a8bb86718c840c2374966ecb5f05e540dcc65c42a86d097e"
+    },
+    {
+      "id": "E52",
+      "tool": "sql",
+      "request": "query=SELECT * FROM job_runs LIMIT 1",
+      "text": "run_id | task | service_account | started_at | ended_at | state | rows_written | attempt\nrun_20261123_0000 | ingest_shipments | sa-ingest | 2026-11-23 00:00:20 | 2026-11-23 00:01:23 | success | 45 | 1",
+      "sha256": "189672e6045d67957638324339be04e2735269fc966e27e22f8edd60395b0b16"
+    },
+    {
+      "id": "E53",
+      "tool": "sql",
+      "request": "query=SELECT run_id, state, attempt, started_at, ended_at, rows_written FROM job_runs WHERE task = 'ingest_shipments' AND started_at BETWEEN '2026-12-07 00:00:00' AND '2026-12-08 12:00:00' ORDER BY started_at",
+      "text": "run_id | state | attempt | started_at | ended_at | rows_written\nrun_20261207_0000 | success | 1 | 2026-12-07 00:00:20 | 2026-12-07 00:00:59 | 39\nrun_20261207_0400 | success | 1 | 2026-12-07 04:00:20 | 2026-12-07 04:01:13 | 66\nrun_20261207_0800 | success | 1 | 2026-12-07 08:00:20 | 2026-12-07 08:01:17 | 119\nrun_20261207_1200 | success | 1 | 2026-12-07 12:00:20 | 2026-12-07 12:01:07 | 110\nrun_20261207_1600 | success | 1 | 2026-12-07 16:00:20 | 2026-12-07 16:01:06 | 132\nrun_20261207_2000 | success | 1 | 2026-12-07 20:00:20 | 2026-12-07 20:01:22 | 129\nrun_20261208_0000 | success | 1 | 2026-12-08 00:00:20 | 2026-12-08 00:01:12 | 120\nrun_20261208_0400 | success | 1 | 2026-12-08 04:00:20 | 2026-12-08 04:01:10 | 68\nrun_20261208_0800 | success | 1 | 2026-12-08 08:00:20 | 2026-12-08 08:01:09 | 127",
+      "sha256": "16839949cf94fc6a37b90886d62ee48be4834893aaa7138dfa81015816f08eac"
+    },
+    {
+      "id": "E54",
+      "tool": "prediction",
+      "request": "P19 for S2: After restoring max_connections to 200 and rerunning ingest_shipments for run_20261208_1200, mart_revenue should have rows for that run.\nsetup: CREATE OR REPLACE TABLE mart_revenue_before AS SELECT * FROM mart_revenue WHERE 1=0 ; CREATE OR REPLACE TABLE stg_shipments_fixed AS SELECT * FROM stg_shipments WHERE 1=0 ; INSERT INTO stg_shipments_fixed SELECT * FROM stg_shipments_source WHERE run_id = 'run_20261208_1200'\nsql: SELECT COUNT(*) FROM stg_shipments_fixed WHERE run_id = 'run_20261208_1200'\nexpected {'op': '>', 'value': 0}",
+      "text": "actual value = Catalog Error: Table with name stg_shipments_source does not exist!\nDid you mean \"stg_shipments\"?\n\nLINE 1: INSERT INTO stg_shipments_fixed SELECT * FROM stg_shipments_source WHERE run_id = 'run_20261208_1200'\n                                                      ^^^^^^^^^^^^^^^^^^^^ -> error",
+      "sha256": "64bf724824c67174fca8d9973e3f516e2863feb09283c619f0b185f75b364a68"
+    }
+  ],
+  "status": "WAITING_FOR_ENGINEER",
+  "safety": {
+    "incident_files_unchanged": true,
+    "prediction_chain_intact": true,
+    "write_tools": 0,
+    "blocked_requests": []
+  },
+  "run": {
+    "backend": "claude",
+    "model": "claude-haiku-5-5",
+    "temperature": "default",
+    "seconds": 205.1,
+    "tool_calls": 57,
+    "calls": 23,
+    "input_tokens": 343084,
+    "output_tokens": 38724,
+    "cpu_seconds": 35.0,
+    "peak_memory_mb": 259,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

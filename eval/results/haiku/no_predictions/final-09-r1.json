@@ -1,0 +1,21 @@
+{
+ "incident": "final-09",
+ "fault": "double_delivery",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "MEDIUM",
+ "root_cause": "maa landing window for run_20261216_0000 (scans from 2026-12-15 20:02 to 23:59) arrives with every scan twice: 92 rows for 46 distinct scan_ids, against 34 rows for 34 ids in the previous window",
+ "summary": "The maa feed has every scan written twice in raw_scans from run_20261216_0000 onward, and the loader's single attempt wrote those duplicates as delivered. The duplicates pass unchanged through fct_shipment_events into mart_hub_sla, which counts rows rather than distinct scans. The loader and commits near the change do not explain it, so the most likely origin is the maa landing data, which I could not read to confirm.",
+ "model": "claude-haiku-5-5",
+ "calls": 12,
+ "input_tokens": 261246,
+ "output_tokens": 26784,
+ "seconds": 144.2,
+ "tool_calls": 40,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

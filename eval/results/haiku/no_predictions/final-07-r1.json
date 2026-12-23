@@ -1,0 +1,21 @@
+{
+ "incident": "final-07",
+ "fault": "alert_storm",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "cloudsql.instances.patch changed shipments-db max_connections from 200 to 20, principal [EMAIL-0adc]",
+ "summary": "At 11:26 the shipments-db max_connections setting was cut from 200 to 20. From 12:01 ingest_shipments failed with connection-slot errors, so stg_shipments, fct_revenue and both marts were skipped for every later run through 20:12. The customs.read scope removal and the margin_test error are separate issues that do not feed mart_revenue.",
+ "model": "claude-haiku-5-5",
+ "calls": 11,
+ "input_tokens": 243677,
+ "output_tokens": 25753,
+ "seconds": 130.5,
+ "tool_calls": 38,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

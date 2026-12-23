@@ -1,0 +1,21 @@
+{
+ "incident": "final-07",
+ "fault": "alert_storm",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "HIGH",
+ "root_cause": "max_connections patched from 200 to 20 by a principal in audit_events at 2026-12-08 11:26:00",
+ "summary": "A Cloud SQL max_connections change on shipments-db cut the limit from 200 to 20 at 11:26. ingest_shipments then failed on every run from 12:00 with connection-slot errors, so shipment data stopped reaching stg_shipments and mart_revenue. The customs scope removal at 13:01 is a separate failure that does not reach mart_revenue.",
+ "model": "claude-haiku-5-5",
+ "calls": 12,
+ "input_tokens": 160159,
+ "output_tokens": 23898,
+ "seconds": 122.0,
+ "tool_calls": 23,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

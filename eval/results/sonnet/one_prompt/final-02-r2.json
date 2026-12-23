@@ -1,0 +1,21 @@
+{
+ "incident": "final-02",
+ "fault": "endpoint_retired",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The partner-api /v2/rates endpoint now returns HTTP 410 Gone, so it has been retired or removed upstream. ingest_rates fails all 3 attempts in every run and writes 0 rows. fct_revenue and mart_revenue are then marked upstream_failed (logged as 'Skipped'). No new rates are loaded, so revenue data is stale.",
+ "summary": "fct_revenue is skipped because its upstream ingest_rates task fails with HTTP 410 Gone on /v2/rates in every run since 2026-12-07 08:00, and mart_revenue is skipped for the same reason. The partner-api service metrics look healthy (error rate ~0.2-0.6%, normal latency), and the recent commits only add comment lines. The 2026-12-02 bucket lifecycle change does not match the failure pattern, so this points to a retired API version rather than an outage or a code or config regression. Revenue facts and marts have had no new data for about 32 hours, and the fix is to migrate ingest_rates to the partner's current rates endpoint, confirmed with the partner.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 36262,
+ "output_tokens": 1072,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

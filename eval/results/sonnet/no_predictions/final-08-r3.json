@@ -1,0 +1,21 @@
+{
+ "incident": "final-08",
+ "fault": "lowered_slots",
+ "split": "set_c",
+ "method": "no_predictions",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "bigquery.reservations.update reduced reservation etl from 400 slots to 40 slots",
+ "summary": "The BigQuery reservation `reservations/etl` was cut from 400 to 40 slots at 2026-12-10 03:08. Since then fct_shipment_events queries wait 900s for free slots and are cancelled on all 3 attempts. mart_hub_sla and export_tracking_portal depend on it and have been upstream_failed since 2026-12-10 04:09. Restoring the slots, or confirming the reduction was intended and resizing the query or reservation, should fix it, then rerun the missed runs.",
+ "model": "claude-sonnet-5-5",
+ "calls": 4,
+ "input_tokens": 41429,
+ "output_tokens": 5927,
+ "seconds": 49.8,
+ "tool_calls": 12,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

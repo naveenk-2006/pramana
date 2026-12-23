@@ -1,0 +1,21 @@
+{
+ "incident": "final-06",
+ "fault": "paused_pipeline",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The DAG was manually paused via a composer.dags.patch that changed is_paused from false to true (principal [EMAIL-2ba2]). With the DAG paused, no scheduled runs were created, so there are no failed tasks to show in Airflow, and mart_hub_sla stopped updating after run_20261207_2000.",
+ "summary": "The operations dashboard is stale because the parcel_pipeline DAG was paused at 2026-12-07 22:47, and a paused DAG schedules nothing, which is why Airflow shows no failed task. job_runs and mart_hub_sla both end at run_20261207_2000, and no later runs or unpause event appear in the provided data. The recent commits touch only comments in SQL and YAML files and don't explain the stall. The audit table has no unpause event, but it covers only two rows, and the job_runs and mart tables are truncated views, so the current pause state is inferred rather than directly confirmed.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35852,
+ "output_tokens": 1982,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

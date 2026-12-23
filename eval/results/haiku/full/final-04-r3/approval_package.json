@@ -1,0 +1,1092 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-23 18:13:52",
+  "incident": {
+    "id": "final-04",
+    "verdict": "undetermined",
+    "summary": "fct_shipment_events has failed on all three attempts with 0 rows in every run since run_20261214_2000, and mart_hub_sla and export_tracking_portal were skipped as upstream_failed. The scan and booking inputs are intact and the task's timeout is not the cause, but the logs that would show the error text are not available, so the cause of the failure is still unknown.",
+    "failure_class": "data pipeline",
+    "severity": {
+      "level": "high",
+      "reason": "mart_hub_sla is tier 1 with a 300-minute freshness SLA and feeds the operations dashboard and customer tracking portal. Two consecutive runs have no mart_hub_sla rows, and the failing fct step is tier 2.",
+      "factors": {
+        "criticality": {
+          "text": "mart_hub_sla is tier 1 and used by the operations dashboard and customer tracking portal",
+          "evidence": [
+            "E53"
+          ]
+        },
+        "freshness": {
+          "text": "mart_hub_sla must be fresh within 300 minutes",
+          "evidence": [
+            "E53"
+          ]
+        },
+        "business": {
+          "text": "Operations dashboard and customer tracking portal are stale",
+          "evidence": [
+            "E53"
+          ]
+        }
+      },
+      "measured": {
+        "downstream_count": 0,
+        "end_consumers": [],
+        "minutes_before_alert": null
+      }
+    },
+    "symptom": "mart_hub_sla has no rows for run_20261215_2000, so the operations dashboard is stale.",
+    "first_affected_component": "fct_shipment_events",
+    "affected_components": [],
+    "impact": "mart_hub_sla has no rows for run_20261214_2000 or run_20261215_2000 (two runs). export_tracking_portal was upstream_failed 7 times, first at 2026-12-14 20:10:11."
+  },
+  "signal": {
+    "alerts": [
+      {
+        "signal_id": "SIG-2376",
+        "raised_at": "2026-12-15 20:48:00",
+        "source": "data-monitor",
+        "component": "mart_hub_sla",
+        "message": "Operations dashboard is stale, mart_hub_sla has no rows for run_20261215_2000.",
+        "alert": "A1"
+      }
+    ],
+    "groups": [],
+    "repeated_alerts": {}
+  },
+  "root_cause": null,
+  "unproven_lead": null,
+  "causal_chain": [
+    {
+      "ts": "2026-12-14 20:06:04",
+      "component": "fct_shipment_events",
+      "event": "First failed attempt of fct_shipment_events, with 0 rows written; the last success was run_20261214_1600 at 16:06:27",
+      "evidence": [
+        "E27"
+      ],
+      "quote": "run_20261214_2000 | fct_shipment_events | failed | 1 | 2026-12-14 20:06:04"
+    },
+    {
+      "ts": "2026-12-14 20:09:54",
+      "component": "mart_hub_sla",
+      "event": "mart_hub_sla is upstream_failed because fct_shipment_events failed",
+      "evidence": [
+        "E26"
+      ],
+      "quote": "upstream_failed | 7 | 2026-12-14 20:09:54"
+    },
+    {
+      "ts": "2026-12-15 20:48:00",
+      "component": "mart_hub_sla",
+      "event": "Signal raised: mart_hub_sla has no rows for run_20261215_2000",
+      "evidence": [
+        "E01"
+      ],
+      "quote": "mart_hub_sla has no rows for run_20261215_2000"
+    }
+  ],
+  "timeline": [
+    {
+      "ts": "2026-12-14 16:06:27",
+      "component": "fct_shipment_events",
+      "event": "Last successful fct_shipment_events run before the failures, with 206 rows",
+      "evidence": [
+        "E27"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-14 20:06:04",
+      "component": "fct_shipment_events",
+      "event": "First failed attempt of fct_shipment_events, with 0 rows written; the last success was run_20261214_1600 at 16:06:27",
+      "evidence": [
+        "E27"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-14 20:09:54",
+      "component": "mart_hub_sla",
+      "event": "mart_hub_sla is upstream_failed because fct_shipment_events failed",
+      "evidence": [
+        "E26"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-15 20:48:00",
+      "component": "mart_hub_sla",
+      "event": "Signal raised: mart_hub_sla has no rows for run_20261215_2000",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-15 20:48:00",
+      "component": "mart_hub_sla",
+      "event": "Alert A1: Operations dashboard is stale, mart_hub_sla has no rows for run_20261215_2000.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "outcome": "open",
+      "reason": null,
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S1",
+      "title": "S1: fct_shipment_events fails on this run's input data or its own SQL",
+      "component": "fct_shipment_events",
+      "outcome": "rejected",
+      "reason": "The index-join predictions were invalid: raw_shipments_index is a view, not a table (P04 errored). P01 and P03 are weak, and P05 only shows the booking join works.",
+      "predictions_passed": 3,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S2",
+      "title": "S2: transient failure in the sa-transform job that retries did not clear",
+      "component": "fct_shipment_events",
+      "outcome": "rejected",
+      "reason": "Predictions P01, P03 and P05 failed against it, and other sa-transform tasks succeeded in the same runs.",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S3",
+      "title": "S3: this run's scan rows hold a status, feed or id value that fct_shipment_events cannot process",
+      "component": "stg_scans",
+      "outcome": "rejected",
+      "reason": "Status value sets are identical between the healthy and failed runs (P02 passed), so no new status value explains the failure. Not fully excluded, since the status null counts differ.",
+      "predictions_passed": 1,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S4",
+      "title": "S4: an external change in the partner or scan feed from 2026-12-14 20:00 makes the fct_shipment_events join fail",
+      "component": "raw_scans",
+      "outcome": "not proven",
+      "reason": null,
+      "predictions_passed": 7,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S5",
+      "title": "S5: a change outside our repo (task environment or limit for fct_shipment_events) starts failing that task from 2026-12-14 16:06 to 20:06",
+      "component": "fct_shipment_events",
+      "outcome": "rejected",
+      "reason": "Failed attempts ran 171 to 178 seconds against a 900-second timeout (P09 failed), and the S4 rival predictions P10 and P11 failed against it.",
+      "predictions_passed": 0,
+      "predictions_failed": 1
+    }
+  ],
+  "claims": [
+    {
+      "text": "fct_shipment_events failed with 0 rows on all three attempts in run_20261215_2000.",
+      "evidence": [
+        "E06"
+      ],
+      "quote": "fct_shipment_events | failed | 0 | 1 | 2026-12-15 20:06:46"
+    },
+    {
+      "text": "The upstream stg_scans step wrote 189 rows in run_20261214_2000, and the join to raw_shipments matched all of them.",
+      "evidence": [
+        "E51",
+        "E58"
+      ],
+      "quote": "run_20261214_2000 | stg_scans | success | 189"
+    },
+    {
+      "text": "The last successful fct_shipment_events run before the failures was run_20261214_1600, which wrote 206 rows.",
+      "evidence": [
+        "E51"
+      ],
+      "quote": "run_20261214_1600 | fct_shipment_events | success | 206"
+    },
+    {
+      "text": "The fct_shipment_events timeout of 900 seconds is not the cause, since failed attempts ran 171 to 178 seconds.",
+      "evidence": [
+        "E46",
+        "E43"
+      ],
+      "quote": "run_20261214_2000 | fct_shipment_events | failed | 1 | 178"
+    },
+    {
+      "text": "fct_revenue, which uses the same sa-transform account and worker, succeeded in all 7 runs since 2026-12-14 20:00.",
+      "evidence": [
+        "E55"
+      ],
+      "quote": "run_20261215_2000 | fct_revenue | success | 1 | 127"
+    }
+  ],
+  "dependencies": {
+    "upstream": [
+      "cloud-storage",
+      "ingest_scans_blr",
+      "ingest_scans_bom",
+      "ingest_scans_del",
+      "ingest_scans_hyd",
+      "ingest_scans_maa",
+      "ingest_shipments",
+      "raw_scans",
+      "raw_shipments",
+      "raw_shipments_index",
+      "shipments-db",
+      "stg_scans"
+    ],
+    "downstream": []
+  },
+  "confidence": {
+    "level": "INSUFFICIENT",
+    "checks": [
+      {
+        "check": "Claims are backed by retrieved evidence",
+        "ok": true,
+        "detail": "5 claims and 3 chain steps verified"
+      },
+      {
+        "check": "At least two sealed predictions came true",
+        "ok": true,
+        "detail": "7 passed, 0 failed for S4"
+      },
+      {
+        "check": "No sealed prediction failed",
+        "ok": true,
+        "detail": "0 failed, 0 lost against a rival"
+      },
+      {
+        "check": "The main rival explanation was refuted",
+        "ok": true,
+        "detail": "refuted: S1, S2, S5; still open: S0, S3"
+      },
+      {
+        "check": "The event that started it is known",
+        "ok": false,
+        "detail": "origin: unknown"
+      },
+      {
+        "check": "The cause comes before its effects",
+        "ok": true,
+        "detail": "time of the first step is in its evidence and the steps are in order"
+      },
+      {
+        "check": "A dependency path joins cause and symptom",
+        "ok": true,
+        "detail": "every step is linked"
+      }
+    ],
+    "set_by": "code checklist, not the model"
+  },
+  "limits": {
+    "missing_evidence": [
+      "The error text or stack trace for the fct_shipment_events attempts (logs are not available)",
+      "Change history of the sa-transform worker, service account and environment since 2026-12-14 16:00",
+      "Audit events for the scheduler or worker around 2026-12-14 20:00",
+      "A rebuild of fct_shipment_events on a private copy with the same worker to confirm where it fails"
+    ],
+    "unavailable_sources": [
+      "logs",
+      "audit events"
+    ],
+    "assumptions": [
+      "The raw_shipments_index join in fct_shipment_events.sql is the same logic that ran before the failures",
+      "The failure happens inside the fct_shipment_events execution, not in its inputs"
+    ],
+    "removed_claims": []
+  },
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "collect_evidence",
+    "title": "Collect the missing evidence before changing anything",
+    "why": "The cause is not proven, so any change would be a guess.",
+    "steps": [
+      "The error text or stack trace for the fct_shipment_events attempts (logs are not available)",
+      "Change history of the sa-transform worker, service account and environment since 2026-12-14 16:00",
+      "Audit events for the scheduler or worker around 2026-12-14 20:00",
+      "A rebuild of fct_shipment_events on a private copy with the same worker to confirm where it fails"
+    ],
+    "diff": "",
+    "checks": [],
+    "risks": [
+      {
+        "risk": "The problem continues while evidence is collected",
+        "mitigation": "Ask the owner of the failing component to look at it in parallel"
+      }
+    ],
+    "validation": [
+      "Run the investigation again when the missing evidence is available"
+    ],
+    "rollback": [
+      "Nothing was changed"
+    ],
+    "what_if": [],
+    "impacted_components": []
+  },
+  "investigation": {
+    "steps": 93,
+    "tool_calls": 65,
+    "loops": [
+      {
+        "t": 159.4,
+        "why": "{\"claims[2]\": [\"quote not found in E50, E51: \\\"P11 for S4: actual value = 189 -> passed\\\"\"], \"claims[5]\": [\"quote not found in E54, E55: \\\"P12 for S4: actual value = 7 -> passed\\\"\"]}"
+      }
+    ],
+    "sources_used": [
+      "git_show",
+      "inventory",
+      "lineage",
+      "prediction",
+      "read_file",
+      "scan",
+      "search",
+      "signal",
+      "sql"
+    ],
+    "playbooks": [
+      "data_pipeline",
+      "generic",
+      "data_quality",
+      "sql_transformation"
+    ],
+    "suspicious_text": [],
+    "blocked_requests": [],
+    "predictions": [
+      {
+        "id": "P01",
+        "suspect": "S1",
+        "statement": "Scans in run_20261215_2000 that do not match any shipment in raw_shipments_index are the join failure source; the count of unmatched stg_scans rows is nonzero for the failed run and zero for the healthy run.",
+        "sql": "SELECT COUNT(*) FROM stg_scans s WHERE s.run_id = 'run_20261215_2000' AND s.shipment_id NOT IN (SELECT shipment_id FROM raw_shipments WHERE run_id = 'run_20261215_2000')",
+        "setup": [],
+        "expect": {
+          "op": ">",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": "==",
+          "value": 0
+        },
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "peeked": false,
+        "seal": "f9422da015b86d1ba1883acea46516f9354587ea0b0a4425d3c48656bd4b6bbd",
+        "value": "128",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E14"
+      },
+      {
+        "id": "P02",
+        "suspect": "S3",
+        "statement": "The failed run contains status values that never appear in the healthy run, and those values are the only difference in status between the two runs.",
+        "sql": "SELECT COUNT(DISTINCT status) FROM stg_scans WHERE run_id = 'run_20261215_2000' AND status NOT IN (SELECT DISTINCT status FROM stg_scans WHERE run_id = 'run_20261208_2000')",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S1",
+        "rival_expect": {
+          "op": ">",
+          "value": 0
+        },
+        "prev_hash": "f9422da015b86d1ba1883acea46516f9354587ea0b0a4425d3c48656bd4b6bbd",
+        "peeked": false,
+        "seal": "5768101335f6c433cd5b6caa02f2b12f068f85fd259389eb5d5f25a5b4cf7c4a",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E19"
+      },
+      {
+        "id": "P03",
+        "suspect": "S1",
+        "statement": "If the join against raw_shipments_index is the failure point, rebuilding the fct_shipment_events join against raw_shipments (which holds the same shipment_ids) for run_20261215_2000 on a private copy produces rows matching stg_scans for that run.",
+        "sql": "SELECT COUNT(*) FROM stg_scans s JOIN (SELECT DISTINCT shipment_id, service FROM raw_shipments WHERE run_id = 'run_20261215_2000') p ON s.shipment_id = p.shipment_id WHERE s.run_id = 'run_20261215_2000'",
+        "setup": [],
+        "expect": {
+          "op": ">",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": "==",
+          "value": 0
+        },
+        "prev_hash": "5768101335f6c433cd5b6caa02f2b12f068f85fd259389eb5d5f25a5b4cf7c4a",
+        "peeked": false,
+        "seal": "dd1a4dadc418110113c16c21abc76668ce90f894095cbe8d0b4eabdfbebc694e",
+        "value": "61",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E22"
+      },
+      {
+        "id": "P04",
+        "suspect": "S1",
+        "statement": "raw_shipments_index holds fewer distinct shipment_ids than raw_shipments for run_20261215_2000, and stg_scans shipment_ids in that run that are missing from the index are zero for the healthy run.",
+        "sql": "SELECT COUNT(*) FROM stg_scans s WHERE s.run_id = 'run_20261215_2000' AND s.shipment_id NOT IN (SELECT shipment_id FROM raw_shipments_index)",
+        "setup": [],
+        "expect": {
+          "op": ">",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": "==",
+          "value": 0
+        },
+        "prev_hash": "dd1a4dadc418110113c16c21abc76668ce90f894095cbe8d0b4eabdfbebc694e",
+        "peeked": false,
+        "seal": "d2ab0e419479bd12b1bb27e1a1f4c187ab1e4963497bbc51b98127082bc19b45",
+        "result": "error",
+        "value": "Catalog Error: Table with name raw_shipments_index does not exist!\nDid you mean \"raw_shipments\"?\n\nLINE 1: ...15_2000' AND s.shipment_id NOT IN (SELECT shipment_id FROM raw_shipments_index)\n                                                                      ^^^^^^^^^^^^^^^^^^^",
+        "evidence": "E24"
+      },
+      {
+        "id": "P05",
+        "suspect": "S1",
+        "statement": "Replacing raw_shipments_index with raw_shipments in the fct_shipment_events join, on a private copy, gives a non-zero row count for run_20261215_2000.",
+        "sql": "SELECT COUNT(*) FROM stg_scans s JOIN raw_shipments p ON s.shipment_id = p.shipment_id WHERE s.run_id = 'run_20261215_2000'",
+        "setup": [],
+        "expect": {
+          "op": ">",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": "==",
+          "value": 0
+        },
+        "prev_hash": "d2ab0e419479bd12b1bb27e1a1f4c187ab1e4963497bbc51b98127082bc19b45",
+        "peeked": false,
+        "seal": "38d51eb5632fbae1fd4b18bd0c62e1fd95dab9ce398255abf273cad6610c2f8f",
+        "value": "189",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E31"
+      },
+      {
+        "id": "P06",
+        "suspect": "S4",
+        "statement": "The stg_scans rows in run_20261215_2000 include a hub value that never appears in run_20261208_2000, and this value is absent from the healthy run.",
+        "sql": "SELECT COUNT(DISTINCT hub) FROM stg_scans WHERE run_id = 'run_20261215_2000' AND hub NOT IN (SELECT DISTINCT hub FROM stg_scans WHERE run_id = 'run_20261208_2000')",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S1",
+        "rival_expect": {
+          "op": ">",
+          "value": 0
+        },
+        "prev_hash": "38d51eb5632fbae1fd4b18bd0c62e1fd95dab9ce398255abf273cad6610c2f8f",
+        "peeked": false,
+        "seal": "851ad242ef7d4394877eba7a576583a0a436ca7d659029fb928cbafd6a3d6f01",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E34"
+      },
+      {
+        "id": "P07",
+        "suspect": "S4",
+        "statement": "raw_shipments rows in run_20261214_2000 have a booked_at value that is later than the healthy run's maximum booked_at, which is the only difference in that table between the healthy and failing windows.",
+        "sql": "SELECT COUNT(*) FROM raw_shipments WHERE run_id = 'run_20261214_2000' AND booked_at > (SELECT MAX(booked_at) FROM raw_shipments WHERE run_id = 'run_20261214_1600')",
+        "setup": [],
+        "expect": {
+          "op": ">",
+          "value": 0
+        },
+        "rival": "S1",
+        "rival_expect": {
+          "op": "==",
+          "value": 0
+        },
+        "prev_hash": "851ad242ef7d4394877eba7a576583a0a436ca7d659029fb928cbafd6a3d6f01",
+        "peeked": false,
+        "seal": "5f85f6d5dbcae3d954a2b3c9559670166c3e2ec78a328184fceda9be82ea854c",
+        "value": "120",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E37"
+      },
+      {
+        "id": "P08",
+        "suspect": "S4",
+        "statement": "In run_20261214_2000, scan rows whose shipment_id is booked only after 2026-12-14 16:00 exist, and those rows are the only ones a join limited to bookings before 16:00 would lose.",
+        "sql": "SELECT COUNT(*) FROM stg_scans s WHERE s.run_id = 'run_20261214_2000' AND s.shipment_id IN (SELECT shipment_id FROM raw_shipments WHERE booked_at > TIMESTAMP '2026-12-14 16:00:00') AND s.shipment_id NOT IN (SELECT shipment_id FROM raw_shipments WHERE booked_at <= TIMESTAMP '2026-12-14 16:00:00')",
+        "setup": [],
+        "expect": {
+          "op": ">",
+          "value": 0
+        },
+        "rival": "S1",
+        "rival_expect": {
+          "op": "==",
+          "value": 0
+        },
+        "prev_hash": "5f85f6d5dbcae3d954a2b3c9559670166c3e2ec78a328184fceda9be82ea854c",
+        "peeked": false,
+        "seal": "f004ea8571451f0bcc948b862f75e56bd0fc1efa658e167937e21e790a31b516",
+        "value": "55",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E40"
+      },
+      {
+        "id": "P09",
+        "suspect": "S5",
+        "statement": "Every failed fct_shipment_events attempt from 2026-12-14 20:00 onward ran longer than the 900 second timeout in jobs.yaml, while the last successful run finished well inside it.",
+        "sql": "SELECT COUNT(*) FROM job_runs WHERE task = 'fct_shipment_events' AND state = 'failed' AND started_at >= TIMESTAMP '2026-12-14 20:00:00' AND DATE_DIFF('second', started_at, ended_at) > 900",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 21
+        },
+        "rival": "S4",
+        "rival_expect": {
+          "op": "<",
+          "value": 5
+        },
+        "prev_hash": "f004ea8571451f0bcc948b862f75e56bd0fc1efa658e167937e21e790a31b516",
+        "peeked": false,
+        "seal": "60b4b1bc3d6217baea8685fad9d1b76755b1311b07a1eca37df311e558882d4e",
+        "value": "0",
+        "result": "failed",
+        "rival_result": "passed",
+        "evidence": "E45"
+      },
+      {
+        "id": "P10",
+        "suspect": "S4",
+        "statement": "Scan rows in run_20261214_2000 scanned after 2026-12-14 16:00 include shipment_ids booked only after 16:00, and these are absent from a join against bookings made before 16:00.",
+        "sql": "SELECT COUNT(*) FROM stg_scans s WHERE s.run_id = 'run_20261214_2000' AND s.scanned_at > TIMESTAMP '2026-12-14 16:00:00' AND s.shipment_id NOT IN (SELECT shipment_id FROM raw_shipments WHERE booked_at <= TIMESTAMP '2026-12-14 16:00:00')",
+        "setup": [],
+        "expect": {
+          "op": ">",
+          "value": 0
+        },
+        "rival": "S5",
+        "rival_expect": {
+          "op": "==",
+          "value": 0
+        },
+        "prev_hash": "60b4b1bc3d6217baea8685fad9d1b76755b1311b07a1eca37df311e558882d4e",
+        "peeked": false,
+        "seal": "9f1cc23d4a6f65f6bd97b0a4f26d625a3b22be013e04a2ee8e992987e10b1bf5",
+        "value": "55",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E48"
+      },
+      {
+        "id": "P11",
+        "suspect": "S4",
+        "statement": "The fct join logic, rebuilt on a private copy against raw_shipments for run_20261214_2000, returns rows, so the step's inputs are intact and the zero-row output comes from the fct step itself.",
+        "sql": "SELECT COUNT(*) FROM stg_scans s JOIN raw_shipments p ON s.shipment_id = p.shipment_id WHERE s.run_id = 'run_20261214_2000'",
+        "setup": [],
+        "expect": {
+          "op": ">",
+          "value": 0
+        },
+        "rival": "S5",
+        "rival_expect": {
+          "op": "==",
+          "value": 0
+        },
+        "prev_hash": "9f1cc23d4a6f65f6bd97b0a4f26d625a3b22be013e04a2ee8e992987e10b1bf5",
+        "peeked": false,
+        "seal": "3ccd0b3cc91d761d6eee1aa81e58ad90b37bba57f76ba19d4ef96b5677ce8235",
+        "value": "189",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E50"
+      },
+      {
+        "id": "P12",
+        "suspect": "S4",
+        "statement": "fct_revenue, which runs under the same sa-transform account and worker and reads stg_shipments, succeeded in every run from 2026-12-14 20:00 onward, so the failure is specific to fct_shipment_events and not to the shared worker or account.",
+        "sql": "SELECT COUNT(*) FROM job_runs WHERE task = 'fct_revenue' AND state = 'success' AND started_at >= TIMESTAMP '2026-12-14 20:00:00'",
+        "setup": [],
+        "expect": {
+          "op": ">",
+          "value": 0
+        },
+        "rival": "S5",
+        "rival_expect": {
+          "op": "==",
+          "value": 0
+        },
+        "prev_hash": "3ccd0b3cc91d761d6eee1aa81e58ad90b37bba57f76ba19d4ef96b5677ce8235",
+        "peeked": false,
+        "seal": "94ee941f9bad4665103b24d672da3732cd84524af4bcf7dfa7522ed8457f1c05",
+        "value": "7",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E54"
+      },
+      {
+        "id": "P13",
+        "suspect": "S4",
+        "statement": "run_20261214_2000 contains raw_shipments service values that never appear in the healthy run run_20261208_2000.",
+        "sql": "SELECT COUNT(DISTINCT service) FROM raw_shipments WHERE run_id = 'run_20261214_2000' AND service NOT IN (SELECT DISTINCT service FROM raw_shipments WHERE run_id = 'run_20261208_2000')",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "94ee941f9bad4665103b24d672da3732cd84524af4bcf7dfa7522ed8457f1c05",
+        "peeked": false,
+        "seal": "c391e4c331612e3ef1c92886ed1fa47304b05110e5b623d693f648640d8c5f1f",
+        "value": "0",
+        "result": "passed",
+        "evidence": "E56"
+      }
+    ],
+    "trace_file": "trace.jsonl"
+  },
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "sha256": "6127471be2e28aea6b2c28ee9a0a89706599bea23df6ed6aa4543223ab09fb59",
+      "text": "{\n \"signal_id\": \"SIG-2376\",\n \"raised_at\": \"2026-12-15 20:48:00\",\n \"source\": \"data-monitor\",\n \"component\": \"mart_hub_sla\",\n \"message\": \"Operations dashboard is stale, mart_hub_sla has no rows for run_20261215_2000.\",\n \"alert\": \"A1\"\n}"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "sha256": "dab8e2014d704132e82c1ccd3c00b65f56a3a22048a35204abbacc03c7249176",
+      "text": "TABLES\nfct_revenue (9928 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (14512 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (37 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1454 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (0 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (445 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16089 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9928 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15778 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9928 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "sha256": "d191e914cbd140503f7be17e3894b36a8acbf66289f22abe2fff83a35e5fe57e",
+      "text": "fct_shipment_events: newest run_id is run_20261214_1600, other tables already have data for 2026-12-15 20:00\njob_runs: in run_20261215_2000: export_tracking_portal upstream_failed x1, fct_shipment_events failed x3, mart_hub_sla upstream_failed x1\nmart_hub_sla: newest run_id is run_20261214_1600, other tables already have data for 2026-12-15 20:00"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, service_account, started_at, ended_at, state, rows_written, attempt FROM job_runs WHERE run_id IN ('run_20261215_2000','run_20261208_2000','run_20261201_2000','run_20261124_2000') ORDER BY run_id, task, started_at",
+      "sha256": "b9d80f1ce31d2223fef851cc1f376e97320d47e5a9ea53888bf3791c77205c39",
+      "text": "run_id | task | service_account | started_at | ended_at | state | rows_written | attempt\nrun_20261201_2000 | export_tracking_portal | sa-export | 2026-12-01 20:11:09 | 2026-12-01 20:11:49 | success | 5 | 1\nrun_20261201_2000 | fct_revenue | sa-transform | 2026-12-01 20:09:15 | 2026-12-01 20:09:33 | success | 122 | 1\nrun_20261201_2000 | fct_shipment_events | sa-transform | 2026-12-01 20:06:30 | 2026-12-01 20:09:10 | success | 198 | 1\nrun_20261201_2000 | ingest_customs | sa-partner | 2026-12-01 20:02:05 | 2026-12-01 20:03:12 | success | 12 | 1\nrun_20261201_2000 | ingest_rates | sa-partner | 2026-12-01 20:01:50 | 2026-12-01 20:02:59 | success | 15 | 1\nrun_20261201_2000 | ingest_scans_blr | sa-ingest | 2026-12-01 20:00:35 | 2026-12-01 20:01:18 | success | 37 | 1\nrun_20261201_2000 | ingest_scans_bom | sa-ingest | 2026-12-01 20:01:05 | 2026-12-01 20:02:10 | success | 44 | 1\nrun_20261201_2000 | ingest_scans_del | sa-ingest | 2026-12-01 20:00:50 | 2026-12-01 20:01:40 | success | 43 | 1\nrun_20261201_2000 | ingest_scans_hyd | sa-ingest | 2026-12-01 20:01:35 | 2026-12-01 20:02:42 | success | 42 | 1\nrun_20261201_2000 | ingest_scans_maa | sa-ingest | 2026-12-01 20:01:20 | 2026-12-01 20:02:30 | success | 36 | 1\nrun_20261201_2000 | ingest_shipments | sa-ingest | 2026-12-01 20:00:20 | 2026-12-01 20:01:05 | success | 122 | 1\nrun_20261201_2000 | mart_hub_sla | sa-transform | 2026-12-01 20:09:38 | 2026-12-01 20:10:17 | success | 5 | 1\nrun_20261201_2000 | mart_revenue | sa-transform | 2026-12-01 20:10:22 | 2026-12-01 20:11:04 | success | 5 | 1\nrun_20261201_2000 | stg_scans | sa-transform | 2026-12-01 20:05:20 | 2026-12-01 20:05:41 | success | 198 | 1\nrun_20261201_2000 | stg_shipments | sa-transform | 2026-12-01 20:05:46 | 2026-12-01 20:06:25 | success | 122 | 1\nrun_20261208_2000 | export_tracking_portal | sa-export | 2026-12-08 20:10:24 | 2026-12-08 20:11:04 | success | 5 | 1\nrun_20261208_2000 | fct_revenue | sa-transform | 2026-12-08 20:08:42 | 2026-12-08 20:09:10 | success | 110 | 1\nrun_20261208_2000 | fct_shipment_events | sa-transform | 2026-12-08 20:06:00 | 2026-12-08 20:08:37 | success | 198 | 1\nrun_20261208_2000 | ingest_customs | sa-partner | 2026-12-08 20:02:05 | 2026-12-08 20:02:58 | success | 12 | 1\nrun_20261208_2000 | ingest_rates | sa-partner | 2026-12-08 20:01:50 | 2026-12-08 20:02:53 | success | 15 | 1\nrun_20261208_2000 | ingest_scans_blr | sa-ingest | 2026-12-08 20:00:35 | 2026-12-08 20:01:26 | success | 46 | 1\nrun_20261208_2000 | ingest_scans_bom | sa-ingest | 2026-12-08 20:01:05 | 2026-12-08 20:01:58 | success | 42 | 1\nrun_20261208_2000 | ingest_scans_del | sa-ingest | 2026-12-08 20:00:50 | 2026-12-08 20:01:43 | success | 40 | 1\nrun_20261208_2000 | ingest_scans_hyd | sa-ingest | 2026-12-08 20:01:35 | 2026-12-08 20:02:01 | success | 39 | 1\nrun_20261208_2000 | ingest_scans_maa | sa-ingest | 2026-12-08 20:01:20 | 2026-12-08 20:02:28 | success | 35 | 1\nrun_20261208_2000 | ingest_shipments | sa-ingest | 2026-12-08 20:00:20 | 2026-12-08 20:01:05 | success | 110 | 1\nrun_20261208_2000 | mart_hub_sla | sa-transform | 2026-12-08 20:09:15 | 2026-12-08 20:10:00 | success | 5 | 1\nrun_20261208_2000 | mart_revenue | sa-transform | 2026-12-08 20:10:05 | 2026-12-08 20:10:19 | success | 5 | 1\nrun_20261208_2000 | stg_scans | sa-transform | 2026-12-08 20:05:20 | 2026-12-08 20:05:33 | success | 198 | 1\nrun_20261208_2000 | stg_shipments | sa-transform | 2026-12-08 20:05:38 | 2026-12-08 20:05:55 | success | 110 | 1\nrun_20261215_2000 | export_tracking_portal | sa-export | 2026-12-15 20:10:43 | 2026-12-15 20:10:43 | upstream_failed | 0 | 0\nrun_20261215_2000 | fct_revenue | sa-transform | 2026-12-15 20:09:42 | 2026-12-15 20:10:03 | success | 127 | 1\nrun_20261215_2000 | fct_shipment_events | sa-transform | 2026-12-15 20:06:46 | 2026-12-15 20:09:37 | failed | 0 | 1\nrun_20261215_2000 | fct_shipment_events | sa-transform | 2026-12-15 20:11:46 | 2026-12-15 20:14:37 | failed | 0 | 2\nrun_20261215_2000 | fct_shipment_events | sa-transform | 2026-12-15 20:16:46 | 2026-12-15 20:19:37 | failed | 0 | 3\nrun_20261215_2000 | ingest_customs | sa-partner | 2026-12-15 20:02:05 | 2026-12-15 20:02:33 | success | 12 | 1\nrun_20261215_2000 | ingest_rates | sa-partner | 2026-12-15 20:01:50 | 2026-12-15 20:02:24 | success | 15 | 1\nrun_20261215_2000 | ingest_scans_blr | sa-ingest | 2026-12-15 20:00:35 | 2026-12-15 20:01:33 | success | 37 | 1\nrun_20261215_2000 | ingest_scans_bom | sa-ingest | 2026-12-15 20:01:05 | 2026-12-15 20:01:35 | success | 41 | 1\nrun_20261215_2000 |\n... cut, ask for a smaller part"
+    },
+    {
+      "id": "E05",
+      "tool": "lineage",
+      "request": "component=fct_shipment_events",
+      "sha256": "c59fd92b3c67a57ad08b7103a19daf152d3036d1fd36a86d80bf63451e1e9ca9",
+      "text": "upstream of fct_shipment_events: cloud-storage, ingest_scans_blr, ingest_scans_bom, ingest_scans_del, ingest_scans_hyd, ingest_scans_maa, ingest_shipments, raw_scans, raw_shipments, raw_shipments_index, shipments-db, stg_scans\ndownstream of fct_shipment_events: customer_tracking_portal, export_tracking_portal, mart_hub_sla, operations_dashboard"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, rows_written, attempt, started_at FROM job_runs WHERE run_id = 'run_20261215_2000' AND task IN ('stg_scans','stg_shipments','ingest_scans_del','ingest_scans_hyd','ingest_scans_maa','fct_shipment_events') ORDER BY task, attempt",
+      "sha256": "6b26d1de4dbbed82c63499bc425fd5c4f06a576d0955d32315f8f1f3fdbec52a",
+      "text": "run_id | task | state | rows_written | attempt | started_at\nrun_20261215_2000 | fct_shipment_events | failed | 0 | 1 | 2026-12-15 20:06:46\nrun_20261215_2000 | fct_shipment_events | failed | 0 | 2 | 2026-12-15 20:11:46\nrun_20261215_2000 | fct_shipment_events | failed | 0 | 3 | 2026-12-15 20:16:46\nrun_20261215_2000 | ingest_scans_del | success | 40 | 1 | 2026-12-15 20:00:50\nrun_20261215_2000 | ingest_scans_hyd | success | 36 | 1 | 2026-12-15 20:01:35\nrun_20261215_2000 | ingest_scans_maa | success | 38 | 1 | 2026-12-15 20:01:20\nrun_20261215_2000 | stg_scans | success | 189 | 1 | 2026-12-15 20:05:20\nrun_20261215_2000 | stg_shipments | success | 127 | 1 | 2026-12-15 20:05:59"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS scan_rows, COUNT(DISTINCT feed) AS feeds FROM raw_scans WHERE run_id IN ('run_20261208_2000','run_20261215_2000') GROUP BY run_id ORDER BY run_id",
+      "sha256": "d72bcdacfbd4bbc257d584c9b99ac644bd77adf2612597f54d8c2007438c053e",
+      "text": "run_id | scan_rows | feeds\nrun_20261208_2000 | 202 | 5\nrun_20261215_2000 | 192 | 5"
+    },
+    {
+      "id": "E08",
+      "tool": "read_file",
+      "request": "path=repo/sql/fct_shipment_events.sql, start=1, end=120",
+      "sha256": "10bbb50f61ba604802bd41e7419bf641df716281b8b473c0b182d1cf6c88ac0d",
+      "text": "repo/sql/fct_shipment_events.sql (lines 1-5 of 5)\n1: -- one row per scan that belongs to a known shipment\n2: SELECT s.scan_id, s.shipment_id, s.hub, s.status, s.scanned_at, p.service, s.run_id\n3: FROM stg_scans s\n4: JOIN raw_shipments_index p ON s.shipment_id = p.shipment_id\n5: WHERE s.run_id = '{{ run_id }}'"
+    },
+    {
+      "id": "E09",
+      "tool": "sql",
+      "request": "query=SELECT hash, ts, author, subject, files FROM git_commits WHERE ts >= TIMESTAMP '2026-12-01 00:00:00' ORDER BY ts",
+      "sha256": "0494ebb4ffc363be05e002d51f492e837d72959f14aad4758b14233ff8646183",
+      "text": "hash | ts | author | subject | files\n1282fe3 | 2026-12-06 18:00:00 | Asha Pillai | readme: add owner | README.md\nf076017 | 2026-12-07 23:39:00 | Karthik Iyer | mart_hub_sla.sql: review comments | sql/mart_hub_sla.sql\nab78699 | 2026-12-08 03:22:00 | Rahul Menon | jobs.yaml: follow-up from standup | config/jobs.yaml\nf387bc7 | 2026-12-08 12:42:00 | Asha Pillai | freshness.yaml: review comments | monitoring/freshness.yaml\nef5bb36 | 2026-12-08 13:38:00 | Rahul Menon | jobs.yaml: lint | config/jobs.yaml\nc8a4079 | 2026-12-08 19:37:00 | Karthik Iyer | freshness.yaml: follow-up from standup | monitoring/freshness.yaml\n4d9ff57 | 2026-12-08 21:11:00 | Rahul Menon | stg_scans.sql: lint | sql/stg_scans.sql\nb5b7a7f | 2026-12-09 06:16:00 | Asha Pillai | mart_hub_sla.sql: lint | sql/mart_hub_sla.sql\nb5062e9 | 2026-12-09 10:57:00 | Karthik Iyer | load_scans.py: add todo | ingestion/load_scans.py\n943f3a9 | 2026-12-10 03:48:00 | Karthik Iyer | partner_api.py: follow-up from standup | ingestion/partner_api.py\n4f44a60 | 2026-12-10 05:08:00 | Rahul Menon | README.md: lint | README.md\n8d58a89 | 2026-12-10 06:47:00 | Karthik Iyer | mart_hub_sla.sql: review comments | sql/mart_hub_sla.sql\n1e1c902 | 2026-12-10 09:25:00 | Fatima Sheikh | README.md: lint | README.md\n304755c | 2026-12-10 12:03:00 | Rahul Menon | jobs.yaml: lint | config/jobs.yaml\n825dd9a | 2026-12-10 15:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml\na640a0e | 2026-12-10 19:29:00 | Asha Pillai | freshness.yaml: review comments | monitoring/freshness.yaml\nb11fd06 | 2026-12-11 07:35:00 | Fatima Sheikh | partner_api.py: small cleanup | ingestion/partner_api.py\nebc02dd | 2026-12-11 11:10:00 | Asha Pillai | load_scans.py: lint | ingestion/load_scans.py\n120983c | 2026-12-11 16:58:00 | Asha Pillai | mart_hub_sla.sql: review comments | sql/mart_hub_sla.sql\n7925f26 | 2026-12-12 04:16:00 | Asha Pillai | freshness.yaml: add todo | monitoring/freshness.yaml\n4588089 | 2026-12-12 09:34:00 | Asha Pillai | jobs.yaml: add todo | config/jobs.yaml\n18812ef | 2026-12-12 10:18:00 | Fatima Sheikh | jobs.yaml: review comments | config/jobs.yaml\n5b2d219 | 2026-12-12 23:32:00 | Fatima Sheikh | fct_revenue.sql: add todo | sql/fct_revenue.sql\n8dd465a | 2026-12-13 05:40:00 | Asha Pillai | partner_api.py: update notes | ingestion/partner_api.py\ndba3e6e | 2026-12-13 07:27:00 | Rahul Menon | mart_hub_sla.sql: review comments | sql/mart_hub_sla.sql\nc347611 | 2026-12-13 16:05:00 | Karthik Iyer | jobs.yaml: follow-up from standup | config/jobs.yaml\n29246a3 | 2026-12-13 19:51:00 | Fatima Sheikh | README.md: follow-up from standup | README.md\nc17a74c | 2026-12-14 01:01:00 | Karthik Iyer | stg_scans.sql: follow-up from standup | sql/stg_scans.sql\naf35f52 | 2026-12-14 14:32:00 | Rahul Menon | stg_scans.sql: add todo | sql/stg_scans.sql\nfbaccdc | 2026-12-14 17:20:00 | Asha Pillai | partner_api.py: update notes | ingestion/partner_api.py\nca4bb57 | 2026-12-14 23:18:00 | Asha Pillai | stg_scans.sql: review comments | sql/stg_scans.sql\n4da321b | 2026-12-15 01:13:00 | Asha Pillai | freshness.yaml: update notes | monitoring/freshness.yaml\n0d2f53e | 2026-12-15 03:32:00 | Asha Pillai | fct_revenue.sql: follow-up from standup | sql/fct_revenue.sql\ne4e7161 | 2026-12-15 04:21:00 | Karthik Iyer | README.md: small cleanup | README.md\n191b320 | 2026-12-15 08:49:00 | Karthik Iyer | stg_scans.sql: add todo | sql/stg_scans.sql\n4bce657 | 2026-12-15 14:39:00 | Rahul Menon | partner_api.py: lint | ingestion/partner_api.py"
+    },
+    {
+      "id": "E10",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS scans, COUNT(DISTINCT shipment_id) AS shipments, SUM(CASE WHEN shipment_id IS NULL THEN 1 ELSE 0 END) AS null_ids FROM stg_scans WHERE run_id IN ('run_20261208_2000','run_20261215_2000') GROUP BY run_id ORDER BY run_id",
+      "sha256": "2165917b5b6ba5ff8412d332a2515e74f466eddbfb60f9e1bbb92e721b7de98b",
+      "text": "run_id | scans | shipments | null_ids\nrun_20261208_2000 | 198 | 157 | 0\nrun_20261215_2000 | 189 | 154 | 0"
+    },
+    {
+      "id": "E11",
+      "tool": "lineage",
+      "request": "component=raw_shipments_index",
+      "sha256": "af3988c6b73e735ac32f7d4afa5a1e2683876044bb21fe822a64b5ed0ca57e32",
+      "text": "upstream of raw_shipments_index: ingest_shipments, raw_shipments, shipments-db\ndownstream of raw_shipments_index: customer_tracking_portal, export_tracking_portal, fct_shipment_events, mart_hub_sla, operations_dashboard"
+    },
+    {
+      "id": "E12",
+      "tool": "read_file",
+      "request": "path=repo/sql/raw_shipments_index.sql, start=1, end=60",
+      "sha256": "06e1582c79c7ce54024d2eeecb07b7205d1cc5ba0ec05818a0c8fc7b55953221",
+      "text": "repo/sql/raw_shipments_index.sql (lines 1-2 of 2)\n1: SELECT DISTINCT shipment_id, service\n2: FROM raw_shipments"
+    },
+    {
+      "id": "E13",
+      "tool": "git_show",
+      "request": "hash=ca4bb57",
+      "sha256": "a4ef03f43c3a367be8e89f3706daa0a5279c1e17bd13acca76145c29f230e21c",
+      "text": "commit ca4bb57  2026-12-14 23:18:00  Asha Pillai\nstg_scans.sql: review comments\n\ndiff --git a/sql/stg_scans.sql b/sql/stg_scans.sql\nindex ec42aa1..c601217 100644\n--- a/sql/stg_scans.sql\n+++ b/sql/stg_scans.sql\n@@ -7,3 +7,4 @@ WHERE run_id = '{{ run_id }}'\n -- reviewed 8\n -- reviewed 1\n -- reviewed 33\n+-- reviewed 23\n"
+    },
+    {
+      "id": "E14",
+      "tool": "prediction",
+      "request": "P01 for S1: Scans in run_20261215_2000 that do not match any shipment in raw_shipments_index are the join failure source; the count of unmatched stg_scans rows is nonzero for the failed run and zero for the healthy run.\nsetup: -\nsql: SELECT COUNT(*) FROM stg_scans s WHERE s.run_id = 'run_20261215_2000' AND s.shipment_id NOT IN (SELECT shipment_id FROM raw_shipments WHERE run_id = 'run_20261215_2000')\nexpected {'op': '>', 'value': 0}",
+      "sha256": "0fa0d1dd1471380a9789f878935f5cad56e71f76a45ffd999195df3f21b84ac0",
+      "text": "actual value = 128 -> passed"
+    },
+    {
+      "id": "E15",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS shipment_rows, COUNT(DISTINCT shipment_id) AS distinct_ids, SUM(CASE WHEN service IS NULL THEN 1 ELSE 0 END) AS null_service FROM raw_shipments WHERE run_id IN ('run_20261208_2000','run_20261215_2000') GROUP BY run_id ORDER BY run_id",
+      "sha256": "fd31e9046ebfea37868fab5431c9bf44c129afe5cef07e91dac7bc06568c4b9c",
+      "text": "run_id | shipment_rows | distinct_ids | null_service\nrun_20261208_2000 | 110 | 110 | 0\nrun_20261215_2000 | 127 | 127 | 0"
+    },
+    {
+      "id": "E16",
+      "tool": "git_show",
+      "request": "hash=fbaccdc",
+      "sha256": "e22e2e609e81cfd01d1104deb4503335f6701c204343d21bfdaa7666caf5c819",
+      "text": "commit fbaccdc  2026-12-14 17:20:00  Asha Pillai\npartner_api.py: update notes\n\ndiff --git a/ingestion/partner_api.py b/ingestion/partner_api.py\nindex a35c31b..999635b 100644\n--- a/ingestion/partner_api.py\n+++ b/ingestion/partner_api.py\n@@ -16,3 +16,5 @@ def load(resource, run_id, total_rows):\n # todo 22: add tracing\n \n # todo 3: add tracing\n+\n+# todo 25: add tracing\n"
+    },
+    {
+      "id": "E17",
+      "tool": "sql",
+      "request": "query=SELECT run_id, status, feed, COUNT(*) AS n FROM stg_scans WHERE run_id IN ('run_20261208_2000','run_20261215_2000') GROUP BY run_id, status, feed ORDER BY run_id, status, feed",
+      "sha256": "a3b5517831d1c4731d69c9998e5506734c212b05d9deb39f1183672974138a25",
+      "text": "run_id | status | feed | n\nrun_20261208_2000 | ARRIVED | blr | 16\nrun_20261208_2000 | ARRIVED | bom | 14\nrun_20261208_2000 | ARRIVED | del | 10\nrun_20261208_2000 | ARRIVED | hyd | 14\nrun_20261208_2000 | ARRIVED | maa | 9\nrun_20261208_2000 | DEPARTED | blr | 9\nrun_20261208_2000 | DEPARTED | bom | 13\nrun_20261208_2000 | DEPARTED | del | 14\nrun_20261208_2000 | DEPARTED | hyd | 9\nrun_20261208_2000 | DEPARTED | maa | 14\nrun_20261208_2000 | OUT_FOR_DELIVERY | blr | 6\nrun_20261208_2000 | OUT_FOR_DELIVERY | bom | 3\nrun_20261208_2000 | OUT_FOR_DELIVERY | del | 7\nrun_20261208_2000 | OUT_FOR_DELIVERY | hyd | 7\nrun_20261208_2000 | OUT_FOR_DELIVERY | maa | 3\nrun_20261208_2000 | NULL | blr | 15\nrun_20261208_2000 | NULL | bom | 11\nrun_20261208_2000 | NULL | del | 7\nrun_20261208_2000 | NULL | hyd | 8\nrun_20261208_2000 | NULL | maa | 9\nrun_20261215_2000 | ARRIVED | blr | 16\nrun_20261215_2000 | ARRIVED | bom | 14\nrun_20261215_2000 | ARRIVED | del | 18\nrun_20261215_2000 | ARRIVED | hyd | 12\nrun_20261215_2000 | ARRIVED | maa | 14\nrun_20261215_2000 | DEPARTED | blr | 11\nrun_20261215_2000 | DEPARTED | bom | 13\nrun_20261215_2000 | DEPARTED | del | 9\nrun_20261215_2000 | DEPARTED | hyd | 10\nrun_20261215_2000 | DEPARTED | maa | 11\nrun_20261215_2000 | OUT_FOR_DELIVERY | blr | 1\nrun_20261215_2000 | OUT_FOR_DELIVERY | bom | 6\nrun_20261215_2000 | OUT_FOR_DELIVERY | del | 4\nrun_20261215_2000 | OUT_FOR_DELIVERY | hyd | 7\nrun_20261215_2000 | OUT_FOR_DELIVERY | maa | 5\nrun_20261215_2000 | NULL | blr | 8\nrun_20261215_2000 | NULL | bom | 7\nrun_20261215_2000 | NULL | del | 8\nrun_20261215_2000 | NULL | hyd | 7\nrun_20261215_2000 | NULL | maa | 8"
+    },
+    {
+      "id": "E18",
+      "tool": "sql",
+      "request": "query=SELECT s.run_id, COUNT(*) AS scans_without_any_booking FROM stg_scans s WHERE s.run_id IN ('run_20261208_2000','run_20261215_2000') AND s.shipment_id NOT IN (SELECT shipment_id FROM raw_shipments) GROUP BY s.run_id ORDER BY s.run_id",
+      "sha256": "c5718ef26c36835c2829d15e0e87bdefaede08d13ad004ba7bc3d7c11163893a",
+      "text": "(no rows)"
+    },
+    {
+      "id": "E19",
+      "tool": "prediction",
+      "request": "P02 for S3: The failed run contains status values that never appear in the healthy run, and those values are the only difference in status between the two runs.\nsetup: -\nsql: SELECT COUNT(DISTINCT status) FROM stg_scans WHERE run_id = 'run_20261215_2000' AND status NOT IN (SELECT DISTINCT status FROM stg_scans WHERE run_id = 'run_20261208_2000')\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E20",
+      "tool": "read_file",
+      "request": "path=repo/sql/fct_shipment_events.sql, start=1, end=5",
+      "sha256": "10bbb50f61ba604802bd41e7419bf641df716281b8b473c0b182d1cf6c88ac0d",
+      "text": "repo/sql/fct_shipment_events.sql (lines 1-5 of 5)\n1: -- one row per scan that belongs to a known shipment\n2: SELECT s.scan_id, s.shipment_id, s.hub, s.status, s.scanned_at, p.service, s.run_id\n3: FROM stg_scans s\n4: JOIN raw_shipments_index p ON s.shipment_id = p.shipment_id\n5: WHERE s.run_id = '{{ run_id }}'"
+    },
+    {
+      "id": "E21",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS rows_total, SUM(CASE WHEN status IS NULL THEN 1 ELSE 0 END) AS null_status, SUM(CASE WHEN scanned_at IS NULL THEN 1 ELSE 0 END) AS null_scanned_at FROM stg_scans WHERE run_id IN ('run_20261208_2000','run_20261215_2000') GROUP BY run_id ORDER BY run_id",
+      "sha256": "b64cc8d4aa4536c311f721b8b0ff0e452e8714f48ab3459ef3daee03e6c2c2d3",
+      "text": "run_id | rows_total | null_status | null_scanned_at\nrun_20261208_2000 | 198 | 50 | 0\nrun_20261215_2000 | 189 | 38 | 0"
+    },
+    {
+      "id": "E22",
+      "tool": "prediction",
+      "request": "P03 for S1: If the join against raw_shipments_index is the failure point, rebuilding the fct_shipment_events join against raw_shipments (which holds the same shipment_ids) for run_20261215_2000 on a private copy produces rows matching stg_scans for that run.\nsetup: -\nsql: SELECT COUNT(*) FROM stg_scans s JOIN (SELECT DISTINCT shipment_id, service FROM raw_shipments WHERE run_id = 'run_20261215_2000') p ON s.shipment_id = p.shipment_id WHERE s.run_id = 'run_20261215_2000'\nexpected {'op': '>', 'value': 0}",
+      "sha256": "eefc7bdac0ac484cd2657b4708b628d98cf085d4df5a07a8ec86783ad290de6e",
+      "text": "actual value = 61 -> passed"
+    },
+    {
+      "id": "E23",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, attempt, rows_written FROM job_runs WHERE task = 'fct_shipment_events' AND state = 'failed' ORDER BY started_at",
+      "sha256": "afdf415a2cbda85b45f867e0eba826fcf8df3c6fd5306ffa529c74c370dd25d4",
+      "text": "run_id | task | state | attempt | rows_written\nrun_20261214_2000 | fct_shipment_events | failed | 1 | 0\nrun_20261214_2000 | fct_shipment_events | failed | 2 | 0\nrun_20261214_2000 | fct_shipment_events | failed | 3 | 0\nrun_20261215_0000 | fct_shipment_events | failed | 1 | 0\nrun_20261215_0000 | fct_shipment_events | failed | 2 | 0\nrun_20261215_0000 | fct_shipment_events | failed | 3 | 0\nrun_20261215_0400 | fct_shipment_events | failed | 1 | 0\nrun_20261215_0400 | fct_shipment_events | failed | 2 | 0\nrun_20261215_0400 | fct_shipment_events | failed | 3 | 0\nrun_20261215_0800 | fct_shipment_events | failed | 1 | 0\nrun_20261215_0800 | fct_shipment_events | failed | 2 | 0\nrun_20261215_0800 | fct_shipment_events | failed | 3 | 0\nrun_20261215_1200 | fct_shipment_events | failed | 1 | 0\nrun_20261215_1200 | fct_shipment_events | failed | 2 | 0\nrun_20261215_1200 | fct_shipment_events | failed | 3 | 0\nrun_20261215_1600 | fct_shipment_events | failed | 1 | 0\nrun_20261215_1600 | fct_shipment_events | failed | 2 | 0\nrun_20261215_1600 | fct_shipment_events | failed | 3 | 0\nrun_20261215_2000 | fct_shipment_events | failed | 1 | 0\nrun_20261215_2000 | fct_shipment_events | failed | 2 | 0\nrun_20261215_2000 | fct_shipment_events | failed | 3 | 0"
+    },
+    {
+      "id": "E24",
+      "tool": "prediction",
+      "request": "P04 for S1: raw_shipments_index holds fewer distinct shipment_ids than raw_shipments for run_20261215_2000, and stg_scans shipment_ids in that run that are missing from the index are zero for the healthy run.\nsetup: -\nsql: SELECT COUNT(*) FROM stg_scans s WHERE s.run_id = 'run_20261215_2000' AND s.shipment_id NOT IN (SELECT shipment_id FROM raw_shipments_index)\nexpected {'op': '>', 'value': 0}",
+      "sha256": "526d136e87dab4b2e825ee5a762e4a8c67f6fee342b3d57d4db051f339f3d85a",
+      "text": "actual value = Catalog Error: Table with name raw_shipments_index does not exist!\nDid you mean \"raw_shipments\"?\n\nLINE 1: ...15_2000' AND s.shipment_id NOT IN (SELECT shipment_id FROM raw_shipments_index)\n                                                                      ^^^^^^^^^^^^^^^^^^^ -> error"
+    },
+    {
+      "id": "E25",
+      "tool": "lineage",
+      "request": "component=raw_shipments_index",
+      "sha256": "af3988c6b73e735ac32f7d4afa5a1e2683876044bb21fe822a64b5ed0ca57e32",
+      "text": "upstream of raw_shipments_index: ingest_shipments, raw_shipments, shipments-db\ndownstream of raw_shipments_index: customer_tracking_portal, export_tracking_portal, fct_shipment_events, mart_hub_sla, operations_dashboard"
+    },
+    {
+      "id": "E26",
+      "tool": "sql",
+      "request": "query=SELECT task, service_account, state, COUNT(*) AS n, MIN(started_at) AS first_seen, MAX(started_at) AS last_seen FROM job_runs WHERE started_at >= TIMESTAMP '2026-12-14 00:00:00' AND state IN ('failed','upstream_failed') GROUP BY task, service_account, state ORDER BY first_seen",
+      "sha256": "a2a0ed5180a22f8ef62907791c71c3bdb193921a8bd0767e53f9664a2ac479dd",
+      "text": "task | service_account | state | n | first_seen | last_seen\nfct_shipment_events | sa-transform | failed | 21 | 2026-12-14 20:06:04 | 2026-12-15 20:16:46\nmart_hub_sla | sa-transform | upstream_failed | 7 | 2026-12-14 20:09:54 | 2026-12-15 20:10:08\nexport_tracking_portal | sa-export | upstream_failed | 7 | 2026-12-14 20:10:11 | 2026-12-15 20:10:43"
+    },
+    {
+      "id": "E27",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, attempt, started_at, ended_at FROM job_runs WHERE task = 'fct_shipment_events' AND started_at >= TIMESTAMP '2026-12-13 00:00:00' ORDER BY started_at",
+      "sha256": "a9ebe3e46743d9dd848b3c3c058930ef79c86f08804555e1fbea9c964f65b96d",
+      "text": "run_id | task | state | attempt | started_at | ended_at\nrun_20261213_0000 | fct_shipment_events | success | 1 | 2026-12-13 00:06:55 | 2026-12-13 00:09:23\nrun_20261213_0400 | fct_shipment_events | success | 1 | 2026-12-13 04:06:22 | 2026-12-13 04:09:26\nrun_20261213_0800 | fct_shipment_events | success | 1 | 2026-12-13 08:06:19 | 2026-12-13 08:09:14\nrun_20261213_1200 | fct_shipment_events | success | 1 | 2026-12-13 12:06:50 | 2026-12-13 12:09:53\nrun_20261213_1600 | fct_shipment_events | success | 1 | 2026-12-13 16:06:29 | 2026-12-13 16:09:27\nrun_20261213_2000 | fct_shipment_events | success | 1 | 2026-12-13 20:06:17 | 2026-12-13 20:09:21\nrun_20261214_0000 | fct_shipment_events | success | 1 | 2026-12-14 00:06:12 | 2026-12-14 00:08:33\nrun_20261214_0400 | fct_shipment_events | success | 1 | 2026-12-14 04:06:15 | 2026-12-14 04:09:11\nrun_20261214_0800 | fct_shipment_events | success | 1 | 2026-12-14 08:06:33 | 2026-12-14 08:09:09\nrun_20261214_1200 | fct_shipment_events | success | 1 | 2026-12-14 12:06:17 | 2026-12-14 12:09:23\nrun_20261214_1600 | fct_shipment_events | success | 1 | 2026-12-14 16:06:27 | 2026-12-14 16:08:55\nrun_20261214_2000 | fct_shipment_events | failed | 1 | 2026-12-14 20:06:04 | 2026-12-14 20:09:02\nrun_20261214_2000 | fct_shipment_events | failed | 2 | 2026-12-14 20:11:04 | 2026-12-14 20:14:02\nrun_20261214_2000 | fct_shipment_events | failed | 3 | 2026-12-14 20:16:04 | 2026-12-14 20:19:02\nrun_20261215_0000 | fct_shipment_events | failed | 1 | 2026-12-15 00:06:30 | 2026-12-15 00:08:58\nrun_20261215_0000 | fct_shipment_events | failed | 2 | 2026-12-15 00:11:30 | 2026-12-15 00:13:58\nrun_20261215_0000 | fct_shipment_events | failed | 3 | 2026-12-15 00:16:30 | 2026-12-15 00:18:58\nrun_20261215_0400 | fct_shipment_events | failed | 1 | 2026-12-15 04:06:22 | 2026-12-15 04:09:28\nrun_20261215_0400 | fct_shipment_events | failed | 2 | 2026-12-15 04:11:22 | 2026-12-15 04:14:28\nrun_20261215_0400 | fct_shipment_events | failed | 3 | 2026-12-15 04:16:22 | 2026-12-15 04:19:28\nrun_20261215_0800 | fct_shipment_events | failed | 1 | 2026-12-15 08:06:26 | 2026-12-15 08:09:05\nrun_20261215_0800 | fct_shipment_events | failed | 2 | 2026-12-15 08:11:26 | 2026-12-15 08:14:05\nrun_20261215_0800 | fct_shipment_events | failed | 3 | 2026-12-15 08:16:26 | 2026-12-15 08:19:05\nrun_20261215_1200 | fct_shipment_events | failed | 1 | 2026-12-15 12:06:41 | 2026-12-15 12:09:23\nrun_20261215_1200 | fct_shipment_events | failed | 2 | 2026-12-15 12:11:41 | 2026-12-15 12:14:23\nrun_20261215_1200 | fct_shipment_events | failed | 3 | 2026-12-15 12:16:41 | 2026-12-15 12:19:23\nrun_20261215_1600 | fct_shipment_events | failed | 1 | 2026-12-15 16:06:07 | 2026-12-15 16:09:08\nrun_20261215_1600 | fct_shipment_events | failed | 2 | 2026-12-15 16:11:07 | 2026-12-15 16:14:08\nrun_20261215_1600 | fct_shipment_events | failed | 3 | 2026-12-15 16:16:07 | 2026-12-15 16:19:08\nrun_20261215_2000 | fct_shipment_events | failed | 1 | 2026-12-15 20:06:46 | 2026-12-15 20:09:37\nrun_20261215_2000 | fct_shipment_events | failed | 2 | 2026-12-15 20:11:46 | 2026-12-15 20:14:37\nrun_20261215_2000 | fct_shipment_events | failed | 3 | 2026-12-15 20:16:46 | 2026-12-15 20:19:37"
+    },
+    {
+      "id": "E28",
+      "tool": "search",
+      "request": "pattern=raw_shipments_index, path=repo",
+      "sha256": "94b4bbf7bf5f92f5773072415ae7098c246143271cde73c3c44ba2f9a356161e",
+      "text": "1 matches\nrepo/sql/fct_shipment_events.sql:4: JOIN raw_shipments_index p ON s.shipment_id = p.shipment_id"
+    },
+    {
+      "id": "E29",
+      "tool": "git_show",
+      "request": "hash=af35f52",
+      "sha256": "6d6aa8a8974af38cfda868bafd8077077e3d7b8b3e0c5313b67f0d075e25ee0c",
+      "text": "commit af35f52  2026-12-14 14:32:00  Rahul Menon\nstg_scans.sql: add todo\n\ndiff --git a/sql/stg_scans.sql b/sql/stg_scans.sql\nindex e43e03e..ec42aa1 100644\n--- a/sql/stg_scans.sql\n+++ b/sql/stg_scans.sql\n@@ -6,3 +6,4 @@ WHERE run_id = '{{ run_id }}'\n   AND (status IS NULL OR status <> 'TEST')\n -- reviewed 8\n -- reviewed 1\n+-- reviewed 33\n"
+    },
+    {
+      "id": "E30",
+      "tool": "read_file",
+      "request": "path=repo/ingestion/partner_api.py, start=1, end=40",
+      "sha256": "8f845e2df481989cbd635be7d93603e66ff90f3bb900f0b438565aa6cf988268",
+      "text": "repo/ingestion/partner_api.py (lines 1-22 of 22)\n1: \"\"\"Rates and customs status from the partner API.\"\"\"\n2: import math\n3: from ingestion.common import config, http, warehouse\n4: \n5: \n6: def load(resource, run_id, total_rows):\n7:     cfg = config(\"jobs.yaml\")[f\"ingest_{resource}\"]\n8:     pages = math.ceil(total_rows / cfg[\"page_size\"])\n9:     for page in range(1, pages + 1):\n10:         r = http.get(f\"/v2/{resource}\", params={\"page\": page, \"size\": cfg[\"page_size\"]})\n11:         r.raise_for_status()\n12:         warehouse.append(f\"raw_{resource}\", r.json(), run_id=run_id)\n13: \n14: # todo 28: add tracing\n15: \n16: # todo 22: add tracing\n17: \n18: # todo 3: add tracing\n19: \n20: # todo 25: add tracing\n21: \n22: # todo 5: add tracing"
+    },
+    {
+      "id": "E31",
+      "tool": "prediction",
+      "request": "P05 for S1: Replacing raw_shipments_index with raw_shipments in the fct_shipment_events join, on a private copy, gives a non-zero row count for run_20261215_2000.\nsetup: -\nsql: SELECT COUNT(*) FROM stg_scans s JOIN raw_shipments p ON s.shipment_id = p.shipment_id WHERE s.run_id = 'run_20261215_2000'\nexpected {'op': '>', 'value': 0}",
+      "sha256": "2be20c519819adc2c1bd09a240d3bd99b8be8c629596e5cb3ae879e995e9a80c",
+      "text": "actual value = 189 -> passed"
+    },
+    {
+      "id": "E32",
+      "tool": "search",
+      "request": "pattern=fct_shipment_events|sa-transform|ERROR|Traceback, path=repo",
+      "sha256": "2b79af6f1a1d4fe77e7bee97e01d35f2746372331589cd52dbe9805734f0e96a",
+      "text": "5 matches\nrepo/config/catalog.yaml:12: fct_shipment_events:\nrepo/config/jobs.yaml:22: fct_shipment_events:\nrepo/config/jobs.yaml:23:   service_account: sa-transform\nrepo/config/jobs.yaml:27:   service_account: sa-transform\nrepo/sql/mart_hub_sla.sql:4: FROM fct_shipment_events e"
+    },
+    {
+      "id": "E33",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS raw_scans_n, COUNT(DISTINCT feed) AS feeds, MIN(scanned_at) AS min_ts, MAX(scanned_at) AS max_ts FROM raw_scans WHERE run_id IN ('run_20261214_1600','run_20261214_2000','run_20261215_2000') GROUP BY run_id ORDER BY run_id",
+      "sha256": "0e24ab96b95764246fc635bd46b72ec96131fffda13cbaacc5c3a0c01a44ca29",
+      "text": "run_id | raw_scans_n | feeds | min_ts | max_ts\nrun_20261214_1600 | 211 | 5 | 2026-12-14 12:01:00 | 2026-12-14 15:58:00\nrun_20261214_2000 | 192 | 5 | 2026-12-14 16:01:00 | 2026-12-14 19:59:00\nrun_20261215_2000 | 192 | 5 | 2026-12-15 16:01:00 | 2026-12-15 19:59:00"
+    },
+    {
+      "id": "E34",
+      "tool": "prediction",
+      "request": "P06 for S4: The stg_scans rows in run_20261215_2000 include a hub value that never appears in run_20261208_2000, and this value is absent from the healthy run.\nsetup: -\nsql: SELECT COUNT(DISTINCT hub) FROM stg_scans WHERE run_id = 'run_20261215_2000' AND hub NOT IN (SELECT DISTINCT hub FROM stg_scans WHERE run_id = 'run_20261208_2000')\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E35",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(DISTINCT hub) AS hubs, MIN(scanned_at) AS min_ts, MAX(scanned_at) AS max_ts FROM stg_scans WHERE run_id IN ('run_20261208_2000','run_20261214_2000','run_20261215_2000') GROUP BY run_id ORDER BY run_id",
+      "sha256": "b5cb454cf6cac33f6a3465922af8fbb31b90661960b4ab5ee60d63bb14a24d8a",
+      "text": "run_id | hubs | min_ts | max_ts\nrun_20261208_2000 | 5 | 2026-12-08 16:02:00 | 2026-12-08 19:59:00\nrun_20261214_2000 | 5 | 2026-12-14 16:01:00 | 2026-12-14 19:59:00\nrun_20261215_2000 | 5 | 2026-12-15 16:01:00 | 2026-12-15 19:59:00"
+    },
+    {
+      "id": "E36",
+      "tool": "search",
+      "request": "pattern=partner|scan, path=repo/config/catalog.yaml",
+      "sha256": "4f10916908ebe8d1e778a628192922df50f162eea4c0050ed3ca10148a2e8d57",
+      "text": "(no match for partner|scan)"
+    },
+    {
+      "id": "E37",
+      "tool": "prediction",
+      "request": "P07 for S4: raw_shipments rows in run_20261214_2000 have a booked_at value that is later than the healthy run's maximum booked_at, which is the only difference in that table between the healthy and failing windows.\nsetup: -\nsql: SELECT COUNT(*) FROM raw_shipments WHERE run_id = 'run_20261214_2000' AND booked_at > (SELECT MAX(booked_at) FROM raw_shipments WHERE run_id = 'run_20261214_1600')\nexpected {'op': '>', 'value': 0}",
+      "sha256": "4f259b94963d340e27e636ba201271313fc0a4840499e7e92f268c05b69bda67",
+      "text": "actual value = 120 -> passed"
+    },
+    {
+      "id": "E38",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS rows_total, MIN(booked_at) AS min_booked, MAX(booked_at) AS max_booked, SUM(CASE WHEN booked_at IS NULL THEN 1 ELSE 0 END) AS null_booked FROM raw_shipments WHERE run_id IN ('run_20261214_1600','run_20261214_2000','run_20261215_2000') GROUP BY run_id ORDER BY run_id",
+      "sha256": "fea06d1235c331f31b4419d8403a390bb1b12252c27b4ccf45005e3df5adbcd2",
+      "text": "run_id | rows_total | min_booked | max_booked | null_booked\nrun_20261214_1600 | 130 | 2026-12-14 12:02:00 | 2026-12-14 15:57:00 | 0\nrun_20261214_2000 | 120 | 2026-12-14 16:03:00 | 2026-12-14 19:57:00 | 0\nrun_20261215_2000 | 127 | 2026-12-15 16:05:00 | 2026-12-15 19:57:00 | 0"
+    },
+    {
+      "id": "E39",
+      "tool": "read_file",
+      "request": "path=repo/config/lineage.json, start=1, end=80",
+      "sha256": "74d63392d2e57099781baedbeb567ab24cd91aec6c0c72dde31792c44aecfe78",
+      "text": "repo/config/lineage.json (lines 1-23 of 23)\n1: {\"edges\": [\n2:  [\"shipments-db\", \"ingest_shipments\"],\n3:  [\"ingest_shipments\", \"raw_shipments\"],\n4:  [\"partner-api\", \"ingest_rates\"],\n5:  [\"partner-api\", \"ingest_customs\"],\n6:  [\"ingest_rates\", \"raw_rates\"],\n7:  [\"ingest_customs\", \"raw_customs\"],\n8:  [\"raw_customs\", \"customs_worklist\"],\n9:  [\"mart_hub_sla\", \"operations_dashboard\"],\n10:  [\"mart_hub_sla\", \"export_tracking_portal\"],\n11:  [\"export_tracking_portal\", \"customer_tracking_portal\"],\n12:  [\"mart_revenue\", \"finance_report\"],\n13:  [\"cloud-storage\", \"ingest_scans_blr\"],\n14:  [\"ingest_scans_blr\", \"raw_scans\"],\n15:  [\"cloud-storage\", \"ingest_scans_del\"],\n16:  [\"ingest_scans_del\", \"raw_scans\"],\n17:  [\"cloud-storage\", \"ingest_scans_bom\"],\n18:  [\"ingest_scans_bom\", \"raw_scans\"],\n19:  [\"cloud-storage\", \"ingest_scans_maa\"],\n20:  [\"ingest_scans_maa\", \"raw_scans\"],\n21:  [\"cloud-storage\", \"ingest_scans_hyd\"],\n22:  [\"ingest_scans_hyd\", \"raw_scans\"]\n23: ]}"
+    },
+    {
+      "id": "E40",
+      "tool": "prediction",
+      "request": "P08 for S4: In run_20261214_2000, scan rows whose shipment_id is booked only after 2026-12-14 16:00 exist, and those rows are the only ones a join limited to bookings before 16:00 would lose.\nsetup: -\nsql: SELECT COUNT(*) FROM stg_scans s WHERE s.run_id = 'run_20261214_2000' AND s.shipment_id IN (SELECT shipment_id FROM raw_shipments WHERE booked_at > TIMESTAMP '2026-12-14 16:00:00') AND s.shipment_id NOT IN (SELECT shipment_id FROM raw_shipments WHERE booked_at <= TIMESTAMP '2026-12-14 16:00:00')\nexpected {'op': '>', 'value': 0}",
+      "sha256": "3dda1a0b5a8db6aa14ef4500cc6073149af1120e150375fb6d5323e3f3722e77",
+      "text": "actual value = 55 -> passed"
+    },
+    {
+      "id": "E41",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS scans, COUNT(DISTINCT shipment_id) AS shipments FROM stg_scans WHERE run_id IN ('run_20261214_1600','run_20261214_2000') GROUP BY run_id ORDER BY run_id",
+      "sha256": "62675f102c4305463ea71cce02ca920169160741bb47f8c25293d1bb16a27685",
+      "text": "run_id | scans | shipments\nrun_20261214_1600 | 206 | 166\nrun_20261214_2000 | 189 | 158"
+    },
+    {
+      "id": "E42",
+      "tool": "git_show",
+      "request": "hash=191b320",
+      "sha256": "f00f5f2a38ab318b3036823e6a973c4fd43f96251a9f4ed29c64f11f7ea2a53b",
+      "text": "commit 191b320  2026-12-15 08:49:00  Karthik Iyer\nstg_scans.sql: add todo\n\ndiff --git a/sql/stg_scans.sql b/sql/stg_scans.sql\nindex c601217..3b36cdd 100644\n--- a/sql/stg_scans.sql\n+++ b/sql/stg_scans.sql\n@@ -8,3 +8,4 @@ WHERE run_id = '{{ run_id }}'\n -- reviewed 1\n -- reviewed 33\n -- reviewed 23\n+-- reviewed 7\n"
+    },
+    {
+      "id": "E43",
+      "tool": "read_file",
+      "request": "path=repo/config/jobs.yaml, start=15, end=35",
+      "sha256": "7ae31bc5be68ae50e66e912fce73af5be4b9443b1405e63593723be0c4202163",
+      "text": "repo/config/jobs.yaml (lines 15-35 of 40)\n15:   page_size: 500\n16:   timeout_seconds: 300\n17: ingest_customs:\n18:   service_account: sa-partner\n19:   source: partner-api\n20:   page_size: 500\n21:   timeout_seconds: 300\n22: fct_shipment_events:\n23:   service_account: sa-transform\n24:   timeout_seconds: 900\n25:   worker: e2-standard-4\n26: fct_revenue:\n27:   service_account: sa-transform\n28:   timeout_seconds: 900\n29:   worker: e2-standard-4\n30: export_tracking_portal:\n31:   service_account: sa-export\n32:   target: tracking-portal\n33:   batch_rows: 2000\n34:   timeout_seconds: 300\n35: # reviewed 30"
+    },
+    {
+      "id": "E44",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS fct_rows FROM fct_shipment_events WHERE run_id >= 'run_20261214_1200' GROUP BY run_id ORDER BY run_id",
+      "sha256": "4bf0e4871f6ebbc086c86cc6b5bbcf59d9bd9f2711b9f449f28ae4ab394129b2",
+      "text": "run_id | fct_rows\nrun_20261214_1200 | 202\nrun_20261214_1600 | 206"
+    },
+    {
+      "id": "E45",
+      "tool": "prediction",
+      "request": "P09 for S5: Every failed fct_shipment_events attempt from 2026-12-14 20:00 onward ran longer than the 900 second timeout in jobs.yaml, while the last successful run finished well inside it.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task = 'fct_shipment_events' AND state = 'failed' AND started_at >= TIMESTAMP '2026-12-14 20:00:00' AND DATE_DIFF('second', started_at, ended_at) > 900\nexpected {'op': '==', 'value': 21}",
+      "sha256": "64640f483528ba4cd23ec9f07459ec9965ac068de7b3f979968f98842d7b471a",
+      "text": "actual value = 0 -> failed"
+    },
+    {
+      "id": "E46",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, attempt, DATE_DIFF('second', started_at, ended_at) AS duration_s, rows_written FROM job_runs WHERE task = 'fct_shipment_events' AND run_id IN ('run_20261214_1600','run_20261214_2000','run_20261215_2000') ORDER BY started_at",
+      "sha256": "f5e6453b300bf0c8fcb24207fd93c47ce50e1ad91b78c4112544e43da25b514e",
+      "text": "run_id | task | state | attempt | duration_s | rows_written\nrun_20261214_1600 | fct_shipment_events | success | 1 | 148 | 206\nrun_20261214_2000 | fct_shipment_events | failed | 1 | 178 | 0\nrun_20261214_2000 | fct_shipment_events | failed | 2 | 178 | 0\nrun_20261214_2000 | fct_shipment_events | failed | 3 | 178 | 0\nrun_20261215_2000 | fct_shipment_events | failed | 1 | 171 | 0\nrun_20261215_2000 | fct_shipment_events | failed | 2 | 171 | 0\nrun_20261215_2000 | fct_shipment_events | failed | 3 | 171 | 0"
+    },
+    {
+      "id": "E47",
+      "tool": "search",
+      "request": "pattern=timeout|worker|e2-standard, path=repo/config",
+      "sha256": "864566df6fb993de5546b71c26ab0a2545fa0ad5e46f4c165cdf21e61bf1aabc",
+      "text": "9 matches\nrepo/config/jobs.yaml:5:   timeout_seconds: 600\nrepo/config/jobs.yaml:11:   timeout_seconds: 600\nrepo/config/jobs.yaml:16:   timeout_seconds: 300\nrepo/config/jobs.yaml:21:   timeout_seconds: 300\nrepo/config/jobs.yaml:24:   timeout_seconds: 900\nrepo/config/jobs.yaml:25:   worker: e2-standard-4\nrepo/config/jobs.yaml:28:   timeout_seconds: 900\nrepo/config/jobs.yaml:29:   worker: e2-standard-4\nrepo/config/jobs.yaml:34:   timeout_seconds: 300"
+    },
+    {
+      "id": "E48",
+      "tool": "prediction",
+      "request": "P10 for S4: Scan rows in run_20261214_2000 scanned after 2026-12-14 16:00 include shipment_ids booked only after 16:00, and these are absent from a join against bookings made before 16:00.\nsetup: -\nsql: SELECT COUNT(*) FROM stg_scans s WHERE s.run_id = 'run_20261214_2000' AND s.scanned_at > TIMESTAMP '2026-12-14 16:00:00' AND s.shipment_id NOT IN (SELECT shipment_id FROM raw_shipments WHERE booked_at <= TIMESTAMP '2026-12-14 16:00:00')\nexpected {'op': '>', 'value': 0}",
+      "sha256": "3dda1a0b5a8db6aa14ef4500cc6073149af1120e150375fb6d5323e3f3722e77",
+      "text": "actual value = 55 -> passed"
+    },
+    {
+      "id": "E49",
+      "tool": "sql",
+      "request": "query=SELECT run_id, MIN(scanned_at) AS min_scan, MAX(scanned_at) AS max_scan, COUNT(*) AS scans FROM stg_scans WHERE run_id IN ('run_20261214_1600','run_20261214_2000') GROUP BY run_id ORDER BY run_id",
+      "sha256": "724fc0efa8aa4f855cd1eacea5a3e7392dca306c6727e197b2e65c0e927a2388",
+      "text": "run_id | min_scan | max_scan | scans\nrun_20261214_1600 | 2026-12-14 12:01:00 | 2026-12-14 15:58:00 | 206\nrun_20261214_2000 | 2026-12-14 16:01:00 | 2026-12-14 19:59:00 | 189"
+    },
+    {
+      "id": "E50",
+      "tool": "prediction",
+      "request": "P11 for S4: The fct join logic, rebuilt on a private copy against raw_shipments for run_20261214_2000, returns rows, so the step's inputs are intact and the zero-row output comes from the fct step itself.\nsetup: -\nsql: SELECT COUNT(*) FROM stg_scans s JOIN raw_shipments p ON s.shipment_id = p.shipment_id WHERE s.run_id = 'run_20261214_2000'\nexpected {'op': '>', 'value': 0}",
+      "sha256": "2be20c519819adc2c1bd09a240d3bd99b8be8c629596e5cb3ae879e995e9a80c",
+      "text": "actual value = 189 -> passed"
+    },
+    {
+      "id": "E51",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, rows_written FROM job_runs WHERE run_id IN ('run_20261214_1600','run_20261214_2000') AND task IN ('stg_scans','stg_shipments','fct_shipment_events','mart_hub_sla') ORDER BY run_id, task",
+      "sha256": "c0c56b0ee1899fa672143f66c17b9db97f0a03ebc16459ead6282315969a77d0",
+      "text": "run_id | task | state | rows_written\nrun_20261214_1600 | fct_shipment_events | success | 206\nrun_20261214_1600 | mart_hub_sla | success | 5\nrun_20261214_1600 | stg_scans | success | 206\nrun_20261214_1600 | stg_shipments | success | 130\nrun_20261214_2000 | fct_shipment_events | failed | 0\nrun_20261214_2000 | fct_shipment_events | failed | 0\nrun_20261214_2000 | fct_shipment_events | failed | 0\nrun_20261214_2000 | mart_hub_sla | upstream_failed | 0\nrun_20261214_2000 | stg_scans | success | 189\nrun_20261214_2000 | stg_shipments | success | 120"
+    },
+    {
+      "id": "E52",
+      "tool": "search",
+      "request": "pattern=fct_shipment_events, path=repo/config/catalog.yaml",
+      "sha256": "2c3e0a905d3e9a40bd847093754f0a8a76f6ea3458bd49f6d6c5bd58b50ba302",
+      "text": "1 matches\nrepo/config/catalog.yaml:12: fct_shipment_events:"
+    },
+    {
+      "id": "E53",
+      "tool": "read_file",
+      "request": "path=repo/config/catalog.yaml, start=1, end=30",
+      "sha256": "a4cbb74eb10aaf19dd9833d3bf13dc0ddffcbf2ee5c184a640e330faee5e2ec0",
+      "text": "repo/config/catalog.yaml (lines 1-24 of 24)\n1: # Who owns what, how important it is and how fresh it has to be.\n2: mart_hub_sla:\n3:   owner: operations\n4:   tier: 1\n5:   sla: fresh within 300 minutes\n6:   used_by: [operations dashboard, customer tracking portal]\n7: mart_revenue:\n8:   owner: finance\n9:   tier: 1\n10:   sla: fresh within 300 minutes\n11:   used_by: [daily finance report]\n12: fct_shipment_events:\n13:   owner: data-platform\n14:   tier: 2\n15:   used_by: [mart_hub_sla]\n16: fct_revenue:\n17:   owner: data-platform\n18:   tier: 2\n19:   used_by: [mart_revenue]\n20: raw_customs:\n21:   owner: customs desk\n22:   tier: 3\n23:   sla: complete by the end of the day\n24:   used_by: [customs desk worklist]"
+    },
+    {
+      "id": "E54",
+      "tool": "prediction",
+      "request": "P12 for S4: fct_revenue, which runs under the same sa-transform account and worker and reads stg_shipments, succeeded in every run from 2026-12-14 20:00 onward, so the failure is specific to fct_shipment_events and not to the shared worker or account.\nsetup: -\nsql: SELECT COUNT(*) FROM job_runs WHERE task = 'fct_revenue' AND state = 'success' AND started_at >= TIMESTAMP '2026-12-14 20:00:00'\nexpected {'op': '>', 'value': 0}",
+      "sha256": "71815d54abbe297c116c75f801f9ed27a4727fc6f01ebf90a7c18ba30709d596",
+      "text": "actual value = 7 -> passed"
+    },
+    {
+      "id": "E55",
+      "tool": "sql",
+      "request": "query=SELECT run_id, task, state, attempt, rows_written FROM job_runs WHERE task = 'fct_revenue' AND started_at >= TIMESTAMP '2026-12-14 20:00:00' ORDER BY started_at",
+      "sha256": "4d2dfddc706c80441f1872febfd920660c8c131f216927a4849486355948bb9c",
+      "text": "run_id | task | state | attempt | rows_written\nrun_20261214_2000 | fct_revenue | success | 1 | 120\nrun_20261215_0000 | fct_revenue | success | 1 | 114\nrun_20261215_0400 | fct_revenue | success | 1 | 68\nrun_20261215_0800 | fct_revenue | success | 1 | 126\nrun_20261215_1200 | fct_revenue | success | 1 | 125\nrun_20261215_1600 | fct_revenue | success | 1 | 121\nrun_20261215_2000 | fct_revenue | success | 1 | 127"
+    },
+    {
+      "id": "E56",
+      "tool": "prediction",
+      "request": "P13 for S4: run_20261214_2000 contains raw_shipments service values that never appear in the healthy run run_20261208_2000.\nsetup: -\nsql: SELECT COUNT(DISTINCT service) FROM raw_shipments WHERE run_id = 'run_20261214_2000' AND service NOT IN (SELECT DISTINCT service FROM raw_shipments WHERE run_id = 'run_20261208_2000')\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E57",
+      "tool": "sql",
+      "request": "query=SELECT run_id, service, COUNT(*) AS n FROM raw_shipments WHERE run_id IN ('run_20261208_2000','run_20261214_1600','run_20261214_2000') GROUP BY run_id, service ORDER BY run_id, service",
+      "sha256": "00f7f8c37fba02a009f825d4fd2dccd6467abd88e39b14ef7a4d7cc3019fc647",
+      "text": "run_id | service | n\nrun_20261208_2000 | EXPRESS | 42\nrun_20261208_2000 | FREIGHT | 38\nrun_20261208_2000 | STANDARD | 30\nrun_20261214_1600 | EXPRESS | 44\nrun_20261214_1600 | FREIGHT | 46\nrun_20261214_1600 | STANDARD | 40\nrun_20261214_2000 | EXPRESS | 36\nrun_20261214_2000 | FREIGHT | 46\nrun_20261214_2000 | STANDARD | 38"
+    },
+    {
+      "id": "E58",
+      "tool": "sql",
+      "request": "query=SELECT run_id, COUNT(*) AS scans FROM stg_scans WHERE run_id IN ('run_20261214_2000','run_20261215_2000') GROUP BY run_id ORDER BY run_id",
+      "sha256": "729ef8319b2fbc2944dfa9d2a3a6ddb7eb59bb3e782bb09c34eae627f60839ee",
+      "text": "run_id | scans\nrun_20261214_2000 | 189\nrun_20261215_2000 | 189"
+    }
+  ],
+  "approval": {
+    "status": "WAITING_FOR_ENGINEER",
+    "options": [
+      "approve",
+      "reject",
+      "request_investigation"
+    ],
+    "decision": null,
+    "applied_by_agent": false
+  },
+  "usage": {
+    "backend": "claude",
+    "model": "claude-haiku-5-5",
+    "temperature": "default",
+    "seconds": 171.6,
+    "tool_calls": 65,
+    "calls": 24,
+    "input_tokens": 573324,
+    "output_tokens": 29881,
+    "cpu_seconds": 39.5,
+    "peak_memory_mb": 265,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

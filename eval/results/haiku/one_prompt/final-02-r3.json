@@ -1,0 +1,21 @@
+{
+ "incident": "final-02",
+ "fault": "endpoint_retired",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The ingest_rates task fails on all three retry attempts with HTTP 410 Gone from partner-api at /v2/rates. Because raw_rates is not refreshed, fct_revenue is skipped with upstream_failed, and mart_revenue is skipped downstream. The 410 indicates the endpoint was permanently removed or retired by the partner, so retries cannot succeed; the fix requires a new endpoint version or a contract change from the partner. The recent commits touch only SQL comments and notes, and none of them changes fct_revenue logic or the rates ingest.",
+ "summary": "The signal SIG-3245 is a real incident. ingest_rates fails every run with HTTP 410 Gone from partner-api /v2/rates, so fct_revenue and mart_revenue are skipped with upstream_failed in every run since at least 2026-12-07 08:00. The 410 is a permanent response, so retries will not recover it, and the commits in the window (comment-only changes to fct_revenue.sql, mart_hub_sla.sql, and stg_scans.sql) do not explain the failure. Confidence is HIGH on the failure chain from the logs; the partner's reason for retiring the endpoint is not visible in the data.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 36283,
+ "output_tokens": 568,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

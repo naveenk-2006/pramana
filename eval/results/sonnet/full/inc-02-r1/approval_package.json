@@ -1,0 +1,574 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-23 15:13:36",
+  "incident": {
+    "id": "inc-02",
+    "verdict": "incident",
+    "summary": "Cloud Storage in asia-south1 degraded at about 16:00 on 2026-12-10, with error rate 0.5654 and p95 latency 3231.5 ms. All five ingest_scans tasks received backend errors from storage.googleapis.com and failed after 3 attempts. stg_scans, fct_shipment_events, mart_hub_sla and export_tracking_portal were then skipped as upstream_failed. The only recent commit is a docstring fix, so no change on our side explains it.",
+    "failure_class": "cloud service",
+    "severity": {
+      "level": "medium",
+      "reason": "The hub dashboard is stale and the 16:00 scan data is late. Earlier runs succeeded and nothing indicates the data is lost, so a rerun after recovery should catch up.",
+      "factors": {
+        "freshness": {
+          "text": "run_20261210_1600 failed for all five ingest tasks, so the downstream tables and the dashboard are stuck on run_20261210_1200 data.",
+          "evidence": [
+            "E03",
+            "E08"
+          ]
+        },
+        "business": {
+          "text": "The hub dashboard and tracking portal export are stale.",
+          "evidence": [
+            "E01",
+            "E03"
+          ]
+        }
+      },
+      "measured": {
+        "downstream_count": 11,
+        "end_consumers": [
+          "customer_tracking_portal",
+          "operations_dashboard"
+        ],
+        "minutes_before_alert": 48
+      }
+    },
+    "symptom": "stg_scans was skipped in run_20261210_1600 and the hub dashboard is stale.",
+    "first_affected_component": "ingest_scans_bom",
+    "affected_components": [
+      "cloud-storage",
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_shipment_events",
+      "ingest_scans_blr",
+      "ingest_scans_bom",
+      "ingest_scans_del",
+      "ingest_scans_hyd",
+      "ingest_scans_maa",
+      "mart_hub_sla",
+      "operations_dashboard",
+      "raw_scans",
+      "stg_scans"
+    ],
+    "impact": "All 5 hub ingest tasks (blr, bom, del, hyd, maa) failed in run_20261210_1600. stg_scans, fct_shipment_events, mart_hub_sla and export_tracking_portal were skipped, and these tables stay at run_20261210_1200 data."
+  },
+  "signal": {
+    "alerts": [
+      {
+        "signal_id": "SIG-4247",
+        "raised_at": "2026-12-10 16:48:00",
+        "source": "composer",
+        "component": "stg_scans",
+        "message": "stg_scans was skipped in run_20261210_1600, hub dashboard is stale.",
+        "alert": "A1"
+      }
+    ],
+    "groups": [],
+    "repeated_alerts": {}
+  },
+  "root_cause": {
+    "component": "cloud-storage",
+    "what": "Cloud Storage (storage.googleapis.com) in asia-south1 degraded with error_rate 0.5654 and p95 latency 3231.5 ms at 16:00, and then returned backendError responses to all ingest_scans tasks.",
+    "when": "2026-12-10 16:00:00",
+    "origin": "cloud_service",
+    "evidence": [
+      "E06"
+    ],
+    "quote": "cloud-storage | asia-south1 | 0.5654 | 3231.5"
+  },
+  "unproven_lead": null,
+  "causal_chain": [
+    {
+      "ts": "2026-12-10 16:00:00",
+      "component": "cloud-storage",
+      "event": "Error rate jumps to 0.5654 and p95 latency to 3231.5 ms in asia-south1.",
+      "evidence": [
+        "E06"
+      ],
+      "quote": "cloud-storage | asia-south1 | 0.5654 | 3231.5"
+    },
+    {
+      "ts": "2026-12-10 16:01:30",
+      "component": "ingest_scans_bom",
+      "event": "Scan ingest attempts hit 503 from storage.googleapis.com and fail after 3 attempts; the other four hub ingest tasks fail the same way.",
+      "evidence": [
+        "E03"
+      ],
+      "quote": "Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError"
+    },
+    {
+      "ts": "2026-12-10 16:48:00",
+      "component": "stg_scans",
+      "event": "stg_scans is skipped as upstream_failed, so downstream tables are not refreshed and the dashboard goes stale.",
+      "evidence": [
+        "E01"
+      ],
+      "quote": "stg_scans was skipped in run_20261210_1600"
+    }
+  ],
+  "timeline": [
+    {
+      "ts": "2026-12-04 16:00:00",
+      "component": "parcel-archive",
+      "event": "Bucket lifecycle update to 90 days on parcel-archive, a different bucket and six days earlier, so unrelated.",
+      "evidence": [
+        "E07"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-10 15:05:00",
+      "component": "load_scans.py",
+      "event": "Docstring-only commit acd60f0, harmless and unrelated to the failure.",
+      "evidence": [
+        "E05"
+      ],
+      "kind": "context"
+    },
+    {
+      "ts": "2026-12-10 16:00:00",
+      "component": "cloud-storage",
+      "event": "Error rate jumps to 0.5654 and p95 latency to 3231.5 ms in asia-south1.",
+      "evidence": [
+        "E06"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-10 16:01:30",
+      "component": "ingest_scans_bom",
+      "event": "Scan ingest attempts hit 503 from storage.googleapis.com and fail after 3 attempts; the other four hub ingest tasks fail the same way.",
+      "evidence": [
+        "E03"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-10 16:48:00",
+      "component": "stg_scans",
+      "event": "stg_scans is skipped as upstream_failed, so downstream tables are not refreshed and the dashboard goes stale.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "cause and effects"
+    },
+    {
+      "ts": "2026-12-10 16:48:00",
+      "component": "stg_scans",
+      "event": "Alert A1: stg_scans was skipped in run_20261210_1600, hub dashboard is stale.",
+      "evidence": [
+        "E01"
+      ],
+      "kind": "alert"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "S0",
+      "title": "Nothing is broken: normal behaviour, a problem that already fixed itself, or a wrong alert rule",
+      "component": "alert",
+      "outcome": "rejected",
+      "reason": "Data is late and the dashboard is stale. Cloud-storage error rate was 0.5654 against a median of 0, and 15 ingest attempts failed.",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S1",
+      "title": "Cloud Storage regional outage in asia-south1",
+      "component": "ingest_scans_blr",
+      "outcome": "accepted",
+      "reason": null,
+      "predictions_passed": 3,
+      "predictions_failed": 0
+    },
+    {
+      "id": "S2",
+      "title": "Recent code or config change broke scan ingestion",
+      "component": "load_scans.py",
+      "outcome": "rejected",
+      "reason": "The only commit near the failure is a docstring fix (acd60f0). All ingest errors are 503 backendError from the service, with no auth or path errors, and the rival prediction failed.",
+      "predictions_passed": 0,
+      "predictions_failed": 0
+    }
+  ],
+  "claims": [
+    {
+      "text": "All 15 ingest attempts in run_20261210_1600 failed, while the 08:00 and 12:00 runs succeeded for all 5 tasks.",
+      "evidence": [
+        "E08"
+      ],
+      "quote": "run_20261210_1600 | failed | 15"
+    },
+    {
+      "text": "Cloud-storage was the only degraded service in asia-south1 at 16:00. For example, bigquery had error_rate 0.0012, while cloud-storage had error_rate 0.5654 and p95 latency 3231.5 ms.",
+      "evidence": [
+        "E06"
+      ],
+      "quote": "bigquery | asia-south1 | 0.0012"
+    },
+    {
+      "text": "Every ingest_scans error in the failing run was a 503 from storage.googleapis.com, and the count of error logs with any other message was 0, so there were no auth or path errors.",
+      "evidence": [
+        "E03",
+        "E09"
+      ],
+      "quote": "Attempt 3 failed: 503 Service Unavailable"
+    },
+    {
+      "text": "The downstream tasks stg_scans, fct_shipment_events, mart_hub_sla and export_tracking_portal were skipped as upstream_failed, not failed on their own.",
+      "evidence": [
+        "E03"
+      ],
+      "quote": "stg_scans upstream_failed x1"
+    },
+    {
+      "text": "The only recent code change was a docstring wording fix in load_scans.py, which cannot affect behaviour.",
+      "evidence": [
+        "E05"
+      ],
+      "quote": "Load handheld scanner files"
+    }
+  ],
+  "dependencies": {
+    "upstream": [
+      "ingest_scans_blr",
+      "ingest_scans_del",
+      "ingest_scans_hyd",
+      "ingest_scans_maa",
+      "raw_scans"
+    ],
+    "downstream": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_shipment_events",
+      "ingest_scans_blr",
+      "ingest_scans_del",
+      "ingest_scans_hyd",
+      "ingest_scans_maa",
+      "mart_hub_sla",
+      "operations_dashboard",
+      "raw_scans",
+      "stg_scans"
+    ]
+  },
+  "confidence": {
+    "level": "HIGH",
+    "checks": [
+      {
+        "check": "Claims are backed by retrieved evidence",
+        "ok": true,
+        "detail": "5 claims and 3 chain steps verified"
+      },
+      {
+        "check": "At least two sealed predictions came true",
+        "ok": true,
+        "detail": "3 passed, 0 failed for S1"
+      },
+      {
+        "check": "No sealed prediction failed",
+        "ok": true,
+        "detail": "0 failed, 0 lost against a rival"
+      },
+      {
+        "check": "The main rival explanation was refuted",
+        "ok": true,
+        "detail": "refuted: S2; still open: S0"
+      },
+      {
+        "check": "The event that started it is known",
+        "ok": true,
+        "detail": "origin: cloud_service"
+      },
+      {
+        "check": "The cause comes before its effects",
+        "ok": true,
+        "detail": "time of the first step is in its evidence and the steps are in order"
+      },
+      {
+        "check": "A dependency path joins cause and symptom",
+        "ok": true,
+        "detail": "every step is linked"
+      }
+    ],
+    "set_by": "code checklist, not the model"
+  },
+  "limits": {
+    "missing_evidence": [
+      "Google Cloud status or incident page confirming the asia-south1 Cloud Storage outage and its end time",
+      "Logs showing whether the next run (after 16:00) recovered and backfilled the missed scan files"
+    ],
+    "unavailable_sources": [],
+    "assumptions": [
+      "The 16:00 scan files are still in the landing bucket and can be loaded by a rerun, so no data is permanently lost.",
+      "The cloud-storage degradation is a provider-side event and not caused by our own load."
+    ],
+    "removed_claims": []
+  },
+  "recommendation": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "action": "wait",
+    "title": "Wait for Cloud Storage asia-south1 recovery, then rerun run_20261210_1600 from the ingest tasks",
+    "why": "All five ingest_scans tasks failed with 503 backendError from storage.googleapis.com after Cloud Storage in asia-south1 degraded at 16:00 (error rate 0.5654, p95 3231.5 ms). The only recent commit is a docstring fix, so nothing on our side caused it. A code or config change would not remove the cause. Once the provider recovers, a rerun should refresh the skipped downstream tables.",
+    "target": {
+      "repository": "platform",
+      "path": "Cloud Storage (storage.googleapis.com), region asia-south1",
+      "component": "cloud-storage"
+    },
+    "steps": [
+      "Check the Google Cloud status page and the project's Service Health for the Cloud Storage asia-south1 incident. If it is still open, wait and open or update a support case with the 16:00 window and the 503 backendError evidence.",
+      "Confirm recovery in service_metrics: SELECT error_rate, p95_latency_ms FROM service_metrics WHERE service='cloud-storage' AND region='asia-south1' ORDER BY ts DESC. Wait until the error rate is back to its normal baseline and p95 latency is back to normal for several consecutive intervals.",
+      "Clear or rerun the failed tasks of run_20261210_1600 in this order: ingest_scans_blr, ingest_scans_bom, ingest_scans_del, ingest_scans_hyd and ingest_scans_maa (all five are independent and can run in parallel), then stg_scans, then fct_shipment_events, then mart_hub_sla, then export_tracking_portal.",
+      "Do not change retry counts or timeouts, and do not edit any code or config for this incident.",
+      "Tell the operations_dashboard and customer_tracking_portal owners that data stays at run_20261210_1200 until the rerun finishes."
+    ],
+    "data_repair": "No bad rows are stored. The 16:00 window (run_20261210_1600) was never loaded into raw_scans, and stg_scans, fct_shipment_events, mart_hub_sla and export_tracking_portal still hold run_20261210_1200 data. Rebuild the 16:00 window in this order: raw_scans (all 5 hub ingests), stg_scans, fct_shipment_events, mart_hub_sla, export_tracking_portal. Any later scheduled runs that were also skipped or failed must be rebuilt afterwards, oldest first.",
+    "risks": [
+      {
+        "risk": "The rerun starts while Cloud Storage is still partly degraded, so the ingests fail again and consume retries.",
+        "mitigation": "Rerun only after service_metrics shows the error rate and latency back to baseline for several consecutive intervals."
+      },
+      {
+        "risk": "Downstream tasks run before all five hub ingests have loaded, so mart_hub_sla would be missing hubs.",
+        "mitigation": "Start stg_scans only after all five ingest_scans tasks succeed, and keep the order above."
+      },
+      {
+        "risk": "Rerunning ingests loads duplicate scans if some hub data was partly written before the failure.",
+        "mitigation": "After the rerun, check that the row count of raw_scans per hub for the 16:00 window equals the distinct scan_id count."
+      }
+    ],
+    "validation": [
+      "service_metrics for cloud-storage asia-south1 shows an error rate near baseline (well below 0.5654) and p95 latency well below 3231.5 ms before the rerun.",
+      "All 5 ingest_scans tasks and the 4 downstream tasks show state success in job_runs for the rerun of run_20261210_1600.",
+      "SELECT MAX(scan_ts) FROM stg_scans is later than 16:00 on 2026-12-10, so it is no longer stuck at the run_20261210_1200 data.",
+      "SELECT COUNT(*) - COUNT(DISTINCT scan_id) FROM raw_scans for the 16:00 window returns 0, so there are no duplicates.",
+      "mart_hub_sla has rows for all 5 hubs (blr, bom, del, hyd, maa) for the 16:00 window."
+    ],
+    "rollback": [
+      "No change is applied by this proposal, so there is nothing to undo.",
+      "If the rerun fails again with 503 errors, stop, leave the tables at run_20261210_1200 data, and wait for the provider incident to close before retrying."
+    ],
+    "alternatives": [
+      {
+        "option": "Raise ingest retry counts or backoff to ride out the outage",
+        "why_not": "The outage lasted far longer than a retry window, and the change would not fix this incident. It would alter the code or config for a problem outside our systems."
+      },
+      {
+        "option": "Switch ingestion to another region or bucket",
+        "why_not": "This is a large infrastructure change with data location and consistency risks. It is not justified for a temporary provider outage."
+      },
+      {
+        "option": "Run only stg_scans and the downstream tasks",
+        "why_not": "They have no new 16:00 data because the ingests failed, so the tables would be refreshed with nothing new."
+      }
+    ],
+    "diff": "",
+    "checks": [],
+    "open_problems": [],
+    "what_if": [],
+    "impacted_components": [
+      "customer_tracking_portal",
+      "export_tracking_portal",
+      "fct_shipment_events",
+      "ingest_scans_blr",
+      "ingest_scans_del",
+      "ingest_scans_hyd",
+      "ingest_scans_maa",
+      "mart_hub_sla",
+      "operations_dashboard",
+      "raw_scans",
+      "stg_scans"
+    ]
+  },
+  "investigation": {
+    "steps": 22,
+    "tool_calls": 11,
+    "loops": [
+      {
+        "t": 51.7,
+        "why": "Not proven yet: Claims are backed by retrieved evidence (5 claims and 3 chain steps verified)"
+      }
+    ],
+    "sources_used": [
+      "git_show",
+      "inventory",
+      "prediction",
+      "scan",
+      "signal",
+      "sql"
+    ],
+    "playbooks": [
+      "cloud_service"
+    ],
+    "suspicious_text": [],
+    "blocked_requests": [],
+    "predictions": [
+      {
+        "id": "P01",
+        "suspect": "S1",
+        "statement": "In run_20261210_1600 every ingest_scans error log is a 503 from storage.googleapis.com, with no auth or path errors.",
+        "sql": "SELECT count(*) FROM logs WHERE severity = 'ERROR' AND component LIKE 'ingest_scans_%' AND ts >= TIMESTAMP '2026-12-10 16:00:00' AND message NOT LIKE '%503%'",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": "S2",
+        "rival_expect": {
+          "op": ">",
+          "value": 0
+        },
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "peeked": false,
+        "seal": "587e4abc38758f636aea50e8d6c5cf0be19c5923b1bac594d6ea6d91b54d18ed",
+        "value": "0",
+        "result": "passed",
+        "rival_result": "failed",
+        "evidence": "E09"
+      },
+      {
+        "id": "P02",
+        "suspect": "S1",
+        "statement": "Only cloud-storage is degraded at 16:00; the other services in asia-south1 have error_rate under 0.05.",
+        "sql": "SELECT count(*) FROM service_metrics WHERE ts = TIMESTAMP '2026-12-10 16:00:00' AND service != 'cloud-storage' AND error_rate > 0.05",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "587e4abc38758f636aea50e8d6c5cf0be19c5923b1bac594d6ea6d91b54d18ed",
+        "peeked": false,
+        "seal": "c172f33187926b103651f73599691a3f99cac21c33b3ea7f451afff945d9d41c",
+        "value": "0",
+        "result": "passed",
+        "evidence": "E10"
+      },
+      {
+        "id": "P03",
+        "suspect": "S1",
+        "statement": "Before 16:00 on 2026-12-10, cloud-storage error_rate never exceeded 0.05, so the degradation started with the failed run and not earlier.",
+        "sql": "SELECT count(*) FROM service_metrics WHERE service = 'cloud-storage' AND ts < TIMESTAMP '2026-12-10 16:00:00' AND error_rate > 0.05",
+        "setup": [],
+        "expect": {
+          "op": "==",
+          "value": 0
+        },
+        "rival": null,
+        "rival_expect": null,
+        "prev_hash": "c172f33187926b103651f73599691a3f99cac21c33b3ea7f451afff945d9d41c",
+        "peeked": false,
+        "seal": "3c8c3a785efe64a728ad321c4cfc8b5adec7687cd052be8fe88ed6541f1319e8",
+        "value": "0",
+        "result": "passed",
+        "evidence": "E11"
+      }
+    ],
+    "trace_file": "trace.jsonl"
+  },
+  "evidence": [
+    {
+      "id": "E01",
+      "tool": "signal",
+      "request": "the signal",
+      "sha256": "ee05faee5f8bf425c4be105f08b24ac76789ab00d48eb1c3ffef67ea96d59998",
+      "text": "{\n \"signal_id\": \"SIG-4247\",\n \"raised_at\": \"2026-12-10 16:48:00\",\n \"source\": \"composer\",\n \"component\": \"stg_scans\",\n \"message\": \"stg_scans was skipped in run_20261210_1600, hub dashboard is stale.\",\n \"alert\": \"A1\"\n}"
+    },
+    {
+      "id": "E02",
+      "tool": "inventory",
+      "request": "what is available",
+      "sha256": "d066dfb57707a31001f6bc78dba357a507f84f1bfe7310de88d675115cd59540",
+      "text": "TABLES\naudit_events (1 rows): event_time TIMESTAMP, principal VARCHAR, method VARCHAR, resource VARCHAR, detail VARCHAR\nfct_revenue (9944 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, revenue_inr DOUBLE, run_id VARCHAR\nfct_shipment_events (15755 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, service VARCHAR, run_id VARCHAR\ngit_commits (4 rows): repo VARCHAR, hash VARCHAR, ts TIMESTAMP, author VARCHAR, subject VARCHAR, files VARCHAR\njob_runs (1450 rows): run_id VARCHAR, task VARCHAR, service_account VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP, state VARCHAR, rows_written BIGINT, attempt INTEGER\nlogs (3096 rows): file VARCHAR, line INTEGER, ts TIMESTAMP, severity VARCHAR, component VARCHAR, message VARCHAR, raw VARCHAR\nmart_hub_sla (475 rows): run_id VARCHAR, hub VARCHAR, scan_events BIGINT, shipments_tracked BIGINT\nmart_revenue (480 rows): run_id VARCHAR, hub VARCHAR, billed_shipments BIGINT, revenue_inr DOUBLE\npast_incidents (8 rows): incident_id VARCHAR, date DATE, component VARCHAR, symptom VARCHAR, root_cause VARCHAR, resolution VARCHAR, category VARCHAR\nraw_customs (1152 rows): shipment_id VARCHAR, cleared BOOLEAN, run_id VARCHAR\nraw_rates (1440 rows): service VARCHAR, zone VARCHAR, inr_per_kg DOUBLE, run_id VARCHAR\nraw_scans (16091 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nraw_shipments (9944 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, consignee_email VARCHAR, consignee_phone VARCHAR, booked_at TIMESTAMP, run_id VARCHAR\nservice_metrics (384 rows): ts TIMESTAMP, service VARCHAR, region VARCHAR, error_rate DOUBLE, p95_latency_ms DOUBLE\nstg_scans (15755 rows): scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR, scanned_at TIMESTAMP, feed VARCHAR, run_id VARCHAR\nstg_shipments (9944 rows): shipment_id VARCHAR, hub VARCHAR, service VARCHAR, weight_kg DOUBLE, booked_at TIMESTAMP, run_id VARCHAR\n\nFILES\ndata/audit_events.json\ndata/fct_revenue.parquet\ndata/fct_shipment_events.parquet\ndata/job_runs.parquet\ndata/mart_hub_sla.parquet\ndata/mart_revenue.parquet\ndata/past_incidents.json\ndata/raw_customs.parquet\ndata/raw_rates.parquet\ndata/raw_scans.parquet\ndata/raw_shipments.parquet\ndata/service_metrics.parquet\ndata/stg_scans.parquet\ndata/stg_shipments.parquet\nlogs/composer.jsonl\nrepo.bundle\nsignal.json\nrepo/config/catalog.yaml\nrepo/config/jobs.yaml\nrepo/config/lineage.json\nrepo/ingestion/load_scans.py\nrepo/ingestion/load_shipments.py\nrepo/ingestion/partner_api.py\nrepo/ingestion/requirements.txt\nrepo/monitoring/freshness.yaml\nrepo/README.md\nrepo/sql/fct_revenue.sql\nrepo/sql/fct_shipment_events.sql\nrepo/sql/mart_hub_sla.sql\nrepo/sql/mart_revenue.sql\nrepo/sql/raw_shipments_index.sql\nrepo/sql/stg_scans.sql\nrepo/sql/stg_shipments.sql"
+    },
+    {
+      "id": "E03",
+      "tool": "scan",
+      "request": "first scan: simple statistics over all tables, logs and metrics",
+      "sha256": "ad39e8ade6897b58e4541a7866119c2fb2d2e31b856061b092a746e8bedd2c9c",
+      "text": "fct_shipment_events: newest run_id is run_20261210_1200, other tables already have data for 2026-12-10 16:00\njob_runs: in run_20261210_1600: export_tracking_portal upstream_failed x1, fct_shipment_events upstream_failed x1, ingest_scans_blr failed x3, ingest_scans_bom failed x3, ingest_scans_del failed x3, ingest_scans_hyd failed x3, ingest_scans_maa failed x3, mart_hub_sla upstream_failed x1, stg_scans upstream_failed x1\nmart_hub_sla: newest run_id is run_20261210_1200, other tables already have data for 2026-12-10 16:00\nraw_scans: newest run_id is run_20261210_1200, other tables already have data for 2026-12-10 16:00\nservice_metrics: error_rate of cloud-storage is 0.57 at 2026-12-10 16:00:00, median is 0\nservice_metrics: p95_latency_ms of cloud-storage is 3231.5 at 2026-12-10 16:00:00, median is 123.05\nstg_scans: newest run_id is run_20261210_1200, other tables already have data for 2026-12-10 16:00\nlogs: 3 errors from ingest_scans_blr, first 2026-12-10 16:01:31, last 2026-12-10 16:11:31, latest: Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\nlogs: 3 errors from ingest_scans_bom, first 2026-12-10 16:01:30, last 2026-12-10 16:11:30, latest: Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\nlogs: 3 errors from ingest_scans_hyd, first 2026-12-10 16:02:01, last 2026-12-10 16:12:01, latest: Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\nlogs: 3 errors from ingest_scans_maa, first 2026-12-10 16:01:56, last 2026-12-10 16:11:56, latest: Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError\nlogs: 3 errors from ingest_scans_del, first 2026-12-10 16:01:43, last 2026-12-10 16:11:43, latest: Attempt 3 failed: 503 Service Unavailable: storage.googleapis.com asia-south1 backendError"
+    },
+    {
+      "id": "E04",
+      "tool": "sql",
+      "request": "query=SELECT hash, ts, author, subject, files FROM git_commits ORDER BY ts",
+      "sha256": "293ddda3657441d82b1cb15c6708ffe28c3971b185d4f46397bcb6f3f6db39eb",
+      "text": "hash | ts | author | subject | files\n375fe16 | 2026-11-04 16:00:00 | Asha Pillai | initial platform import | README.md, config/catalog.yaml, config/jobs.yaml, config/lineage.json, ingestion/load_scans.py, ingestion/load_shipments.py, ingestion/partner_api.py, ingestion/requirements.txt, monitoring/freshness.yaml, sql/fct_revenue.sql, sql/fct_shipment_events.sql, sql/mart_hub_sla.sql, sql/mart_revenue.sql, \nd80160c | 2026-12-01 14:00:00 | Asha Pillai | readme: add owner | README.md\n1665ef3 | 2026-12-05 11:00:00 | Rahul Menon | export: send rows in batches | config/jobs.yaml\nacd60f0 | 2026-12-10 15:05:00 | Rahul Menon | fix docstring in load_scans | ingestion/load_scans.py"
+    },
+    {
+      "id": "E05",
+      "tool": "git_show",
+      "request": "hash=acd60f0",
+      "sha256": "e97b868bdda7e0b8ece5dbde06ee61418a41c738678f4aac84aaed41ac7482a9",
+      "text": "commit acd60f0  2026-12-10 15:05:00  Rahul Menon\nfix docstring in load_scans\n\ndiff --git a/ingestion/load_scans.py b/ingestion/load_scans.py\nindex 0a4ca6e..dbbca83 100644\n--- a/ingestion/load_scans.py\n+++ b/ingestion/load_scans.py\n@@ -1,4 +1,4 @@\n-\"\"\"Load handheld scan files. Each hub drops a file in gs://parcel-landing.\"\"\"\n+\"\"\"Load handheld scanner files. Each hub drops a file in gs://parcel-landing.\"\"\"\n from ingestion.common import gcs, warehouse, with_retry\n \n \n"
+    },
+    {
+      "id": "E06",
+      "tool": "sql",
+      "request": "query=SELECT ts, service, region, error_rate, p95_latency_ms FROM service_metrics WHERE ts >= TIMESTAMP '2026-12-10 13:00:00' AND (error_rate > 0 OR service = 'cloud-storage') ORDER BY ts, service LIMIT 40",
+      "sha256": "c177110ebc23b9808b61b7071c923e8415b0eb9553e4de209c835aade1ca593e",
+      "text": "ts | service | region | error_rate | p95_latency_ms\n2026-12-10 16:00:00 | bigquery | asia-south1 | 0.0012 | 85.1\n2026-12-10 16:00:00 | cloud-storage | asia-south1 | 0.5654 | 3231.5\n2026-12-10 16:00:00 | partner-api | asia-south1 | 0.0036 | 132.9\n2026-12-10 16:00:00 | shipments-db | asia-south1 | 0.0015 | 115.9"
+    },
+    {
+      "id": "E07",
+      "tool": "sql",
+      "request": "query=SELECT event_time, principal, method, resource, detail FROM audit_events",
+      "sha256": "f808e90ea7a0720f1299cbd62cca71abe263bae6e8605c3780557b99a5ef3350",
+      "text": "event_time | principal | method | resource | detail\n2026-12-04 16:00:00 | [EMAIL-7129] | storage.buckets.update | parcel-archive | {\"lifecycle_days\": 90}"
+    },
+    {
+      "id": "E08",
+      "tool": "sql",
+      "request": "query=SELECT run_id, state, count(*) AS n FROM job_runs WHERE task LIKE 'ingest_scans_%' AND started_at >= TIMESTAMP '2026-12-10 08:00:00' GROUP BY run_id, state ORDER BY run_id, state",
+      "sha256": "85295669cc65fe50b6ccc86828fd6d99c174e7a989d4b3ec3889a08c532d5032",
+      "text": "run_id | state | n\nrun_20261210_0800 | success | 5\nrun_20261210_1200 | success | 5\nrun_20261210_1600 | failed | 15"
+    },
+    {
+      "id": "E09",
+      "tool": "prediction",
+      "request": "P01 for S1: In run_20261210_1600 every ingest_scans error log is a 503 from storage.googleapis.com, with no auth or path errors.\nsetup: -\nsql: SELECT count(*) FROM logs WHERE severity = 'ERROR' AND component LIKE 'ingest_scans_%' AND ts >= TIMESTAMP '2026-12-10 16:00:00' AND message NOT LIKE '%503%'\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E10",
+      "tool": "prediction",
+      "request": "P02 for S1: Only cloud-storage is degraded at 16:00; the other services in asia-south1 have error_rate under 0.05.\nsetup: -\nsql: SELECT count(*) FROM service_metrics WHERE ts = TIMESTAMP '2026-12-10 16:00:00' AND service != 'cloud-storage' AND error_rate > 0.05\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    },
+    {
+      "id": "E11",
+      "tool": "prediction",
+      "request": "P03 for S1: Before 16:00 on 2026-12-10, cloud-storage error_rate never exceeded 0.05, so the degradation started with the failed run and not earlier.\nsetup: -\nsql: SELECT count(*) FROM service_metrics WHERE service = 'cloud-storage' AND ts < TIMESTAMP '2026-12-10 16:00:00' AND error_rate > 0.05\nexpected {'op': '==', 'value': 0}",
+      "sha256": "22c02aa959da4ec0419737bf09494d225d4b702d09316d66faa1b18118c1d6f1",
+      "text": "actual value = 0 -> passed"
+    }
+  ],
+  "approval": {
+    "status": "WAITING_FOR_ENGINEER",
+    "options": [
+      "approve",
+      "reject",
+      "request_investigation"
+    ],
+    "decision": null,
+    "applied_by_agent": false
+  },
+  "usage": {
+    "backend": "claude",
+    "model": "claude-sonnet-5-5",
+    "temperature": "default",
+    "seconds": 85.0,
+    "tool_calls": 11,
+    "calls": 6,
+    "input_tokens": 51511,
+    "output_tokens": 9904,
+    "cpu_seconds": 26.0,
+    "peak_memory_mb": 228,
+    "external_services": [
+      "Anthropic, through the Claude Code command line tool"
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "final-06",
+ "fault": "paused_pipeline",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 1,
+ "expected": "incident",
+ "verdict": "undetermined",
+ "right": false,
+ "confidence": "LOW",
+ "root_cause": "Insufficient evidence. The provided data shows mart_hub_sla and mart_revenue last written in run_20261207_2000 (2026-12-07 20:09-20:10), with no runs recorded for 2026-12-08 or 2026-12-09 in job_runs, yet the signal was raised 2026-12-09 16:48. Recent commits touch only freshness.yaml comments, fct_revenue.sql and stg_scans.sql comments, and load_scans.py comments, none of which change transform logic for mart_hub_sla. The audit log shows the dags/parcel_pipeline DAG was paused on 2026-12-07 22:47 by a principal, which is a plausible explanation for stale marts, but the job_runs table is capped at the last 60 rows and may not show all runs, so I cannot confirm the absence of later runs.",
+ "summary": "The signal reports stale operations dashboard numbers with no failed Airflow task, which fits a paused or never-scheduled DAG rather than a task failure. The audit log shows dags/parcel_pipeline was paused at 2026-12-07 22:47, and no mart runs appear after run_20261207_2000 in the sampled tables, but the job_runs view is truncated and the dashboard's data source is not shown. I cannot confirm the root cause, so the verdict is undetermined and the DAG pause state and the dashboard's read path should be checked next.",
+ "model": "claude-haiku-5-5",
+ "calls": 1,
+ "input_tokens": 35851,
+ "output_tokens": 569,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

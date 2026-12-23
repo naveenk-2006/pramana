@@ -1,0 +1,21 @@
+{
+ "incident": "final-01",
+ "fault": "library_upgrade",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "Commit 3e48641 changed ingestion/requirements.txt from partner-client==2.4.1 to partner-client==3.0.0; from the next run PartnerClient.fetch() rejects the page_size keyword that ingest_rates and ingest_customs pass.",
+ "summary": "The partner-client library was bumped from 2.4.1 to 3.0.0 on 2026-12-15 at 23:19. From the next run, ingest_rates and ingest_customs fail on every attempt with a TypeError about the page_size keyword, so fct_revenue and mart_revenue are upstream_failed and the finance report is empty. The repo has no PartnerClient source, so the removed parameter is inferred from the error and the timing.",
+ "model": "claude-haiku-5-5",
+ "calls": 16,
+ "input_tokens": 179974,
+ "output_tokens": 27353,
+ "seconds": 146.4,
+ "tool_calls": 43,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

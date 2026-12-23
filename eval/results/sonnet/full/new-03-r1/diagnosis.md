@@ -1,46 +1,74 @@
 # new-03: False alarm
 
 - Signal: billed_shipments is 38 in run_20261213_2000, same slot yesterday was 135.
-- Confidence: **MEDIUM**
+- Confidence: **HIGH**
 - Domain: monitoring
-- Severity: low (No data is wrong, missing or late and no job failed. The alert compares a Sunday slot with Saturday's, and Sunday volume is always much lower.)
+- Severity: low (No data is wrong, missing or late. The alert compares a Sunday with a Saturday, and Sunday volume is always much lower.)
+- Proposed, not applied: Ask the data-monitor owner to compare billed_shipments with the same weekday one week earlier
 
-billed_shipments of 38 in run_20261213_2000 is normal Sunday volume, not a pipeline fault. The same slot was 43 on 2026-12-06 and 40 on 2026-11-29. The alert compared it with Saturday's 135. Row counts are identical from raw to mart, and no job failed or retried.
+This is normal Sunday behaviour. The previous three Sundays also had low totals (40 and 43 earlier), and the alert compared Sunday with Saturday's 135. Row counts match from raw to mart and all jobs succeeded. The HYD weight jump in the first scan came from a 5-row sample, and the HYD median for the whole day is 10.17, in the usual range.
 
 ## Causal chain
-1. 2026-12-13 16:18:00 `raw_shipments` Low Sunday booking volume: run_20261213_2000 holds only 38 shipments, the same pattern as earlier Sundays [E11]
-2. 2026-12-13 20:10:11 `mart_revenue` mart_revenue job succeeded and wrote 5 hub rows from the 38 shipments, with no loss between stages [E04]
-3. 2026-12-13 20:48:00 `mart_revenue` data-monitor raised the alert by comparing the Sunday value with Saturday's 135 [E01]
+1. 2026-12-13 20:48:00 `mart_revenue` The monitor compared Sunday's total with Saturday's 135 and raised A1, though Sunday is normally low. [E01]
+2. 2026-12-13 20:48:00 `mart_revenue` Raw, staging, fact and mart all hold 38 rows, so no data was lost along the way. [E12]
 
 ## Evidence for each claim
-- The 38 shipments of run_20261213_2000 are present at every stage (raw, staging, fct and mart), so nothing was lost in the pipeline. [E07: "run_20261213_2000 | Sunday | 38 | 38 | 38 | 38"]
-- The same 20:00 slot was also low on earlier Sundays: 43 on 2026-12-06 and 40 on 2026-11-29. [E03: "run_20261206_2000 | 5 | 43"]
-- The 20:00 slot on earlier Sundays never exceeded 43 shipments, so 38 is within the normal Sunday range. [E13: "actual value = 43"]
-- Excluding the 0000 runs, which hold Saturday-evening bookings, no earlier Sunday run exceeded 46 shipments, so low volume holds all day on Sundays. [E14: "actual value = 46"]
-- No job on 2026-12-13 had a non-success state or a retry, and mart_revenue wrote 5 rows on attempt 1. [E15: "actual value = 0"]
-- Revenue per billed shipment in run_20261213_2000 is normal, so the shipments that exist were billed correctly. [E16: "actual value = 802.468494736842"]
+- Sunday totals at the 20:00 run are low every week (40, 43 and 38), while weekday totals are in the 116 to 135 range. [E07: "Sunday | 43"]
+- No non-Sunday 20:00 run had a low total, so the low volume is specific to Sundays. [E09: "actual value = 0"]
+- The highest earlier Sunday total was 43, in line with 38 on 2026-12-13. [E13: "actual value = 43"]
+- Row counts agree across raw, stg, fct and mart (38 each), so nothing was dropped. [E12: "38 | 38 | 38 | 38"]
+- All 15 jobs of run_20261213_2000 succeeded and wrote 359 rows. [E11: "success | 15 | 359"]
+- The HYD median weight for the whole day was 10.17, so the first-scan jump came from a small sample and not from a unit change. [E10: "actual value = 10.17"]
 
 ## Sealed predictions
 | | Suspect | Prediction | Expected | Got | Result |
 |---|---|---|---|---|---|
-| P01 | S0 | On earlier Sundays, all runs (not just the 20:00 slot) carry low shipment volume, averaging under 60 shipments per run, so the 38 is normal Sunday behaviour. | < 60 | 52.083333333333336 | passed |
-| P02 | S0 | Every earlier Sunday run, not only the 20:00 slot, has fewer than 100 shipments, so low Sunday volume is a consistent weekly pattern and not a one-off drop. | < 100 | 120 | failed |
-| P03 | S0 | The 20:00 slot on earlier Sundays always has fewer than 60 shipments, so 38 is normal for this slot. | < 60 | 43 | passed |
-| P04 | S0 | Every earlier Sunday run except the 0000 run (which covers Saturday evening) has fewer than 60 shipments, so low Sunday volume holds all day. | < 60 | 46 | passed |
-| P05 | S0 | No job_runs row on 2026-12-13 has a state other than success or an attempt above 1, so no pipeline failure happened that day. | == 0 | 0 | passed |
-| P06 | S0 | Revenue per billed shipment in run_20261213_2000 is within the normal range of other 20:00 runs, between 600 and 1000 INR, so the shipments that exist are billed normally. | between [600, 1000] | 802.468494736842 | passed |
+| P01 | S1 | Across the 20:00 runs, no non-Sunday run has a total below 80 billed shipments, so only Sundays are low and the weekly pattern is structural. | == 0 | 0 | passed |
+| P02 | S2 | If HYD weights were inflated by a unit change, the HYD median weight for the whole of 2026-12-13 would be well above the usual 10 to 13 kg, for example above 20. | > 20 | 10.17 | failed |
+| P03 | S1 | Earlier Sundays in the data also have low 20:00 totals. The highest earlier Sunday total is between 35 and 50, so the 38 on 2026-12-13 is in line with them. | between [35, 50] | 43 | passed |
 
 ## Why this confidence
-- [x] Claims are backed by retrieved evidence: 6 claims and 3 chain steps verified
-- [x] At least two sealed predictions came true: 5 passed, 1 failed for S0
-- [ ] No sealed prediction failed: 1 failed, 1 lost against a rival
-- [x] The main rival explanation was refuted: refuted: S1; still open: none
+- [x] Claims are backed by retrieved evidence: 6 claims and 2 chain steps verified
+- [x] At least two sealed predictions came true: 2 passed, 0 failed for S1
+- [x] No sealed prediction failed: 0 failed, 0 lost against a rival
+- [x] The main rival explanation was refuted: refuted: S2; still open: none
 
 ## Ruled out
-- S1: S1 predicted normal Sunday volume of at least 100 per run. Predictions P03 and P04 failed for S1, because Sunday runs peak at 43 to 46. Counts are identical from raw to mart (38 at every stage), no job failed or retried (P05), and revenue per shipment is normal (P06). No recent commit explains a loss.
+- S2: The HYD median weight for the whole of 2026-12-13 is 10.17, in line with the usual range. The first-scan spike came from only 5 shipments in one run.
 
 ## Missing evidence
-- The data-monitor alert rule definition itself. Only repo/monitoring/freshness.yaml was read, and it has no volume comparison.
-- Source-side confirmation that Sunday booking volume is expected to be about a third of weekday volume.
+- The alert rule definition itself is not in the repo, so the baseline logic is inferred from the alert message.
+
+## Assumptions, not proven
+- Sunday volume is structurally lower, as the last three Sundays suggest, and nothing more than that is behind it.
+- The monitor's comparison with the previous day's slot is taken from the alert text.
+
+## Proposed change (NOT APPLIED)
+**Ask the data-monitor owner to compare billed_shipments with the same weekday one week earlier** (escalate)
+
+SIG-9078 is a false alarm. The data-monitor rule compared Sunday's 38 with Saturday's 135. Sunday volume is always low: the 20:00 runs on 2026-12-06 and 2026-11-29 were 43 and 40, while weekday runs were 116-135. Raw, staging, fact and mart all hold 38 rows and all jobs succeeded. The rule definition is not in parcel-platform (freshness.yaml, catalog.yaml, jobs.yaml and README.md do not contain it), so I cannot give an exact edit. The owner of the rule must change it. PI-125 was the same mistake on a Monday and was fixed the same way.
+
+1. Send SIG-9078 to the data-monitor rule owner and to finance, who own mart_revenue. Ask them to find the volume rule for mart_revenue.billed_shipments using the rule id attached to the signal (source data-monitor, component mart_revenue).
+2. Ask them to change the baseline from 'same slot yesterday' to 'same slot, same weekday, one week earlier'. For run_20261213_2000 the baseline is run_20261206_2000 = 43.
+3. Keep the existing relative threshold and apply it only against the same-weekday baseline. Do not widen it.
+4. Close SIG-9078 as a false alarm. Do not rerun, rebuild or change any job or SQL file.
+
+Stored data: none
+
+### Risks
+- A one-week baseline can miss a real drop if the previous same weekday was also abnormal, for example after a holiday or an incident. Mitigation: If the monitor supports it, use the median of the last 3-4 same weekdays.
+- Sunday volume is only about a third of weekday volume, so a wide threshold could hide a real Sunday outage. Mitigation: Keep the current relative threshold and use it only against the Sunday baseline.
+- The rule is outside this repo, so the wrong rule or project could be changed. Mitigation: Identify the rule by the id attached to SIG-9078, not by name.
+
+### Validation
+- SELECT SUM(billed_shipments) FROM mart_revenue WHERE run_id = 'run_20261213_2000' returns 38, equal to the 38 rows in raw_shipments.
+- Replay the new rule on run_20261213_2000 (38) against run_20261206_2000 (43): it should not fire.
+- Replay it on run_20261206_2000 (43) against run_20261129_2000 (40): it should not fire.
+- Replay it on run_20261212_2000 (135) against run_20261205_2000 (124): it should not fire. A weekday value of about 40 should still fire.
+
+### Rollback
+- Restore the previous 'same slot yesterday' baseline in data-monitor if the new rule misses a real volume drop or raises false alerts on other weekdays.
+
+An engineer can approve, reject, or ask for more investigation.
 
 Status: WAITING_FOR_ENGINEER. The agent has changed nothing.

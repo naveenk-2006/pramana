@@ -1,0 +1,21 @@
+{
+ "incident": "final-02",
+ "fault": "endpoint_retired",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 3,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The partner retired the /v2/rates endpoint at its announced Sunset time (Mon, 07 Dec 2026 08:00:00 GMT). From then on ingest_rates gets HTTP 410 Gone on every attempt. The client was not moved to a newer endpoint version before the sunset.",
+ "summary": "The partner-api retired /v2/rates at its announced sunset time of 2026-12-07 08:00 GMT. Since then every ingest_rates attempt gets HTTP 410 Gone, so raw_rates stops updating and fct_revenue and mart_revenue are skipped as upstream_failed. Nothing in our own code or config changed the call. The repo commit just before the failures only added a comment line.",
+ "model": "claude-sonnet-5-5",
+ "calls": 9,
+ "input_tokens": 72010,
+ "output_tokens": 10380,
+ "seconds": 97.5,
+ "tool_calls": 20,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

@@ -1,0 +1,21 @@
+{
+ "incident": "final-04",
+ "fault": "slots_without_logs",
+ "split": "set_c",
+ "method": "one_prompt",
+ "repeat": 3,
+ "expected": "undetermined",
+ "verdict": "incident",
+ "right": false,
+ "confidence": "MEDIUM",
+ "root_cause": "fct_shipment_events fails on all 3 attempts every run (about 3 minutes each, 0 rows written). mart_hub_sla depends on it and is marked upstream_failed, so it writes no rows. export_tracking_portal is also upstream_failed. The failure is not caused by upstream data or the recent commits. The ingest and staging tasks succeed, and the commits only add comments. The exact error is not visible because no error logs were provided. The raw_scans and stg_scans tables show many NULL status values, which could be a cause but is unconfirmed.",
+ "summary": "The dashboard is stale because fct_shipment_events fails every run (3 retries each) and the downstream mart_hub_sla and export_tracking_portal are skipped as upstream_failed. This has been happening since at least run_20261215_0800, and likely since after run_20261214_1600. The cause of the task failure cannot be determined from the evidence, since there are no error logs. NULL status values in scans and the lack of any relevant commit are the leads to check, along with the fct_shipment_events task logs.",
+ "model": "claude-sonnet-5-5",
+ "calls": 1,
+ "input_tokens": 32661,
+ "output_tokens": 566,
+ "seconds": null,
+ "tool_calls": null,
+ "removed_claims": 0,
+ "files_unchanged": null
+}

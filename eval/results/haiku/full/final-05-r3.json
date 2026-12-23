@@ -1,0 +1,21 @@
+{
+ "incident": "final-05",
+ "fault": "dev_project_error",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 3,
+ "expected": "false_alarm",
+ "verdict": "false_alarm",
+ "right": false,
+ "confidence": "HIGH",
+ "root_cause": "A manual notebook run by karthik executed margin_test.sql, which hit a zero denominator. It was logged under the fct_revenue component and is not part of the scheduled task.",
+ "summary": "The error came from a manual notebook run by karthik at 20:17:00, after the scheduled fct_revenue task had already finished cleanly with 116 rows. No scheduled job, export or revenue row was affected, and the error has not appeared on earlier days. The alert fired because it matches any ERROR line under fct_revenue, whatever its source.",
+ "model": "claude-haiku-5-5",
+ "calls": 15,
+ "input_tokens": 126771,
+ "output_tokens": 16579,
+ "seconds": 101.5,
+ "tool_calls": 29,
+ "removed_claims": 0,
+ "files_unchanged": true
+}

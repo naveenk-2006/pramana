@@ -1,0 +1,21 @@
+{
+ "incident": "final-09",
+ "fault": "double_delivery",
+ "split": "set_c",
+ "method": "full",
+ "repeat": 2,
+ "expected": "incident",
+ "verdict": "incident",
+ "right": true,
+ "confidence": "HIGH",
+ "root_cause": "The MAA scan source file (gs://parcel-landing/scans/maa) began containing each scan twice from the 2026-12-16 00:00 run. rows_written was 92 for 46 distinct scan_ids, and nothing on our side changed that could cause it.",
+ "summary": "From run_20261216_0000 the MAA scan feed delivers every scan twice (same scan_id, shipment and timestamp). Our loader ran once per job and deletes then appends, and the staging and fact SQL have no dedup step. The doubled rows therefore reach fct_shipment_events and inflate count(*) in mart_hub_sla for hub MAA only.",
+ "model": "claude-sonnet-5-5",
+ "calls": 9,
+ "input_tokens": 83240,
+ "output_tokens": 13160,
+ "seconds": 111.3,
+ "tool_calls": 23,
+ "removed_claims": 0,
+ "files_unchanged": true
+}
