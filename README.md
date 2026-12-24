@@ -4,7 +4,7 @@ An AI agent that finds out why a data pipeline broke, and has to prove it. *Pram
 
 Made for the SHAASTRA 2027 Self-Healing Platform Hackathon (IITM FedEx SMART Center), Level 1.
 
-**Team Trinetra:** [MEMBER 1], [MEMBER 2], [MEMBER 3], [MEMBER 4], [COLLEGE]
+**Team Trinetra:** Naveen, Samiksha, Abhay, Nivedith. PES University.
 
 ![Live investigation](docs/screens/live.png)
 
@@ -107,6 +107,5 @@ docs/        design document and usage declaration
 
 The agent, checker, playbooks, parcel company, monitor and web app are our own work. The language models and libraries are not.
 
-More details are in the [design document](docs/DESIGN.md). Models, tokens, libraries and the AI help we used are in the [usage declaration](docs/USAGE_DECLARATION.md).
-
+More details are in the [design document](docs/DESIGN.md). Models, tokens, libraries 
 MIT licence.
