@@ -1,4 +1,3 @@
-/* The investigation as it happens. The detective talks, suspects win or lose, predictions get a stamp. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { api, enc, post } from "./api.js";
@@ -9,7 +8,6 @@ import { caseName, known, label, plain, title } from "./names.js";
 import { btn, caption, Problem, Step } from "./parts.jsx";
 import { brief, clock, cut, list, rule, still } from "./util.js";
 
-/* What the detective did, without file paths and queries. Those are in the technical view. */
 const did = (e) => {
   const x = String(Object.values(e.args || {})[0] || ""), t = [...new Set([...x.matchAll(/\b(?:from|join)\s+"?([a-z_][\w.]*)/gi)].map((m) => m[1]))].filter(known).slice(0, 2).map(label), file = x.split("/").pop();
   return { sql: t.length ? `Checked: ${t.join(", ")}` : "Checked the data", read_file: /\.sql$|\.py$/.test(file) ? "Read the code" : /\.ya?ml$|\.json$/.test(file) ? "Read the settings" : "Read a file", search: "Searched the files", git_show: "Opened a code change", lineage: `Followed the belts${known(x) ? ` from: ${label(x)}` : ""}` }[e.tool] || caption(e);

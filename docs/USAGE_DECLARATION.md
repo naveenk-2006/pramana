@@ -19,20 +19,20 @@ Claude Sonnet 5.5, full agent, the 27 runs on unseen incidents:
 |---|---|---|---|---|---|
 | 127 s | 11 | 28 | 134,000 | 14,900 | about $0.42 |
 
-The time includes the proposed fix. Tokens in include cached tokens, so the real cost is lower. On our computer one run uses about 3 s of CPU and 108 MB of memory (average of the recorded runs in `samples/`). We ran several evaluations at the same time in one process, so the CPU and memory values inside `eval/results` are too high.
+The time includes the proposed fix. Tokens in include cached tokens, so the real cost is lower. On our computer one run uses about 3 s of CPU and 108 MB of memory (average of the recorded runs in `samples/`).
 
-Exact numbers for every single run are in its `approval_package.json` under `usage`.
+Numbers for every evaluation run are in `eval/results.json`.
 
 ## Totals
 
 | Set | Model | Runs | Model calls | Tool calls | Tokens in | Tokens out |
 |---|---|---|---|---|---|---|
-| version 2, eval/results | claude-haiku-5-5 | 81 | 1,016 | 2,777 | 22,490,902 | 1,201,209 |
-| version 2, eval/results | claude-sonnet-5-5 | 111 | 812 | 1,983 | 10,280,092 | 1,094,241 |
-| version 1, eval/results_v1 and eval/history | claude-haiku-5-5 | 180 | 1,813 | 4,880 | 36,061,968 | 2,409,029 |
-| version 1, eval/results_v1 and eval/history | claude-sonnet-5-5 | 86 | 411 | 1,013 | 5,090,392 | 517,820 |
+| version 2 | claude-haiku-5-5 | 81 | 1,016 | 2,777 | 22,490,902 | 1,201,209 |
+| version 2 | claude-sonnet-5-5 | 111 | 812 | 1,983 | 10,280,092 | 1,094,241 |
+| version 1 | claude-haiku-5-5 | 180 | 1,813 | 4,880 | 36,061,968 | 2,409,029 |
+| version 1 | claude-sonnet-5-5 | 86 | 411 | 1,013 | 5,090,392 | 517,820 |
 
-These totals contain all evaluation runs, also the comparison methods. Our small trial runs during development, the runs in `samples/` and the Gemini tests are not counted here.
+These totals contain all evaluation runs, also the comparison methods. Our small trial runs during development, six of the recorded runs in `samples/` and the Gemini tests are not counted here. The full output of every run, also of version 1, is in the git history (commit `d41d8ed`).
 
 ## Configuration
 
@@ -42,7 +42,7 @@ These totals contain all evaluation runs, also the comparison methods. Our small
 | Model seed | not available. Repeated runs can differ, that is why unseen incidents were run 3 times |
 | Prompts | `pramana/prompts/investigator.md`, `pramana/prompts/remedy.md`, `pramana/playbooks/*.yaml`. The one-prompt baseline is in `eval/run.py` |
 | Limits | 24 turns, 4 actions per turn, 3 repairs, 15 minutes. Fix: 8 turns, 2 repairs |
-| Data seeds | `incidents` 27, `incidents_new` 58, `incidents_final` 73, `incidents_injection` 91 |
+| Data seeds | `incidents` 27, `incidents_final` 73, `incidents_injection` 91. An older test set of 9 incidents is not in the repo, make it with `python run.py sandbox --set b --seed 58 --out incidents_new --truth eval/truth_new.json` |
 | Frozen version | SHA-256 of all agent files in `eval/FROZEN.txt`. Check it with `python -m eval.freeze` |
 | Tested with | Windows 11, Python 3.14, duckdb 2.0.1, sqlglot 30.41.0, requests 2.34.2, PyYAML 6.0.5, jsonschema 4.26.0, psutil 7.2.2, fastapi 0.168.4, uvicorn 0.58.0, httpx 0.29.0, pytest 9.2.0 |
 

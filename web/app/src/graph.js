@@ -1,4 +1,3 @@
-/* Turns lineage edges into a picture, and investigation events into station states. Knows no table names. */
 export function layout(edges, max = 70) {
   const names = [...new Set((edges || []).flat())].slice(0, max), has = new Set(names);
   const links = (edges || []).filter(([a, b]) => has.has(a) && has.has(b) && a !== b);
@@ -7,7 +6,7 @@ export function layout(edges, max = 70) {
   const depth = {}, visiting = new Set();
   const dig = (n) => {
     if (n in depth) return depth[n];
-    if (visiting.has(n)) return 0;                      // a loop in the lineage must not hang the page
+    if (visiting.has(n)) return 0;
     visiting.add(n);
     const d = parents[n].length ? 1 + Math.max(...parents[n].map(dig)) : 0;
     visiting.delete(n);
@@ -28,12 +27,10 @@ export function layout(edges, max = 70) {
   }
   const col = {};
   cols.forEach((c, i) => c.forEach((n) => (col[n] = i)));
-  // small columns are pulled towards their neighbours, so belts stay short
   cols.forEach((c) => { if (c.length <= 3) { const shift = c.reduce((s, n) => s + mean([...parents[n], ...kids[n]], row[n]) - row[n], 0) / c.length; c.forEach((n) => (row[n] += shift * 0.6)); } });
   return { nodes: names.map((n) => ({ name: n, x: col[n], y: row[n], ends: !kids[n].length, starts: !parents[n].length })), links, cols: cols.length, rows: Math.max(1, ...cols.map((c) => c.length)), kids };
 }
 
-/* Which station does this step look at? The longest name mentioned wins. */
 export function touched(event, names) {
   const hay = JSON.stringify([event.component, event.args, event.title, event.sql, event.setup, event.statement]).toLowerCase();
   const found = names.filter((n) => hay.includes(n.toLowerCase()));

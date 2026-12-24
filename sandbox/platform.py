@@ -1,9 +1,4 @@
-"""A small parcel data platform that we can break on purpose.
-
-Every run really executes the SQL files of the repo in DuckDB, so when a fault is
-injected the bad numbers come out of the pipeline itself.
-Google Cloud services are emulated: only the log format is copied from Cloud Logging.
-"""
+"""A small parcel data platform. It really runs the SQL files in repo_template."""
 import json
 import os
 import random
@@ -41,12 +36,12 @@ class TaskError(Exception):
 class Platform:
     def __init__(self, seed, end, workdir):
         self.rng = random.Random(seed)
-        self.end = end                      # time of the last run
+        self.end = end
         self.repo = Path(workdir) / "repo"
         self.db = duckdb.connect()
         self.logs, self.runs, self.audit, self.metrics = [], [], [], []
-        self.pending = []                   # commits waiting for their time
-        self.hooks = {}                     # task name -> function(ctx), used by faults
+        self.pending = []
+        self.hooks = {}
         self.metric_boost = {}
         self.paused_from = None
         self.next_id = 7410000
@@ -54,7 +49,6 @@ class Platform:
         self._setup_repo()
         self._setup_db()
 
-    # ---------- repo ----------
     def _git(self, *args, when=None, who=("Asha Pillai", "asha")):
         env = dict(os.environ)
         if when:
@@ -72,7 +66,6 @@ class Platform:
         self._git("commit", "-q", "-m", "initial platform import", when=self.end - timedelta(days=DAYS + 20))
 
     def commit_at(self, when, path, old, new, message, who=("Asha Pillai", "asha")):
-        """Queue an edit. It takes effect at `when`, like a normal deploy."""
         self.pending.append((when, path, old, new, message, who))
 
     def _apply_commits(self, now):
@@ -90,7 +83,6 @@ class Platform:
             self.log(when + timedelta(minutes=2), "cloud-build", "INFO", f"Deployed parcel-platform: {message}")
             self.pending.remove(item)
 
-    # ---------- helpers ----------
     def _setup_db(self):
         self.db.execute("""
         CREATE TABLE raw_scans(scan_id BIGINT, shipment_id VARCHAR, hub VARCHAR, status VARCHAR,
@@ -113,7 +105,7 @@ class Platform:
         self.db.execute("CREATE VIEW raw_shipments_index AS " + (self.repo / "sql/raw_shipments_index.sql").read_text())
 
     def _insert(self, table, rows):
-        for i in range(0, len(rows), 200):          # one big INSERT is much faster than executemany
+        for i in range(0, len(rows), 200):  # one big INSERT is much faster than executemany
             part = [list(r) for r in rows[i:i + 200]]
             marks = ",".join("(" + ",".join("?" * len(r)) + ")" for r in part)
             self.db.execute(f"INSERT INTO {table} VALUES {marks}", [v for r in part for v in r])
@@ -131,7 +123,6 @@ class Platform:
         self.audit.append({"event_time": ts.strftime("%Y-%m-%d %H:%M:%S"), "principal": who,
                            "method": method, "resource": resource, "detail": json.dumps(detail)})
 
-    # ---------- one run ----------
     def run_all(self):
         now = self.end - timedelta(days=DAYS) + STEP
         while now <= self.end:
@@ -211,7 +202,6 @@ class Platform:
                 value, latency = self.rng.uniform(0.35, 0.6), self.rng.uniform(2200, 5200)
             self.metrics.append((now, svc, "asia-south1", round(value, 4), round(latency, 1)))
 
-    # ---------- tasks ----------
     def _ingest_shipments(self, ctx):
         rows = []
         for _ in range(int(self.rng.randint(110, 135) * ctx["volume"])):
@@ -228,7 +218,7 @@ class Platform:
         self._insert("raw_shipments", [r + [ctx["run_id"]] for r in rows])
         return len(rows)
 
-    def transform_shipments(self, rows, ctx):   # replaced by some faults
+    def transform_shipments(self, rows, ctx):
         return rows
 
     def _ingest_scans(self, ctx):
@@ -242,7 +232,7 @@ class Platform:
         self._insert("raw_scans", [r + [ctx["run_id"]] for r in rows])
         return len(rows)
 
-    def transform_scans(self, rows, ctx):       # replaced by some faults
+    def transform_scans(self, rows, ctx):
         return rows
 
     def _partner_call(self, ctx, resource, total):
@@ -260,7 +250,7 @@ class Platform:
         self._insert("raw_rates", rows)
         return len(rows)
 
-    def transform_rates(self, rows, ctx):       # replaced by some faults
+    def transform_rates(self, rows, ctx):
         return rows
 
     def _ingest_customs(self, ctx):
@@ -280,7 +270,6 @@ class Platform:
     def _export(self, ctx):
         return self.db.execute("SELECT count(*) FROM mart_hub_sla WHERE run_id = ?", [ctx["run_id"]]).fetchone()[0]
 
-    # ---------- save as an incident folder ----------
     def save(self, out, signal, drop=()):
         out = Path(out)
         if out.exists():

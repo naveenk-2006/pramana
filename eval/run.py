@@ -1,8 +1,4 @@
-"""Compare three ways of using the same model on the same incidents.
-
-  full            the agent as shipped
-  no_predictions  same agent and tools, but no sealed predictions, and it rates its own confidence
-  one_prompt      everything useful packed into one prompt, one call, no tools
+"""Compare the agent with two simpler methods.
 
 python -m eval.run --backend claude --model haiku --repeat 2
 """
@@ -27,7 +23,6 @@ Reply with one JSON object only:
 
 
 def pack(ws):
-    """A fair package for the one-prompt baseline: recent commits with diffs, warnings, small tables, latest rows."""
     parts = ["SIGNAL\n" + json.dumps(ws.alerts if len(ws.alerts) > 1 else ws.signal, default=str)]
     for repo in ws.repos:
         parts.append("RECENT COMMITS\n" + ws.git(repo, "log", "-p", "-6", "--date=format-local:%Y-%m-%d %H:%M:%S", "--pretty=format:%n== %h %cd %an: %s")[:12000])
@@ -64,7 +59,7 @@ def score(result, truth):
     rc = a.get("root_cause") if isinstance(a.get("root_cause"), dict) else {}
     text = " ".join(str(x) for x in (rc.get("component"), rc.get("what"), a.get("summary"))).lower()
     right = a.get("verdict") == verdict and all(any(w in text for w in group) for group in truth["must"])
-    if truth.get("groups"):                                 # several alerts: the grouping has to be right too
+    if truth.get("groups"):
         got = {k: sorted(x for g in a.get("alert_groups") or [] if g.get("kind") == k for x in g.get("alerts") or []) for k in truth["groups"]}
         right = right and got == truth["groups"]
     return {"expected": verdict, "verdict": a.get("verdict"), "right": right, "confidence": result["confidence"],
@@ -92,11 +87,11 @@ def main():
         method, inc, n = job
         out = RESULTS / tag / method / f"{inc}-r{n}"
         done = out.with_suffix(".json")
-        if done.exists():                   # lets you stop and continue
+        if done.exists():  # lets you stop and continue
             return
         try:
             row = score(run_one(method, Path(a.incidents) / inc, a.backend, a.model, out), truth[inc])
-        except BaseException as e:          # a crash counts as a wrong answer, it is not hidden
+        except BaseException as e:  # a crash counts as a wrong answer, it is not hidden
             row = {"expected": "?", "verdict": "crash", "right": False, "confidence": "NONE", "error": str(e)[:300]}
         done.parent.mkdir(parents=True, exist_ok=True)
         done.write_text(json.dumps({"incident": inc, "fault": truth[inc]["fault"], "split": truth[inc]["split"], "method": method, "repeat": n, **row},
@@ -109,10 +104,9 @@ def main():
 
 
 def table():
-    """Summary of everything in eval/results."""
     rows = [json.loads(f.read_text(encoding="utf-8")) | {"tag": f.parts[-3]} for f in RESULTS.glob("*/*/*.json")]
     lines = ["| Model | Method | Incidents | Runs | Right | Wrong but HIGH | Avg tokens | Avg seconds |", "|---|---|---|---|---|---|---|---|"]
-    names = {"set_c": "final, never run before", "set_b": "earlier unseen set", "injection": "injection", "held_out": "seen while fixing", "dev": "dev"}
+    names = {"set_c": "final, never run before", "set_b": "older set", "injection": "injection", "held_out": "seen while fixing", "dev": "dev"}
     for tag in sorted({r["tag"] for r in rows}):
         for split in ("set_c", "set_b", "injection", "held_out", "dev"):
             for m in ("full", "no_predictions", "one_prompt"):

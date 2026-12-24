@@ -1,4 +1,3 @@
-"""These run without any model or API key:  python -m pytest -q"""
 import json
 
 import pytest
@@ -14,7 +13,6 @@ from pramana.workspace import Workspace
 
 @pytest.fixture
 def folder(tmp_path):
-    """A tiny incident in a different shape from the sandbox: plain text log, csv, no git."""
     d = tmp_path / "case"
     d.mkdir()
     (d / "alert.txt").write_text("orders table is short today")
@@ -107,7 +105,6 @@ def test_reads_json_with_noise_around_it():
 
 
 class FakeLLM:
-    """Plays back fixed replies, so the whole loop can be tested offline."""
     backend, version, temperature = "fake", "fake", 0
 
     def __init__(self, *replies):
@@ -125,7 +122,7 @@ def test_confident_answer_without_tests_is_not_accepted(folder):
                                           "evidence": ["E01"], "quote": "orders table"}}]}
     r = Investigation(folder, FakeLLM(*[answer] * 6), say=lambda *_: None).run()
     assert r["answer"]["verdict"] == "undetermined" and r["confidence"] == "INSUFFICIENT"
-    assert "root_cause" not in r["answer"]                       # shown only as an unproven lead
+    assert "root_cause" not in r["answer"]
     assert r["safety"]["incident_files_unchanged"]
 
 
@@ -135,8 +132,6 @@ def test_secrets_never_reach_the_model(folder):
     r = Investigation(folder, llm, say=lambda *_: None).run()
     assert "hunter22" not in json.dumps({k: v for k, v in r.items()}, default=str)
 
-
-# ---------- version 2 ----------
 
 def test_every_failure_class_has_a_playbook():
     names = " ".join(b["name"] for b in playbooks.load().values())
@@ -196,7 +191,7 @@ def test_blocked_requests_are_counted(ws):
     t = Tools(ws, ev, Ledger(ws, ev))
     t.run("sql", {"query": "DROP TABLE orders"})
     t.run("shell", {"cmd": "ls"})
-    t.run("sql", {"query": "SELECT nope FROM orders"})          # only a mistake, not a blocked request
+    t.run("sql", {"query": "SELECT nope FROM orders"})
     assert len(t.blocked) == 2
 
 

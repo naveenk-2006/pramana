@@ -1,4 +1,3 @@
-/* The sorting floor: every table and job is a station, every dependency a belt, and parcels carry the data. */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -83,14 +82,12 @@ export default function Floor3D({ edges, states = {}, focus, labels = "key", shi
     beam.position.y = 1.55;
     const halo = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.055, 12, 64), new THREE.MeshBasicMaterial({ color: "#ff9a4a", transparent: true })); halo.rotation.x = Math.PI / 2; halo.position.y = 0.06;
     scene.add(beam, halo);
-    // the detective: a small parcel drone that flies to the station it is looking at
     const drone = new THREE.Group(), skin = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.5 });
     const part = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; drone.add(m); return m; };
     part(new RoundedBoxGeometry(0.92, 0.62, 0.72, 3, 0.12), skin("#f0b077"), 0, 0, 0); part(new THREE.BoxGeometry(0.2, 0.64, 0.74), skin("#ff7a1a"), 0, 0, 0);
     const lens = part(new THREE.CylinderGeometry(0.2, 0.24, 0.16, 24), skin("#ffffff"), 0, -0.02, 0.4); lens.rotation.x = Math.PI / 2; part(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshBasicMaterial({ color: "#5fe0a4" }), 0, -0.02, 0.46);
     const rotors = [[-0.62, -0.45], [0.62, -0.45], [-0.62, 0.45], [0.62, 0.45]].map(([x, z]) => { part(new THREE.BoxGeometry(0.34, 0.07, 0.07), skin("#8a4be0"), x * 0.75, 0.3, z * 0.8); return part(new THREE.BoxGeometry(0.66, 0.03, 0.09), skin("#ffffff"), x, 0.42, z); });
     drone.position.set(stations[0].pos.x, 3.3, stations[0].pos.z); drone.scale.setScalar(1.25); scene.add(drone);
-    // trucks wait where the data leaves the floor
     stations.filter((s) => s.ends).forEach((s) => { const t = new THREE.Group(), add = (w, hh, d, color, x, y) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, hh, d, 2, 0.05), skin(color)); m.position.set(x, y, 0); m.castShadow = true; t.add(m); };
       add(1.15, 0.72, 0.7, "#ffffff", 0, 0.52); add(0.42, 0.52, 0.66, "#ff7a1a", 0.82, 0.42); add(1.55, 0.14, 0.6, "#20063f", 0.2, 0.1); t.position.set(s.pos.x + 1.95, 0, s.pos.z); scene.add(t); });
     const lines = new THREE.GridHelper(120, 60, "#5a2a96", "#5a2a96"); lines.material.transparent = true; lines.material.opacity = 0.28; lines.position.y = -0.01; scene.add(lines);
@@ -118,14 +115,12 @@ export default function Floor3D({ edges, states = {}, focus, labels = "key", shi
       frame = requestAnimationFrame(tick);
       const gap = (now - last) / 1000, dt = Math.min(gap, 0.4); last = now;
       if (!visible || !w || !h) { slow = 0; return; }
-      // no graphics card: keep the motion in real time and draw fewer pixels
       slow = gap > 0.06 ? slow + 1 : 0;
       if (slow > 5 && detail > 0.9) { detail = Math.max(0.9, detail * 0.65); slow = 0; renderer.shadowMap.autoUpdate = false; renderer.setPixelRatio(detail); renderer.setSize(w, h, false); }
       const ease = (x) => 1 - (1 - x) ** (dt * 60);
       time += dt;
       const L = live.current;
       orbit.update(); cam.updateMatrixWorld();
-      // fit the whole floor, whatever the shape of the graph and the window
       let left = 1e9, right = -1e9, lo = 1e9, hi = -1e9;
       corners.forEach((k) => { v.copy(k).applyMatrix4(cam.matrixWorldInverse); left = Math.min(left, v.x); right = Math.max(right, v.x); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); });
       const free = 1 - Math.abs(L.shift), want = Math.max((hi - lo) / 2, (right - left) / 2 / ((w * free) / h)) / L.zoom;

@@ -21,7 +21,6 @@ function Dial({ checks, level }) {
     <div><p className="text-2xl/tight font-extrabold">{LEVEL[level] || level}</p><p className="mt-1.5 text-sm text-soft">Checks passed. Code calculates this, not the model.</p></div></div>;
 }
 
-/* Plays the recorded investigation on the map. */
 export function Replay({ graph, trace, result, Map, height = Map.height ?? "h-[34rem]" }) {
   const steps = useMemo(() => trace.filter((e) => e.kind !== "blocked" && (e.kind !== "thought" || e.text)), [trace]);
   const names = useMemo(() => [...new Set(graph.edges.flat())], [graph]);

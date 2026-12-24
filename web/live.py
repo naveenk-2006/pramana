@@ -1,7 +1,4 @@
-"""Keeps the parcel platform running while somebody looks at it, and calls the agent when the monitor raises an alert.
-
-Nobody has to start the investigation. The clock stops at the alarm, so that everybody sees the same state.
-"""
+"""Keeps the platform running and calls the agent when there is an alert."""
 import json
 import random
 import subprocess
@@ -11,7 +8,7 @@ import time
 from sandbox import breaker
 from sandbox.live import LivePlatform
 
-TICK, AWAY = 7, 15              # seconds between two runs, and until we stop when nobody is looking
+TICK, AWAY = 7, 15  # seconds between two runs, and until we stop when nobody is looking
 
 
 class Watch:
@@ -23,10 +20,9 @@ class Watch:
 
     def _clear(self):
         self.state, self.clock, self.checked, self.order, self.truth, self.alarm, self.error, self.next_at = "starting", None, 0, None, None, None, None, 0
-        self.auto_at = random.randint(2, 4)                  # normal runs before auto mode breaks something
+        self.auto_at = random.randint(2, 4)
 
     def look(self):
-        """The state for the page. Looking also keeps the platform running."""
         with self.lock:
             self.seen = time.time()
             if not self.on and self.state in ("starting", "running"):
@@ -37,7 +33,6 @@ class Watch:
                     "error": self.error, "next": max(0, round(self.next_at - time.time())) if self.state == "running" else None}
 
     def set_auto(self, on):
-        """Auto mode: after a few normal runs something random breaks. The page does not say when."""
         with self.lock:
             if on and not self.auto:
                 self.auto_at = self.checked + random.randint(2, 4)
@@ -58,7 +53,7 @@ class Watch:
     def reset(self):
         with self.lock:
             if self.state in ("alarm", "failed"):
-                self.auto = False                           # one alarm for each start of auto mode
+                self.auto = False
                 self._clear()
 
     def _loop(self):
@@ -72,7 +67,7 @@ class Watch:
                 with self.lock:
                     if time.time() - self.seen > AWAY and not (self.order or self.truth):
                         self.auto = False
-                        self._clear()                       # the next visitor gets a new platform
+                        self._clear()
                         return
                     if time.time() < self.next_at:
                         continue
@@ -108,7 +103,7 @@ class Watch:
         run = why = None
         try:
             run = self.begin(f"broken/{name}")["id"]
-        except Exception as e:                              # no model, or two investigations already running
+        except Exception as e:
             why = str(getattr(e, "detail", e))
         with self.lock:
             self.alarm = {"key": f"broken/{name}", "alerts": alerts, "run": run, "why": why}

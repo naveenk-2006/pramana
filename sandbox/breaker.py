@@ -1,8 +1,4 @@
-"""Break the running parcel platform yourself. Used by the "Break something" screen of the web app.
-
-You choose what breaks and where. Nothing here raises an alarm: the monitor has to notice the problem by itself.
-What you chose is returned as `truth`. It is never written into the folder that the agent gets.
-"""
+"""Break the live platform from the web app."""
 import random
 from datetime import timedelta
 
@@ -28,7 +24,6 @@ def _fail(p, tasks, start, text):
         p.hooks[t] = hook
 
 
-# ---------- one function for each kind of fault: (platform, place, first bad run) ----------
 def ids(p, hub, onset):
     prefix = p.rng.choice(["000", hub.upper() + "-", "S"])
     _hub_scans(p, hub, onset, lambda rows: [[r[0], prefix + r[1], *r[2:]] for r in rows])
@@ -163,13 +158,11 @@ BREAKS = {
 
 
 def menu():
-    """What the screen offers."""
     return [{"id": k, "title": t, "text": x, "ask": ask, "where": [{"id": i, "label": n, "station": s} for i, n, s in places]}
             for k, (_, t, x, ask, places) in BREAKS.items()]
 
 
 def choose(what, where, rng=random):
-    """Check the choice. "surprise" picks one at random."""
     if what == "surprise":
         what = rng.choice(list(BREAKS))
         where = rng.choice(BREAKS[what][4])[0]
@@ -179,7 +172,6 @@ def choose(what, where, rng=random):
 
 
 def apply(p, what, where):
-    """Break the running platform. It takes effect with the run at p.end. Returns what was broken, for the person only."""
     fn, title, _, _, places = BREAKS[what]
     text = fn(p, where, p.end)
     place = next(w for w in places if w[0] == where)

@@ -1,5 +1,3 @@
-/* Simple names for the screen. The agent, the evidence and the JSON always keep the real names.
-   [label, words in a sentence, noun]. A name that is not listed is only cleaned up, so other companies' folders work too. */
 const HUB = { blr: "Bengaluru", bom: "Mumbai", del: "Delhi", hyd: "Hyderabad", maa: "Chennai" };
 const NAMES = {
   "partner-api": ["Partner company API", "partner company API"], "cloud-storage": ["File storage", "file storage"], "shipments-db": ["Shipments database", "shipments database"],
@@ -25,7 +23,6 @@ const WORD = /(?<![\w./-])(run_(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)|[A-Za-z][a-z]*(?
 const CODE = /(`[^`]*`|'[^']*'|"[^"]*"|“[^”]*”)/;
 const SQL = /\b(?:SELECT|FROM|JOIN|INTO|UPDATE|WHERE|AND|ON|BY|SET|TABLE)\s+$/;
 
-/* A sentence with simple names. Quoted text, code and SQL stay exactly as they are. */
 export function plain(x) {
   if (typeof x !== "string") return x;
   return x.split(CODE).map((part, i) => i % 2 ? part : part.replace(WORD, (all, word, y, mo, d, h, mi, at) => {
@@ -44,10 +41,8 @@ export function plain(x) {
     return first || word !== name ? big(out) : out;
   })).join("");
 }
-/* Names that were really replaced, for the small print. */
 export const used = (names) => [...new Set(names)].filter(known).map((n) => [NAMES[n][0], n]);
 
-/* Short titles, written from the alert only. They never hint at the cause. */
 const TITLES = {
   "inc-01": "Billing jumped overnight", "inc-02": "The hub dashboard is frozen", "inc-03": "40 scans went missing", "inc-04": "Revenue is 228 times higher", "inc-05": "Is the hub table too old?",
   "inc-06": "The price list keeps failing", "inc-07": "Hub numbers stopped updating", "inc-08": "Scans dropped, nothing failed", "inc-09": "Two tables were skipped", "inc-10": "No revenue, but all jobs are green",

@@ -1,7 +1,6 @@
 export const list = (x) => (Array.isArray(x) ? x : x === undefined || x === null || x === "" ? [] : [x]);
 export const text = (x) => (typeof x === "object" && x !== null ? JSON.stringify(x) : String(x ?? ""));
 export const cut = (x, n) => { const s = text(x); return s.length > n ? s.slice(0, n) + "…" : s; };
-/* Whole sentences up to n characters, or whole words when the first sentence is longer. */
 export const brief = (x, n) => {
   const s = text(x).trim(); if (s.length <= n) return s;
   let out = ""; for (const p of s.split(/(?<=[a-z0-9)'`"][.!?])\s+(?=[A-Z])/)) { if ((out + " " + p).length > n) break; out += (out && " ") + p; }

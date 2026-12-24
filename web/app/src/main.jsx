@@ -11,7 +11,6 @@ import { btn, Problem } from "./parts.jsx";
 import Report from "./Report.jsx";
 import { DECISION, LEVEL, VERDICT } from "./util.js";
 
-/* ---------- finished report ---------- */
 function Decide({ path, review, done }) {
   const [note, setNote] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   if (review) return <><p className="text-lg font-bold">{DECISION[review.decision] || review.decision}</p><p className="text-sm text-soft">{review.at}. The agent has changed nothing.</p>{review.note && <p className="mt-2 break-words">{review.note}</p>}{review.next_run && <a className="mt-3 block font-semibold text-plum-700 underline underline-offset-2" href={`#/live/${enc(review.next_run)}`}>Open the follow-up investigation</a>}</>;
@@ -30,7 +29,6 @@ function Finished({ kind, id }) {
   return <div className="in-app"><Report below={d.broke && <section aria-label="What you really broke" className="mt-4 rounded-2xl bg-parcel p-6 text-ink"><h2 className="font-bold">{d.broke.what === "Send a false alarm" ? "What really happened" : "What was really broken"}</h2><p className="mt-1.5 text-2xl/snug font-extrabold break-words">{plain(d.broke.text)}</p><p className="mt-2">{d.broke.since ? `${d.broke.where}, since ${d.broke.since}. ` : ""}The detective never saw this. Compare it with the answer above.</p></section>} r={d.result} trace={d.trace} Map={Floor} panel={panel} top={d.origin?.parent && <p className="mb-3"><a className="font-semibold text-parcel underline underline-offset-2" href={`#/report/run/${enc(d.origin.parent)}`}>Follow-up of an earlier run</a></p>} /></div>;
 }
 
-/* ---------- past runs and results ---------- */
 function Past() {
   const [all, setAll] = useState(null), [err, setErr] = useState("");
   useEffect(() => { api("/runs").then(setAll).catch((e) => setErr(e.message)); }, []);

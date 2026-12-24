@@ -1,7 +1,0 @@
-{
-  "signal_id": "SIG-1455",
-  "raised_at": "2026-12-15 12:48:00",
-  "source": "support-desk",
-  "component": "mart_hub_sla",
-  "message": "Hub managers say that some hubs vanish from the operations dashboard in some runs. No failed tasks."
-}

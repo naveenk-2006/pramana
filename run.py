@@ -58,7 +58,7 @@ def demo():
 
 
 def app():
-    with socket.socket() as s:                           # use another port if 8000 is taken
+    with socket.socket() as s:  # use another port if 8000 is taken
         port = 8000 if s.connect_ex(("127.0.0.1", 8000)) else 0
     if not port:
         with socket.socket() as s:

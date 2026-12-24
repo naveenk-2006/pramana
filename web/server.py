@@ -1,7 +1,4 @@
-"""The web app: pick or upload an incident, watch the agent work, review the diagnosis.
-
-It only listens on this computer (127.0.0.1). The agent itself is the same one as on the command line.
-"""
+"""Backend of the web app."""
 import io
 import json
 import re
@@ -27,10 +24,10 @@ from sandbox import breaker
 from web.live import Watch
 
 ROOT = Path(__file__).resolve().parent.parent
-DIST = Path(__file__).parent / "dist"                     # built with Vite from web/app
+DIST = Path(__file__).parent / "dist"
 RUNS, UPLOADS, SAMPLES = ROOT / "runs", ROOT / "uploads", ROOT / "samples"
-GROUPS = {"final": ROOT / "incidents_final", "practice": ROOT / "incidents", "unseen": ROOT / "incidents_new", "injection": ROOT / "incidents_injection", "uploaded": UPLOADS}
-BROKEN, ANSWERS = ROOT / "broken", ROOT / "broken_answers"     # answers stay outside the folder the agent gets
+GROUPS = {"final": ROOT / "incidents_final", "practice": ROOT / "incidents", "injection": ROOT / "incidents_injection", "uploaded": UPLOADS}
+BROKEN, ANSWERS = ROOT / "broken", ROOT / "broken_answers"  # answers stay outside the folder the agent gets
 GROUPS["broken"] = BROKEN
 MAX_ZIP, MAX_UNPACKED, MAX_FILES, MAX_LIVE = 60_000_000, 300_000_000, 5000, 2
 
@@ -50,7 +47,6 @@ async def protect(request: Request, call_next):
     return r
 
 
-# ---------- model ----------
 def model_status():
     try:
         llm = LLM()
@@ -61,9 +57,7 @@ def model_status():
     return {"ready": True, "model": llm.model, "backend": llm.backend}
 
 
-# ---------- incidents ----------
 def folders():
-    """Every incident we may open. Requests are looked up here and never turned into paths."""
     return {f"{g}/{d.name}": d for g, base in GROUPS.items() if base.is_dir() for d in sorted(base.iterdir()) if d.is_dir()}
 
 
@@ -129,7 +123,6 @@ def live_platform():
 
 @app.post("/api/breaks")
 def break_it(body: Break):
-    """Break the running platform. The monitor is not told, it has to notice."""
     try:
         watch.break_it(body.what, body.where)
     except ValueError as e:
@@ -151,7 +144,6 @@ def auto(body: Auto):
 
 @app.post("/api/live/reset")
 def reset():
-    """A new and healthy platform. The broken one is not repaired, because nothing here repairs anything."""
     watch.reset()
     return {"ok": True}
 
@@ -167,7 +159,7 @@ def unpack(data, filename):
         parts = [i.filename.replace("\\", "/").split("/") for i in items]
         if any(p in ("..", "") or ":" in p for ps in parts for p in ps):
             raise ValueError("The zip has unsafe file paths.")
-        strip = 1 if all(len(p) > 1 for p in parts) and len({p[0] for p in parts}) == 1 else 0      # zip of one folder
+        strip = 1 if all(len(p) > 1 for p in parts) and len({p[0] for p in parts}) == 1 else 0
         target, n = UPLOADS / name, 2
         while target.exists():
             target, n = UPLOADS / f"{name}-{n}", n + 1
@@ -185,7 +177,7 @@ def unpack(data, filename):
                 if left < 0:
                     raise ValueError("The zip is too large after unpacking.")
                 lower = [x.lower() for x in p]
-                if ".git" in lower:                      # git settings can start programs, so they are not taken over
+                if ".git" in lower:  # git settings can start programs, so they are not taken over
                     inside = lower[lower.index(".git") + 1:]
                     if not inside:
                         continue
@@ -199,13 +191,11 @@ def unpack(data, filename):
     return f"uploaded/{target.name}"
 
 
-# ---------- live runs ----------
 class Stopped(Exception):
     pass
 
 
 class Live(Investigation):
-    """The same investigation. It only passes on every step so that the page can show it."""
 
     def __init__(self, folder, llm, run, **more):
         self.live = run
@@ -223,7 +213,7 @@ live, lock = {}, threading.Lock()
 
 class Start(BaseModel):
     incident: str
-    signal: str = Field("", max_length=20000)          # the problem in your own words, or alert JSON from a webhook
+    signal: str = Field("", max_length=20000)
 
 
 @app.post("/api/runs")
@@ -263,7 +253,7 @@ def work(rid, folder, more):
         run["status"] = "done"
     except Stopped:
         run["status"] = "stopped"
-    except (Exception, SystemExit) as e:                 # LLM raises SystemExit when the provider keeps failing
+    except (Exception, SystemExit) as e:  # LLM raises SystemExit when the provider keeps failing
         run["status"], run["error"] = "failed", mask(str(e))[:400] or type(e).__name__
     finally:
         run["seconds"] = round(time.time() - run["t0"], 1)
@@ -279,7 +269,7 @@ def progress(rid: str, after: int = 0):
     run = live.get(rid)
     if not run:
         raise HTTPException(404, "This run is not active. Finished runs are in the list of past runs.")
-    status = run["status"]                               # read first, so that no late step is missed
+    status = run["status"]  # read first, so that no late step is missed
     return {"id": rid, "incident": run["incident"], "signal": run["signal"], "model": run["model"], "status": status, "error": run["error"],
             "question": run["question"], "graph": run.get("graph"), "seconds": round(time.time() - run["t0"], 1) if status == "running" else run["seconds"], "events": run["events"][max(after, 0):]}
 
@@ -295,7 +285,6 @@ def stop(rid: str):
 watch = Watch(BROKEN, ANSWERS, lambda key: begin(key))
 
 
-# ---------- finished reports ----------
 def report_folder(kind, rid):
     base = {"sample": SAMPLES, "run": RUNS}.get(kind)
     names = {d.name: d for d in base.iterdir() if (d / "diagnosis.json").exists()} if base and base.is_dir() else {}
@@ -327,7 +316,7 @@ def report(kind: str, rid: str):
     d = report_folder(kind, rid)
     trace = d / "trace.jsonl"
     group, _, name = (read_json_file(d / "origin.json") or {}).get("incident", "").partition("/")
-    broke = read_json_file(ANSWERS / f"{name}.json") if group == "broken" else None      # shown only next to a finished answer
+    broke = read_json_file(ANSWERS / f"{name}.json") if group == "broken" else None
     return {"broke": broke, "result": read_json_file(d / "diagnosis.json"), "review": read_json_file(d / "review.json"), "origin": read_json_file(d / "origin.json"),
             "trace": [json.loads(x) for x in trace.read_text(encoding="utf-8").splitlines() if x] if trace.exists() else []}
 
@@ -357,7 +346,6 @@ DECISIONS = ("approve", "reject", "request_investigation")
 
 @app.post("/api/reports/run/{rid}/review")
 def review(rid: str, body: Review):
-    """Stores the decision. Nothing is ever applied, an approval is only a record for the team."""
     folder = report_folder("run", rid)
     if body.decision not in DECISIONS:
         raise HTTPException(400, "Unknown decision.")
@@ -365,7 +353,7 @@ def review(rid: str, body: Review):
         raise HTTPException(400, "Write a note first: what is wrong, or what should be checked?")
     note = body.note.strip()[:2000]
     d = {"decision": body.decision, "note": note, "at": f"{datetime.now():%Y-%m-%d %H:%M}", "applied_by_agent": False}
-    if body.decision == "request_investigation":            # a new run starts with the question of the engineer
+    if body.decision == "request_investigation":
         origin = read_json_file(folder / "origin.json") or {}
         if origin.get("incident") not in folders():
             raise HTTPException(409, "The incident folder of this run is gone, so it cannot be investigated again.")
@@ -382,8 +370,7 @@ def review(rid: str, body: Review):
 
 @app.get("/api/evaluation")
 def evaluation():
-    """The final test, counted from the raw result files."""
-    rows = [read_json_file(f) | {"tag": f.parts[-3]} for f in sorted((ROOT / "eval/results").glob("*/*/final-*.json"))]
+    rows = [r for r in read_json_file(ROOT / "eval/results.json") or [] if r["incident"].startswith("final-")]
     models = []
     for tag in sorted({r["tag"] for r in rows}, reverse=True):
         mine = [r for r in rows if r["tag"] == tag]
@@ -396,7 +383,6 @@ def evaluation():
                                          for i in sorted({r["incident"] for r in first})]}
 
 
-# ---------- pages ----------
 @app.get("/")
 def home():
     return FileResponse(DIST / "index.html")

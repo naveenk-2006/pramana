@@ -72,7 +72,6 @@ def test_unknown_incident_and_report(client):
 
 
 class FakeModel:
-    """Concludes at once without proof, so the checker has to refuse the answer."""
     backend, model, version, temperature = "openai", "fake", "fake", 0
     usage = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
 
@@ -167,7 +166,7 @@ def wait_live(client, state):
 
 def test_monitor_notices_a_break_and_calls_the_agent(client, watch):
     assert all(b["where"] for b in client.get("/api/breaks").json())
-    assert client.post("/api/breaks", json={"what": "ids", "where": "maa"}, headers=OK).status_code == 409      # not running yet
+    assert client.post("/api/breaks", json={"what": "ids", "where": "maa"}, headers=OK).status_code == 409
     wait_live(client, "running")
     assert client.post("/api/breaks", json={"what": "ids", "where": "nowhere"}, headers=OK).status_code == 400
     assert client.post("/api/breaks", json={"what": "ids", "where": "maa"}, headers=OK).json() == {"ok": True}

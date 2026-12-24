@@ -1,9 +1,4 @@
-"""The monitor of the live platform. After every run it reads the tables, job states and logs and raises alerts.
-
-It knows nothing about the faults we can inject and no table by name. Every number is compared with the same time one
-week earlier, and it is only strange if the change is much bigger than the usual changes of that same number.
-It is plain statistics without a model, and it only reads.
-"""
+"""Checks every run of the platform and raises alerts. Compares numbers with the same time last week."""
 import math
 import re
 from datetime import datetime, timedelta
@@ -26,7 +21,6 @@ def _text(x):
 
 
 def _strange(series, run, step, floor):
-    """series: {time: value}. Returns how many usual changes the newest change is worth, or 0 if it is normal."""
     changes = {t: step(v, series[t - WEEK]) for t, v in series.items() if t - WEEK in series}
     now = changes.pop(run, None)
     if now is None or len(changes) < MIN_HISTORY:
@@ -40,7 +34,6 @@ def _ratio(a, b):
 
 
 def _table(db, table, columns, run_id, now):
-    """All findings of one table: (kind, strength, message)."""
     run, week, out = _time(run_id), _time(run_id) - WEEK, []
     runs = {_time(r): n for r, n in db.execute(f"SELECT run_id, count(*) FROM {table} GROUP BY 1").fetchall()}
     if run not in runs:
@@ -49,7 +42,7 @@ def _table(db, table, columns, run_id, now):
     def look(name, rows, whole=True, floor=0.3):
         series = {_time(r): float(v) for r, v in rows if v is not None}
         a, b = series.get(run, 0), series.get(week, 0)
-        if whole and abs(a - b) < 3.5 * math.sqrt(max(a, b)):     # small counts jump by chance, for example on Sunday night
+        if whole and abs(a - b) < 3.5 * math.sqrt(max(a, b)):  # small counts jump by chance, for example on Sunday night
             return
         if s := _strange(series, run, _ratio, floor):
             out.append(("numbers", s, f"{name} is {_text(series[run])} in {run_id}, one week earlier it was {_text(series[week])}."))
@@ -69,7 +62,7 @@ def _table(db, table, columns, run_id, now):
             for r, x, v in db.execute(f"SELECT run_id, {g}, {sql} FROM {table} WHERE {g} IS NOT NULL GROUP BY 1, 2{few}").fetchall():
                 found.setdefault(x, {})[_time(r)] = v
             for x, series in found.items():
-                if "median" not in sql:                       # a group that is gone counts as zero
+                if "median" not in sql:  # a group that is gone counts as zero
                     series = {t: series.get(t, 0) for t in runs}
                 look(f"{what} for {g} {x} in {table}", [(f"run_{t:%Y%m%d_%H%M}", v) for t, v in series.items()], "median" not in sql, 1.1 if "median" in sql else 0.6)
 
@@ -93,11 +86,9 @@ def _table(db, table, columns, run_id, now):
 
 
 def check(db, jobs, logs, rules, now):
-    """One look at the platform. jobs: rows of the run history, rules: text of the freshness rules.
-    Returns alerts, the most serious first and at most three. No alert means that everything looks normal."""
     alerts, last = [], max(j[0] for j in jobs)
     current = [j for j in jobs if j[0] == last]
-    state = {j[1]: j[5] for j in current}                         # the last attempt wins
+    state = {j[1]: j[5] for j in current}  # the last attempt wins
     order = {j[1]: i for i, j in enumerate(current)}
     recent = now - _time(last) < timedelta(hours=4)
 
@@ -113,7 +104,7 @@ def check(db, jobs, logs, rules, now):
         for t, columns in tables.items():
             if "run_id" in [c for c, _ in columns]:
                 for kind, strength, text in _table(db, t, columns, last, now):
-                    rank = (order.get(t, -1), strength)            # the table closest to the people who use the data
+                    rank = (order.get(t, -1), strength)
                     if kind not in best or rank > best[kind][0]:
                         best[kind] = (rank, t, text)
         for kind in ("empty", "numbers", "repeated values", "empty values", "time"):

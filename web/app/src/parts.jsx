@@ -18,7 +18,6 @@ export const Cite = ({ ids, quote, open }) => list(ids).map((i) => open
   ? <button key={i} type="button" onClick={() => open(i, quote)} className="mr-1 rounded bg-plum-100 px-1.5 text-sm font-semibold text-plum-700 transition hover:bg-plum-700 hover:text-white">{i}</button>
   : <b key={i} className="mr-1 rounded bg-plum-100 px-1.5 text-sm font-semibold text-plum-700">{i}</b>);
 
-/* A sealed prediction, torn like a courier receipt: the promise on one side, the real result on the other. */
 export function Slip({ p, open, fresh = false }) {
   const ok = p.result === "passed", bad = p.result === "failed";
   const stamp = { className: `stamp ${ok ? "text-go" : bad ? "text-stop" : "text-wait"}` };

@@ -1,4 +1,3 @@
-"""The monitor knows no fault. It must be quiet on a healthy platform and notice a broken one."""
 from pathlib import Path
 
 import pytest

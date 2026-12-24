@@ -1,4 +1,3 @@
-/* report.html: works offline, from a file, without a server. */
 import { createRoot } from "react-dom/client";
 import "./base.css";
 import Floor2D from "./Floor2D.jsx";

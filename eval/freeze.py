@@ -1,9 +1,9 @@
-"""Prints one hash over everything that decides how the agent behaves.  python -m eval.freeze"""
+"""Hash of the agent files.  python -m eval.freeze"""
 import hashlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "pramana"
-SKIP = {"report.py", "package.py", "__main__.py"}             # these only write files
+SKIP = {"report.py", "package.py", "__main__.py"}
 
 
 def digest():

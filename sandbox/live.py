@@ -1,8 +1,4 @@
-"""The parcel platform as a running system: one more pipeline run at every tick.
-
-Three parts are kept apart: breaker.py breaks this platform, monitor/ watches it, and the agent in pramana/ only gets
-an exported copy after the monitor has raised an alert.
-"""
+"""The parcel platform, one run at every tick."""
 import random
 import tempfile
 from datetime import datetime, timedelta
@@ -21,10 +17,9 @@ class LivePlatform:
         self.p = Platform(seed, end, self.tmp.name)
         faults.noise(self.p)
         faults.busy(self.p)
-        self.p.run_all()                              # 16 days of history
+        self.p.run_all()
 
     def tick(self, broken=None):
-        """The next run, then one look by the monitor. broken = (what, where) breaks something just before the run."""
         p, truth = self.p, None
         p.end += STEP
         if broken:
@@ -37,7 +32,6 @@ class LivePlatform:
         return check(p.db, p.runs, p.logs, rules, self.now), truth
 
     def export(self, out, alerts):
-        """Save what an engineer could see at this moment. What was broken is not in it."""
         stamp = self.now.strftime("%Y-%m-%d %H:%M:%S")
         signal = [{"signal_id": f"SIG-{self.p.rng.randint(1000, 9999)}", "raised_at": stamp, **a} for a in alerts]
         self.p.save(out, signal[0] if len(signal) == 1 else signal)

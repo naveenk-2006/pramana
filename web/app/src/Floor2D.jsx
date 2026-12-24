@@ -1,11 +1,10 @@
-/* The same map without WebGL. Used in the downloaded report and when the browser has no 3D. */
 import { useMemo } from "react";
 import { layout } from "./graph.js";
 import { label } from "./names.js";
 
 const FILL = { ok: "#7d4cc4", signal: "#d97a2e", affected: "#a8372b", cause: "#ff3b26" };
 
-Floor2D.height = "";     // it is as tall as it needs to be
+Floor2D.height = "";
 export default function Floor2D({ edges, states = {}, focus, className = "" }) {
   const g = useMemo(() => layout(edges), [edges]);
   const DX = 205, DY = 58, W = g.cols * DX, H = Math.max(g.rows * DY + 30, 160);

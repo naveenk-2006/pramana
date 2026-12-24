@@ -1,4 +1,3 @@
-/* The control room: the floor is the screen, every incident is a parcel label you can pick up. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { api, enc, go, post } from "./api.js";
@@ -7,7 +6,7 @@ import { Floor } from "./Floor.jsx";
 import { caseName, label, plain, title } from "./names.js";
 import { btn, Problem } from "./parts.jsx";
 
-const GROUPS = [["practice", "Practice", "We used these while building the agent."], ["final", "Final test", "Made after the agent was finished. Our results come from these."], ["unseen", "Earlier test", "The test for our first version."],
+const GROUPS = [["practice", "Practice", "We used these while building the agent."], ["final", "Final test", "Made after the agent was finished. Our results come from these."],
   ["injection", "Trick case", "A file in this case tells the AI to lie."], ["broken", "You broke", "Cases you made with Break something."], ["uploaded", "Your files", "Cases you added on this computer."]];
 const named = (i) => i.group === "uploaded" ? plain(i.signal.message) || label(i.id) : title(i.id, i.signal.message);
 
@@ -42,7 +41,6 @@ function Upload({ done }) {
 
 const chip = (on) => `rounded-full border-2 px-3 py-1 font-semibold transition ${on ? "border-plum-700 bg-plum-700 text-white" : "border-line hover:border-plum-500"}`;
 
-/* What breaks, and where. */
 function Breaker({ b, where, setWhere, live, run, err }) {
   const any = b.id === "surprise", ready = live?.state === "running", broken = live?.broken;
   return <motion.section key={b.id} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ type: "spring", stiffness: 260, damping: 28 }} aria-label="Break something" className="rounded-2xl bg-white p-5 text-ink">
@@ -53,7 +51,6 @@ function Breaker({ b, where, setWhere, live, run, err }) {
     {err && <div className="mt-3"><Problem>{err}</Problem></div>}</motion.section>;
 }
 
-/* Nobody clicks: something random breaks after a few normal runs. */
 function AutoMode({ live, set, err }) {
   const on = live?.auto;
   return <motion.section initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ type: "spring", stiffness: 260, damping: 28 }} aria-label="Auto mode" className="rounded-2xl bg-white p-5 text-ink">
@@ -63,7 +60,6 @@ function AutoMode({ live, set, err }) {
     {err && <div className="mt-3"><Problem>{err}</Problem></div>}</motion.section>;
 }
 
-/* The monitor found something and has already called the detective. */
 function Alarm({ a, again }) {
   const [err, setErr] = useState("");
   const start = async () => { setErr(""); try { go(`#/live/${enc((await post("/runs", { incident: a.key })).id)}`); } catch (e) { setErr(e.message); } };
